@@ -512,7 +512,7 @@ export const BpsPrivatAvtalerTabellIkkeTilFordeling = ({
                                     )}
                                     {løperIUtlandskValuta && (
                                         <Table.DataCell align="right" textSize="small">
-                                            {formatterBeløp(row.beregnetBeløp)}
+                                            {formatterBeløpForBeregning(row.beregnetBeløp)}
                                         </Table.DataCell>
                                     )}
 
