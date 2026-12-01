@@ -684,6 +684,7 @@ export enum Resultatkode {
   INGEN_ENDRING_UNDER_GRENSE = "INGEN_ENDRING_UNDER_GRENSE",
   INNVILGET_VEDTAK = "INNVILGET_VEDTAK",
   SKJONNUTLANDET = "SKJØNN_UTLANDET",
+  UTENLANDSKAVGJORELSE = "UTENLANDSK_AVGJØRELSE",
   LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER = "LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER",
   LAVERE_ENN_INNTEKTSEVNE_BIDRAGSPLIKTIG = "LAVERE_ENN_INNTEKTSEVNE_BIDRAGSPLIKTIG",
   LAVERE_ENN_INNTEKTSEVNE_BIDRAGSMOTTAKER = "LAVERE_ENN_INNTEKTSEVNE_BIDRAGSMOTTAKER",
@@ -706,6 +707,7 @@ export enum Resultatkode {
   STADSFESTELSE = "STADSFESTELSE",
   UTENLANDSK_AVGJORELSE = "UTENLANDSK_AVGJORELSE",
   VEDTAKINNKREVINGAVSAeRBIDRAG = "VEDTAK_INNKREVING_AV_SÆRBIDRAG",
+  AVSLAG18AR = "AVSLAG_18_ÅR",
   AVVIST = "AVVIST",
 }
 
@@ -1463,12 +1465,12 @@ export interface InntektDtoV2 {
   /** @uniqueItems true */
   inntektstyper: Inntektstype[];
   historisk?: boolean | null;
-  /** Avrundet månedsbeløp for barnetillegg */
-  månedsbeløp?: number | null;
   skatteprosent?: number | null;
   /** Avrundet dagsats for barnetillegg */
   dagsats?: number | null;
   beløpstype?: InntektBelopstype | null;
+  /** Avrundet månedsbeløp for barnetillegg */
+  månedsbeløp?: number | null;
   /** Avrundet månedsbeløp for barnetillegg */
   beløpMånedDagsats?: number | null;
 }
@@ -1679,6 +1681,7 @@ export interface PrivatAvtaleAndreBarnDtoV2 {
   enhet?: string | null;
   perioderLøperBidrag: TypeArManedsperiode[];
   saksnummer?: string | null;
+  erSakskategoriUtland: boolean;
 }
 
 export interface PrivatAvtaleBarnDtoV2 {
@@ -3063,6 +3066,7 @@ export interface BarnDto {
   /** @format date */
   fødselsdato?: string | null;
   stønadstype?: Stonadstype | null;
+  gjelderUtland?: boolean | null;
 }
 
 export interface OpprettUnderholdskostnadBarnResponse {
@@ -3140,9 +3144,9 @@ export interface KanBehandlesINyLosningRequest {
   /** @format date */
   mottattdato?: string | null;
   privatAvtaleAndreBarnIdenter: string[];
+  bidragsmottaker?: SjekkRolleDto | null;
   bidragspliktig?: SjekkRolleDto | null;
   søknadsbarn: SjekkRolleDto[];
-  bidragsmottaker?: SjekkRolleDto | null;
 }
 
 /** Rolle beskrivelse som er brukte til å opprette nye roller */
@@ -3542,10 +3546,10 @@ export interface Skatt {
   skattAlminneligInntekt: number;
   trinnskatt: number;
   trygdeavgift: number;
-  skattAlminneligInntektMånedsbeløp: number;
   skattMånedsbeløp: number;
   trinnskattMånedsbeløp: number;
   trygdeavgiftMånedsbeløp: number;
+  skattAlminneligInntektMånedsbeløp: number;
 }
 
 export interface UnderholdEgneBarnIHusstand {
@@ -4443,10 +4447,10 @@ export interface DokumentmalSkattBeregning {
   skattAlminneligInntekt: number;
   trinnskatt: number;
   trygdeavgift: number;
-  skattAlminneligInntektMånedsbeløp: number;
   skattMånedsbeløp: number;
   trinnskattMånedsbeløp: number;
   trygdeavgiftMånedsbeløp: number;
+  skattAlminneligInntektMånedsbeløp: number;
 }
 
 export interface DokumentmalUnderholdEgneBarnIHusstand {
@@ -4524,15 +4528,16 @@ export interface NotatBehandlingDetaljerDto {
    */
   avslag?: Resultatkode | null;
   erAvvisning: boolean;
-  kategoriVisningsnavn?: string | null;
-  avslagVisningsnavnUtenPrefiks?: string | null;
-  avslagVisningsnavn?: string | null;
   vedtakstypeVisningsnavn?: string | null;
+  avslagVisningsnavn?: string | null;
+  avslagVisningsnavnUtenPrefiks?: string | null;
+  kategoriVisningsnavn?: string | null;
 }
 
 export interface NotatBeregnetBidragPerBarnDto {
   beregnetBidragPerBarn: BeregnetBidragPerBarn;
   personidentBarn: string;
+  valutakurs?: number | null;
 }
 
 export interface NotatBeregnetInntektDto {
@@ -4594,8 +4599,8 @@ export interface NotatGebyrDetaljerDto {
   beløpGebyrsats: number;
   /** @deprecated */
   rolle: DokumentmalPersonDto;
-  erManueltOverstyrt: boolean;
   gebyrResultatVisningsnavn: string;
+  erManueltOverstyrt: boolean;
 }
 
 export interface NotatGebyrInntektDto {
@@ -4627,8 +4632,8 @@ export interface NotatGebyrSoknadDetaljerDto {
   behandlingstype?: Behandlingstype | null;
   behandlingstema?: Behandlingstema | null;
   behandlingstypeVisningsnavn?: string | null;
-  behandlingstemaVisningsnavn?: string | null;
   søktAvTypeVisningsnavn?: string | null;
+  behandlingstemaVisningsnavn?: string | null;
 }
 
 export interface NotatGebyrV2Dto {
@@ -4649,17 +4654,17 @@ export interface NotatInntektDto {
   gjelderBarn?: DokumentmalPersonDto | null;
   historisk: boolean;
   inntektsposter: NotatInntektspostDto[];
-  /** Avrundet månedsbeløp for barnetillegg */
-  månedsbeløp?: number | null;
   /** Skattefaktor for barnetillegg. Null når skatteprosent ikke er relevant (skattefrie barnetillegg) */
   skattefaktor?: number | null;
+  visningsnavn: string;
   /** Avrundet dagsats for barnetillegg */
   dagsats?: number | null;
   beløpstype?: InntektBelopstype | null;
-  visningsnavn: string;
-  beløpstypeVisningsnavn: string;
+  /** Avrundet månedsbeløp for barnetillegg */
+  månedsbeløp?: number | null;
   /** Avrundet månedsbeløp for barnetillegg */
   beløpMånedDagsats?: number | null;
+  beløpstypeVisningsnavn: string;
 }
 
 export interface NotatInntekterDto {
@@ -4746,8 +4751,8 @@ export interface NotatResultatPeriodeDto {
   vedtakstype?: Vedtakstype | null;
   /** @format int32 */
   antallBarnIHusstanden: number;
-  sivilstandVisningsnavn?: string | null;
   resultatKodeVisningsnavn: string;
+  sivilstandVisningsnavn?: string | null;
 }
 
 export type NotatResultatSaerbidragsberegningDto = UtilRequiredKeys<
@@ -5002,9 +5007,9 @@ export interface NotatVirkningstidspunktBarnDto {
    */
   notat: NotatBegrunnelseDto;
   erAvvisning: boolean;
-  behandlingstypeVisningsnavn?: string | null;
-  avslagVisningsnavnUtenPrefiks?: string | null;
   avslagVisningsnavn?: string | null;
+  avslagVisningsnavnUtenPrefiks?: string | null;
+  behandlingstypeVisningsnavn?: string | null;
   årsakVisningsnavn?: string | null;
 }
 
