@@ -93,7 +93,14 @@ function SærligeugifterProviderWrapper({ children }: PropsWithChildren) {
                 !behandling.lesemodus?.erManuellVedtak &&
                 (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null),
         },
-
+        {
+            step: SærligeutgifterStepper.RIMELIG_Å_INNVILGE,
+            visible: true,
+            interactive:
+                behandling.vedtakstype !== Vedtakstype.OPPHOR &&
+                (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null) &&
+                !!behandling.utgift.rimeligÅInnvilge?.barnetsInntektErOverGrensen,
+        },
         {
             step: SærligeutgifterStepper.VEDTAK,
             visible: true,
@@ -114,6 +121,7 @@ function SærligeugifterProviderWrapper({ children }: PropsWithChildren) {
             JSON.stringify(pageErrorsOrUnsavedState),
             behandling.vedtakstype,
             behandling.utgift.avslag,
+            behandling.utgift.rimeligÅInnvilge?.barnetsInntektErOverGrensen,
             JSON.stringify(sideMenu),
         ],
     );
