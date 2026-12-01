@@ -1,5 +1,5 @@
 import { TrashIcon } from "@navikt/aksel-icons";
-import { Button, Checkbox, InlineMessage, Select, VStack } from "@navikt/ds-react";
+import { Button, InlineMessage, Select, Switch, VStack } from "@navikt/ds-react";
 
 import { useState } from "react";
 import type { Mottakertype } from "../../api/samhandler.api";
@@ -155,12 +155,12 @@ export default function ReellMottakerValgGruppe({
                 />
             )}
 
-            <VergeValg valg={valg} disabled={disabled} onValg={onValg} />
+            <VergeValg barnNavn={barnNavn} valg={valg} disabled={disabled} onValg={onValg} />
         </VStack>
     );
 }
 
-function VergeValg({ valg, disabled, onValg }: Pick<Props, "valg" | "disabled" | "onValg">) {
+function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
     if (disabled || valg.type !== "samhandler") return null;
     if (!erPersonSomReellMottaker(valg)) {
         return (
@@ -170,13 +170,13 @@ function VergeValg({ valg, disabled, onValg }: Pick<Props, "valg" | "disabled" |
         );
     }
     return (
-        <Checkbox
+        <Switch
             size="small"
             checked={valg.verge ?? false}
             onChange={(event) => onValg({ ...valg, verge: event.target.checked })}
         >
-            Reell mottaker er verge for barnet
-        </Checkbox>
+            Reell mottaker er verge for {barnNavn}
+        </Switch>
     );
 }
 

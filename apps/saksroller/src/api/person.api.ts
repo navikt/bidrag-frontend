@@ -41,9 +41,12 @@ export function useHentFlerePersoninformasjonSuspense(identer: string[], enabled
                     const axiosError = e as AxiosError;
                     const status = axiosError?.response?.status;
 
-                    if (status === 403 || status === 401) {
+                    if (status === 403) {
                         await SecureLoggerService.warn(`Ingen tilgang til person ${ident}`);
                         throw new TilgangsFeilError(`Du har ikke tilgang til informasjon om denne personen ${ident}`);
+                    }
+                    if (status === 401) {
+                        throw new InnloggingsFeilError();
                     }
                     throw e;
                 }
@@ -74,9 +77,12 @@ export function hentPersonMotpartBarnRelasjonQueryOptions(request: PersonRequest
                 const axiosError = e as AxiosError;
                 const status = axiosError?.response?.status;
 
-                if (status === 403 || status === 401) {
+                if (status === 403) {
                     await SecureLoggerService.warn(`Ingen tilgang til relasjoner for person ${request.ident}`);
                     throw new TilgangsFeilError("Du har ikke tilgang til å hente personens relasjoner.");
+                }
+                if (status === 401) {
+                    throw new InnloggingsFeilError();
                 }
                 throw e;
             }
@@ -166,9 +172,12 @@ export function useInngangsperson(ident: string) {
                 return data;
             } catch (e) {
                 const status = (e as AxiosError)?.response?.status;
-                if (status === 403 || status === 401) {
+                if (status === 403) {
                     await SecureLoggerService.warn(`Ingen tilgang til person ${ident}`);
                     throw new TilgangsFeilError(`Du har ikke tilgang til informasjon om denne personen ${ident}`);
+                }
+                if (status === 401) {
+                    throw new InnloggingsFeilError();
                 }
                 throw e;
             }

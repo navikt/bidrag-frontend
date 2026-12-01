@@ -141,6 +141,62 @@ test.describe("Start fra forelder med barn", () => {
         await expect(mottakerValg).toHaveValue("");
     });
 
+    for (const erVerge of [true, false]) {
+        test(`registrerer og sender vergevalget ${erVerge ? "Ja" : "Nei"} uten å endre barnevalget`, async ({
+            mount,
+            page,
+        }) => {
+            const requests = await mockOpprettSakApi(page);
+            const component = await mount(`${STORY}/ForelderMedBarn`);
+            await åpneSøskenflokker(component);
+            const barn = component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` });
+            await barn.check();
+            await component
+                .getByRole("combobox", { name: "Hvem er reell mottaker?" })
+                .first()
+                .selectOption("samhandler");
+
+            const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+            await søk.fill(annenForelder.ident);
+            await søk.press("Enter");
+
+            const verge = component.getByRole("checkbox", {
+                name: `Reell mottaker er verge for ${barnUnder18.visningsnavn}`,
+            });
+            await expect(verge).toBeVisible();
+            await expect(verge).not.toBeChecked();
+            await verge.click();
+
+            await expect(verge).toBeChecked();
+            await expect(barn).toBeChecked();
+            await verge.press("Space");
+            await expect(verge).not.toBeChecked();
+            await expect(verge).toBeFocused();
+            await expect(barn).toBeChecked();
+            if (erVerge) {
+                await verge.press("Space");
+                await expect(verge).toBeChecked();
+                await expect(verge).toBeFocused();
+            }
+            await søk.focus();
+            await expect(verge).toBeChecked({ checked: erVerge });
+            await expect(barn).toBeChecked();
+            await expectNoAxeViolations(page, component);
+            await bekreftRelasjon(component);
+            await component.getByRole("button", { name: /Opprett$/ }).click();
+            await expect
+                .poll(() => requests.create?.roller)
+                .toEqual(
+                    expect.arrayContaining([
+                        expect.objectContaining({
+                            type: "BA",
+                            reellMottaker: { ident: annenForelder.ident, verge: erVerge },
+                        }),
+                    ]),
+                );
+        });
+    }
+
     test("Velg alle velger og fjerner alle barna i kurven", async ({ mount }) => {
         const component = await mount(`${STORY}/ForelderMedBarn`);
         await åpneSøskenflokker(component);

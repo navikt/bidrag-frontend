@@ -98,7 +98,7 @@ test.describe("SaksrollerVisning", () => {
         await expect(component.getByText(testpersoner.barn.visningsnavn, { exact: true })).toBeVisible();
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
         await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
-        await expect(component.getByRole("checkbox", { name: "Reell mottaker er verge for barnet" })).toHaveCount(0);
+        await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toHaveCount(0);
         await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("samhandler");
         await expect(component.getByText(VERGE_INFO)).toBeVisible();
         const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
@@ -106,7 +106,7 @@ test.describe("SaksrollerVisning", () => {
         await søk.press("Enter");
         await expect(component.getByText(mottaker.visningsnavn)).toBeVisible();
         await expect(component.getByText(VERGE_INFO)).toHaveCount(0);
-        await component.getByRole("checkbox", { name: "Reell mottaker er verge for barnet" }).check();
+        await component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ }).check();
         await component.getByRole("button", { name: "Legg til", exact: true }).click();
         await expect(component.getByText(/\(verge\)/).first()).toBeVisible();
         await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
@@ -134,7 +134,7 @@ test.describe("SaksrollerVisning", () => {
         await søk.press("Enter");
 
         await expect(rmValg).toHaveValue("barnet_selv");
-        await expect(component.getByRole("checkbox", { name: "Reell mottaker er verge for barnet" })).toHaveCount(0);
+        await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toHaveCount(0);
     });
 
     test("🔴 OPS: ny samhandler kan lagres uten å endre uendret RM uten mottakertype", async ({ mount, page }) => {
