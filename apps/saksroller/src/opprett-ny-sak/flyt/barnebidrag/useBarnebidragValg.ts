@@ -9,8 +9,14 @@ import {
     InnloggingsFeilError,
 } from "../../../api/person.api";
 import { tilBarn } from "../../../felles/barn/barn-regler";
+import { innsendingsvalgnøkkel } from "../../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
-import { type BarnebidragSkjemaData, type Barnkurv, BarnMedAlderSchema } from "../../skjema/opprett-sak-schema";
+import {
+    type BarnebidragSkjemaData,
+    type Barnkurv,
+    BarnMedAlderSchema,
+    type FarskapsSkjemaSchemaData,
+} from "../../skjema/opprett-sak-schema";
 import type { ForeldreTilBarn } from "./barnebidrag-forelderforslag";
 import {
     erHelsøsken,
@@ -25,11 +31,15 @@ import {
 class BarnvalgFeil extends Error {}
 
 export function useBarnebidragValg(
-    form: UseFormReturn<BarnebidragSkjemaData>,
+    skjema: UseFormReturn<BarnebidragSkjemaData> | UseFormReturn<FarskapsSkjemaSchemaData>,
     foreldreTilBarn: ForeldreTilBarn[],
     lasterForeldre: boolean,
     kurver: Barnkurv[] = [],
+    sakstype: "Barnebidrag" | "Oppfostringsbidrag" = "Barnebidrag",
 ) {
+    // Begge skjemaene har samme roller, valgteBarn og kategori.
+    const form = skjema as UseFormReturn<BarnebidragSkjemaData>;
+    const erOppfostringsbidrag = sakstype === "Oppfostringsbidrag";
     const { replace } = useFieldArray({ control: form.control, name: "valgteBarn" });
     const queryClient = useQueryClient();
     const { låstIdent, partISaken } = useOpprettSakStart();
@@ -40,11 +50,11 @@ export function useBarnebidragValg(
     const tillegging = useRef<symbol | null>(null);
     const endringsversjon = useRef(0);
     const innloggingsfeil = useRef(false);
-    const valgNøkkel = () => JSON.stringify([form.getValues("roller"), form.getValues("valgteBarn")]);
+    const valgNøkkel = () => innsendingsvalgnøkkel(form.getValues());
     useEffect(() => {
-        let sist = JSON.stringify([form.getValues("roller"), form.getValues("valgteBarn")]);
+        let sist = innsendingsvalgnøkkel(form.getValues());
         const abonnement = form.watch(() => {
-            const neste = JSON.stringify([form.getValues("roller"), form.getValues("valgteBarn")]);
+            const neste = innsendingsvalgnøkkel(form.getValues());
             if (neste !== sist) endringsversjon.current += 1;
             sist = neste;
         });
@@ -69,7 +79,7 @@ export function useBarnebidragValg(
             forrigeForeldre.current === foreldrenøkkel ||
             leggerTil ||
             lasterForeldre ||
-            roller.some((rolle) => rolle.erKjent === undefined)
+            roller.some((rolle) => (!erOppfostringsbidrag || rolle.type === "BP") && rolle.erKjent === undefined)
         )
             return;
         if (
@@ -87,10 +97,13 @@ export function useBarnebidragValg(
         const beholdt = barn.filter(
             (valgt, indeks) =>
                 valgt.ident === låstIdent ||
-                passerMedForeldre(foreldreTilBarn[indeks]?.foreldre?.map(({ ident }) => ident) ?? [], roller),
+                passerMedForeldre(
+                    foreldreTilBarn[indeks]?.foreldre?.map(({ ident }) => ident) ?? [],
+                    erOppfostringsbidrag ? roller.filter(({ type }) => type === "BP") : roller,
+                ),
         );
         const begrenset =
-            roller.some((rolle) => rolle.erKjent === false) && beholdt.length > 1
+            !erOppfostringsbidrag && roller.some((rolle) => rolle.erKjent === false) && beholdt.length > 1
                 ? beholdt.filter(({ ident }, indeks) =>
                       beholdt.some((barn) => barn.ident === låstIdent)
                           ? ident === låstIdent
@@ -100,7 +113,9 @@ export function useBarnebidragValg(
         if (begrenset.length !== barn.length) {
             replace(begrenset);
             const nåværende = form.getValues("roller");
-            const nye = nullstillUkjenteForeldreUtenBarn(nåværende, begrenset, kurver, låstIdent);
+            const nye = erOppfostringsbidrag
+                ? nåværende
+                : nullstillUkjenteForeldreUtenBarn(nåværende, begrenset, kurver, låstIdent);
             if (nye.some((rolle, indeks) => rolle !== nåværende[indeks])) {
                 form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
             }
@@ -120,6 +135,7 @@ export function useBarnebidragValg(
         foreldreTilBarn,
         replace,
         kurver,
+        erOppfostringsbidrag,
     ]);
 
     const onLeggTilBarn = async (person: PersonDto, signal: AbortSignal): Promise<boolean> => {
@@ -184,7 +200,13 @@ export function useBarnebidragValg(
             const beholdt = nåværende.filter((_, indeks) =>
                 erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
             );
-            const nyeRoller = foreldreEtterBarn(form.getValues("roller"), identer, låstIdent);
+            const nåværendeRoller = form.getValues("roller");
+            const tilpassedeRoller = foreldreEtterBarn(nåværendeRoller, identer, låstIdent);
+            const nyeRoller = erOppfostringsbidrag
+                ? nåværendeRoller.map((rolle, indeks) =>
+                      rolle.type === "BP" && new Set(identer).size >= 2 ? (tilpassedeRoller[indeks] ?? rolle) : rolle,
+                  )
+                : tilpassedeRoller;
             innloggingsfeil.current = false;
             forrigeForeldre.current = JSON.stringify(
                 nyeRoller.map(({ type, ident, erKjent }) => [type, ident, erKjent]),
@@ -274,7 +296,7 @@ export function useBarnebidragValg(
                     ),
                 )
               ? "Velg barn fra bare én registrert søskenflokk."
-              : roller.some((rolle) => rolle.erKjent === false) && barn.length > 1
+              : !erOppfostringsbidrag && roller.some((rolle) => rolle.erKjent === false) && barn.length > 1
                 ? "Du kan bare velge ett barn når en forelder er ukjent."
                 : undefined;
         setValgsfeil(feil);

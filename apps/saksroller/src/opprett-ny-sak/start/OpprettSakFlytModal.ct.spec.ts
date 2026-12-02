@@ -491,10 +491,14 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await åpneSøskenflokker(dialog);
 
         await expect(dialog.getByRole("heading", { name: "Opprett ny sak" })).toHaveCount(0);
-        await expect(dialog.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn)).toBeVisible();
+        await expect(
+            dialog.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn, { exact: true }),
+        ).toBeVisible();
         await expect(dialog.getByRole("combobox", { name: "Velg bidragsmottaker" })).toHaveValue("");
         await velgBidragsmottaker(dialog);
-        await expect(dialog.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn)).toBeVisible();
+        await expect(
+            dialog.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn, { exact: true }),
+        ).toBeVisible();
         await expect(dialog.getByText("Låst", { exact: true })).toHaveCount(1);
         await expect(dialog.getByRole("group", { name: "Bidragspliktig", exact: true }).getByText("Låst")).toHaveCount(
             0,
@@ -651,17 +655,21 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         mount,
         page,
     }) => {
-        await mockOpprettSakApi(page, foreldreTilBarn);
+        await mockOpprettSakApi(page, { parentRelations: { [barnUnder18.ident]: [bp.ident] } });
         const component = await mount<typeof Modal>(STORY, {
             ident: barnUnder18.ident,
             rolle: "BA",
             initialForelderIdent: bp.ident,
         });
         const dialog = await åpneModal(page, component);
-        await velgBidragsmottaker(dialog);
+        const søk = dialog.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        await søk.fill(bm.ident);
+        await søk.press("Enter");
         await åpneSøskenflokker(dialog);
 
-        await expect(dialog.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn)).toBeVisible();
+        await expect(
+            dialog.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn, { exact: true }),
+        ).toBeVisible();
         const gruppe = dialog.getByRole("group", { name: "Ikke registrert som felles barn" });
         await expect(gruppe.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` })).toBeChecked();
         await expect(dialog.getByText(/ukjent forelder/i)).toHaveCount(0);
@@ -762,7 +770,9 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
             .getByRole("combobox", { name: "Velg bidragspliktig" })
             .selectOption({ label: bp.visningsnavn });
         await velgBidragsmottaker(dialog);
-        await expect(dialog.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn)).toBeVisible();
+        await expect(
+            dialog.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn, { exact: true }),
+        ).toBeVisible();
         await dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
         await dialog.getByRole("button", { name: "Avbryt" }).click();
 

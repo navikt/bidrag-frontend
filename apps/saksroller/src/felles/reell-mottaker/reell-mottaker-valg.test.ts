@@ -1,7 +1,12 @@
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import { describe, expect, it } from "vitest";
 import { validerSak } from "../saksregler";
-import { erPersonSomReellMottaker, kanBekrefteReellMottaker, validerReellMottaker } from "./reell-mottaker-regler";
+import {
+    erPersonSomReellMottaker,
+    erSammeReellMottakerValg,
+    kanBekrefteReellMottaker,
+    validerReellMottaker,
+} from "./reell-mottaker-regler";
 import {
     fraReellMottakerValg,
     initialiserReellMottaker,
@@ -17,6 +22,27 @@ const FEIL_REELL_MOTTAKER_IDENT = genererFnr();
 const barn = { ident: BARN_IDENT, navn: "Test Barn" };
 
 describe("reell mottaker-regler", () => {
+    it("gjenvalg bevarer verge, men faktisk vergeendring er et nytt valg", () => {
+        const gjeldende = { type: "samhandler" as const, ident: SAMHANDLER_FNR_IDENT, verge: true };
+        expect(erSammeReellMottakerValg({ ...gjeldende, mottakertype: "PERSON" }, gjeldende)).toBe(true);
+        expect(erSammeReellMottakerValg({ ...gjeldende, verge: false }, gjeldende)).toBe(false);
+    });
+    it("gjenoppretter ikke en tidligere mottaker etter bortvalg", () => {
+        expect(
+            erSammeReellMottakerValg(
+                { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, verge: true },
+                { type: "samhandler" },
+            ),
+        ).toBe(false);
+    });
+    it("kjent mottakertype som endres er ikke en no-op", () => {
+        expect(
+            erSammeReellMottakerValg(
+                { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, mottakertype: "PERSON" },
+                { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, mottakertype: "SAMHANDLER" },
+            ),
+        ).toBe(false);
+    });
     it("bevarer autoritativ samhandlertype i begge retninger", () => {
         const skjemaverdi = {
             reellMottakerType: "samhandler" as const,

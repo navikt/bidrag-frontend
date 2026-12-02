@@ -53,7 +53,7 @@ export default function BarnISaken({
                 {barn.length === 0 && advarsler.length === 0 && <IngenBarnMelding />}
                 {advarsler.map((melding) => (
                     <InlineMessage key={melding} status="warning" size="small">
-                        {melding}
+                        <span className="personinfo">{melding}</span>
                     </InlineMessage>
                 ))}
                 <HGrid columns={{ xs: 1, lg: 2, xl: 3 }} gap="space-24">

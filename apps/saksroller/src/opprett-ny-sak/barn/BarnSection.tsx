@@ -125,7 +125,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
             {!visBareFeil &&
                 advarsler.map((melding) => (
                     <InlineMessage key={melding} status="warning" size="small">
-                        {melding}
+                        <span className="personinfo">{melding}</span>
                     </InlineMessage>
                 ))}
 

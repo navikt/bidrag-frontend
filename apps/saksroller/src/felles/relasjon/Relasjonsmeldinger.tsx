@@ -53,7 +53,7 @@ export default function Relasjonsmeldinger({
                     </LocalAlert.Header>
                     <LocalAlert.Content>
                         <BodyLong size="small">
-                            {annenForelderTekst} Saken kan ikke {handling}.
+                            <span className="personinfo">{annenForelderTekst}</span> Saken kan ikke {handling}.
                         </BodyLong>
                     </LocalAlert.Content>
                 </LocalAlert>

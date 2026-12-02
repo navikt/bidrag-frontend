@@ -4,6 +4,7 @@ import { useRelasjonsregler } from "../../felles/relasjon/useRelasjonsregler.ts"
 import { type Sakstype, sakstypeForArbeidsfordeling } from "../../felles/saksregler.ts";
 import { finnRolleadvarsler, lagSakRedigeringSchema, type SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import { useEndringssporing } from "../endringer/useEndringssporing.ts";
+import { erNyForeldrerolle } from "../forelder/forelder-regler";
 import { useSaksrollerSubmit } from "../lagring/useSaksrollerSubmit.ts";
 import { useHarÅpneRedigeringer } from "../RedigeringRegisterContext.tsx";
 import { useBarnMedUfullstendigRelasjon } from "./useBarnMedUfullstendigRelasjon.ts";
@@ -80,9 +81,12 @@ export function useSaksrollerVisning(saksnummer: string) {
     });
 
     const funnetPersonISak = (fnr: string) => sak.roller.some((r) => r.fodselsnummer === fnr);
-    const harNyForelder = [bp, bm].some(
-        (forelder) => forelder?.fodselsnummer && !funnetPersonISak(forelder.fodselsnummer),
-    );
+    const erNyPerson = (fnr: string | undefined, type: "BP" | "BM") =>
+        fnr ? erNyForeldrerolle(sak.roller, type, fnr) : undefined;
+    const harNyForelder = [
+        { forelder: bp, type: "BP" as const },
+        { forelder: bm, type: "BM" as const },
+    ].some(({ forelder, type }) => forelder?.fodselsnummer && erNyPerson(forelder.fodselsnummer, type));
     const relasjonskontroll = useBarnMedUfullstendigRelasjon({
         barnIdenter: harNyForelder ? barnIdenter : barnIdenter.filter((ident) => !funnetPersonISak(ident)),
         bidragspliktigIdent: bp?.fodselsnummer,
@@ -114,7 +118,6 @@ export function useSaksrollerVisning(saksnummer: string) {
             relasjonskontroll.isLoading || relasjonsregler.harOppslagsfeil || relasjonsregler.harInnloggingsfeil,
     });
 
-    const erNyPerson = (fnr?: string) => (fnr ? !funnetPersonISak(fnr) : undefined);
     const samletFeilmelding = feilmelding || feil;
     return {
         sak,

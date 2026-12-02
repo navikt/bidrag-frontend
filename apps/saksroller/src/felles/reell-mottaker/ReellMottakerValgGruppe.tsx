@@ -45,6 +45,7 @@ export default function ReellMottakerValgGruppe({
     const [validering, setValidering] = useState<{ melding: string; gjelderBarnet: boolean }>();
 
     const handleValgChange = (value: string) => {
+        if (value === (valg.type ?? "ingen")) return;
         setError(undefined);
         setValidering(undefined);
         onValg(valgForMottaker(value, { ident: barnIdent, navn: barnNavn }));
@@ -53,6 +54,16 @@ export default function ReellMottakerValgGruppe({
     const handleVelgSamhandler = (ident: string, navn?: string, mottakertype?: Mottakertype) => {
         setError(undefined);
         setValidering(undefined);
+        const erGjenvalg =
+            valg.type === "samhandler" &&
+            valg.ident === ident &&
+            (valg.mottakertype === undefined || valg.mottakertype === mottakertype);
+        const harFunnetManglendeType = valg.mottakertype === undefined && mottakertype !== undefined;
+
+        if (erGjenvalg && harFunnetManglendeType) {
+            onValg({ ...valg, navn: navn ?? valg.navn, mottakertype });
+        }
+        if (erGjenvalg) return;
         const erBarnet = ident === barnIdent;
         const faktiskMottakertype = erBarnet ? "PERSON" : mottakertype;
         const valgt: ReellMottakerValg = erBarnet
@@ -140,7 +151,7 @@ function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" 
             checked={valg.verge ?? false}
             onChange={(event) => onValg({ ...valg, verge: event.target.checked })}
         >
-            Reell mottaker er verge for {barnNavn}
+            Reell mottaker er verge for <span className="personnavn">{barnNavn}</span>
         </Switch>
     );
 }

@@ -118,7 +118,9 @@ test("saken kan starte med barn og foreldrene velges fra BP- og BM-listene", asy
     await bpValg.selectOption({ label: bp.visningsnavn });
     await expect(bmValg).toHaveValue("");
     await bmValg.selectOption({ label: bm.visningsnavn });
-    await expect(component.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn)).toBeVisible();
+    await expect(
+        component.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn, { exact: true }),
+    ).toBeVisible();
     await expect(component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` })).toBeChecked();
     await expect(component.getByRole("searchbox", { name: "Søk etter person" })).toHaveCount(0);
     await component.getByRole("button", { name: /Opprett$/ }).click();

@@ -10,6 +10,7 @@ import type { ReellMottakerValg } from "../../felles/reell-mottaker/ReellMottake
 import {
     erPersonSomReellMottaker,
     erSammeMottakerUtenType,
+    erSammeReellMottakerValg,
 } from "../../felles/reell-mottaker/reell-mottaker-regler.ts";
 import type { BarnRolle, SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import { fjernRolle } from "../endringer/rolle-endringer.ts";
@@ -27,7 +28,6 @@ export function useBarnReellMottaker({
     hentOgNullstillSamhandler: (barnIndex: number, isLeggTilBarn: boolean) => { ident: string; navn: string } | null;
 }) {
     const form = useFormContext<SakRedigeringData>();
-    const roller = form.watch("roller") || [];
     const [visReellMottaker, setVisReellMottaker] = useState(false);
     const skalHenteSamhandler =
         rolle.reellMottakerType === "samhandler" && rolle.reellMottaker?.trim() !== "" && !rolle.reellMottakerNavn;
@@ -40,8 +40,18 @@ export function useBarnReellMottaker({
     useRegistrerÅpenRedigering(`barn-reell-mottaker-${rolle.fodselsnummer || index}`, visReellMottaker);
 
     const handleEndreReellMottaker = (valg: ReellMottakerValg) => {
-        const oppdaterteRoller = [...roller];
-        const currentRolle = oppdaterteRoller[index] as BarnRolle;
+        const oppdaterteRoller = [...form.getValues("roller")];
+        const currentRolle = { ...oppdaterteRoller[index] } as BarnRolle;
+        if (currentRolle.type !== "BA" || currentRolle.fodselsnummer !== rolle.fodselsnummer) return;
+        if (
+            erSammeReellMottakerValg(valg, {
+                type: currentRolle.reellMottakerType,
+                ident: currentRolle.reellMottaker,
+                mottakertype: currentRolle.reellMottakerEntitetstype,
+                verge: currentRolle.reellMottakerErVerge,
+            })
+        )
+            return;
         const erUendretUkjentLegacy = erSammeMottakerUtenType(
             {
                 type: currentRolle.reellMottakerType,
@@ -64,6 +74,7 @@ export function useBarnReellMottaker({
             currentRolle.reellMottakerErVerge = false;
         }
 
+        oppdaterteRoller[index] = currentRolle;
         form.setValue("roller", oppdaterteRoller, { shouldValidate: true });
     };
 

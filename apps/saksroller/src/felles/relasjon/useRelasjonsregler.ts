@@ -30,7 +30,7 @@ export function useRelasjonsregler({
     const annenForelderTillatt = useFlag(ANNEN_FORELDER_FLAGG);
     const relasjonsbekreftelse = useBekreftelse(medForeldre(ufullstendige));
     const annenForelderBekreftelse = useBekreftelse(medForeldre(annenForelderTillatt ? annenForelder : []));
-    const skjultForelderBekreftelse = useBekreftelse(skjultForelder);
+    const skjultForelderBekreftelse = useBekreftelse(medForeldre(skjultForelder));
     const annenForelderStopper = !annenForelderTillatt && annenForelder.length > 0;
     const harOppslagsfeil = oppslagsfeil.length > 0;
     const harInnloggingsfeil = innloggingsfeil.length > 0;

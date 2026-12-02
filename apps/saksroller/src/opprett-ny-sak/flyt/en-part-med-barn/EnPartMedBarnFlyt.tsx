@@ -1,6 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, InlineMessage } from "@navikt/ds-react";
+import { Alert, Button, InlineMessage } from "@navikt/ds-react";
 import { FormProvider, useForm } from "react-hook-form";
+import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
+import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
 import { reellMottakerRegel, type Sakstype } from "../../../felles/saksregler";
 import type { Diskresjonskode } from "../../../felles/sakvisning-schema";
 import BarnSection from "../../barn/BarnSection";
@@ -19,6 +21,7 @@ import {
 } from "../../skjema/opprett-sak-schema";
 import RolleFlytSide from "../../skjema/RolleFlytSide";
 import { useEnPartMedBarnFlyt } from "./useEnPartMedBarnFlyt";
+import { useOppfostringsbidragKontroll } from "./useOppfostringsbidragKontroll";
 
 type Flyttype = "FARSKAP" | "OPPFOSTRINGSBIDRAG";
 
@@ -75,15 +78,26 @@ function EnPartMedBarnSkjema({ type, partISaken }: { type: Flyttype; partISaken?
 
     return (
         <FormProvider {...form}>
-            <EnPartMedBarnInnhold type={type} />
+            {type === "OPPFOSTRINGSBIDRAG" ? <OppfostringsbidragInnhold /> : <EnPartMedBarnInnhold type={type} />}
         </FormProvider>
     );
 }
 
-function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
+function OppfostringsbidragInnhold() {
+    const kontroll = useOppfostringsbidragKontroll();
+    return <EnPartMedBarnInnhold type="OPPFOSTRINGSBIDRAG" kontroll={kontroll} />;
+}
+
+function EnPartMedBarnInnhold({
+    type,
+    kontroll,
+}: {
+    type: Flyttype;
+    kontroll?: ReturnType<typeof useOppfostringsbidragKontroll>;
+}) {
     const { arbeidsfordeling, sakstype, beskrivelse, rolle } = konfig[type];
     const { form, barnkurver, valgteBarn, onSubmit, innsending, status, lasterKurver, kurvfeil } = useEnPartMedBarnFlyt(
-        { arbeidsfordeling, rolle },
+        { arbeidsfordeling, rolle, validering: kontroll },
     );
     const partISaken = form
         .watch("roller")
@@ -96,7 +110,18 @@ function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
         .getValues("roller")
         .findIndex((part) => part.type === (rolle === "bidragspliktig" ? "BP" : "BM"));
     const { låstIdent } = useOpprettSakStart();
-    const settPart = (part: { ident: string; navn: string; diskresjonskode?: Diskresjonskode }) =>
+    const settPart = (part: { ident: string; navn: string; diskresjonskode?: Diskresjonskode }) => {
+        const type = rolle === "bidragspliktig" ? "BP" : "BM";
+        const gjeldende = form.getValues("roller");
+        if (
+            gjeldende.some(
+                (valgt) =>
+                    valgt.type === type &&
+                    valgt.ident === part.ident &&
+                    valgt.erKjent === (part.ident ? true : undefined),
+            )
+        )
+            return;
         form.setValue(
             "roller",
             form
@@ -108,13 +133,44 @@ function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
                 ),
             { shouldDirty: true, shouldValidate: form.formState.isSubmitted },
         );
+    };
     const erOppfostring = type === "OPPFOSTRINGSBIDRAG";
 
     return (
         <RolleFlytSide
             onSubmit={onSubmit}
             status={{ ...status, partISakenNavn: status.partISakenNavn ?? "", lastetekst: "Henter barn..." }}
-            meldinger={<Meldinger kurvfeil={kurvfeil} erOppfostring={erOppfostring} valgteBarn={valgteBarn} />}
+            prioritertFeil={
+                kontroll?.relasjonsregler.harInnloggingsfeil || kontroll?.valg.måKontrollereInnlogging
+                    ? new InnloggingsFeilError().message
+                    : kontroll?.relasjonsregler.harOppslagsfeil
+                      ? "Kunne ikke kontrollere relasjonene. Prøv igjen senere."
+                      : undefined
+            }
+            meldinger={
+                <>
+                    <Meldinger kurvfeil={kurvfeil} erOppfostring={erOppfostring} valgteBarn={valgteBarn} />
+                    {kontroll && (
+                        <Relasjonsmeldinger
+                            regler={kontroll.relasjonsregler}
+                            ufullstendigeNavn={kontroll.ufullstendigRelasjon.map(({ navn }) => navn)}
+                            annenForelderNavn={kontroll.annenForelder.map(({ navn }) => navn)}
+                            skjultForelderNavn={kontroll.skjultForelder.map(({ navn }) => navn)}
+                            handling="opprettes"
+                        />
+                    )}
+                    {kontroll?.valg.valgsfeil && (
+                        <Alert variant="error" size="small">
+                            {kontroll.valg.valgsfeil}
+                        </Alert>
+                    )}
+                    {kontroll?.valg.fjernemelding && (
+                        <Alert variant="info" size="small">
+                            {kontroll.valg.fjernemelding}
+                        </Alert>
+                    )}
+                </>
+            }
             innsending={innsending}
         >
             <ParterSeksjon
@@ -137,6 +193,17 @@ function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
                     },
                 ]}
             />
+            {kontroll?.valg.måKontrollereInnlogging && (
+                <Button
+                    type="button"
+                    size="small"
+                    variant="secondary"
+                    loading={kontroll.valg.leggerTil}
+                    onClick={kontroll.valg.kontrollerPåNytt}
+                >
+                    Kontroller på nytt
+                </Button>
+            )}
             {lasterKurver ? (
                 <LasterSkeleton tekst="Laster data..." />
             ) : (
@@ -147,6 +214,7 @@ function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
                     reellMottakerRegel={reellMottakerRegel(sakstype)}
                     beskrivelse={beskrivelse}
                     maksEttBarn={type === "FARSKAP"}
+                    onLeggTilBarn={type === "OPPFOSTRINGSBIDRAG" ? kontroll?.valg.onLeggTilBarn : undefined}
                     advarsler={finnOpprettSakAdvarsler({ roller: form.watch("roller"), valgteBarn }, sakstype)}
                 />
             )}

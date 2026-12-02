@@ -1,6 +1,6 @@
 import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { barnkurver, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
+import { barnkurver, kjentOgUkjentBarnkurv, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
 import {
     expectNoAxeViolations,
     mockOpprettSakApi,
@@ -371,7 +371,10 @@ test.describe("Start fra forelder med barn", () => {
 
         await barnCheckboxer(component).first().uncheck();
         await barnCheckboxer(component).first().check();
-        await expect(component.getByRole("checkbox", { name: BEKREFT_RELASJON })).toBeChecked();
+        await expect(component.getByRole("checkbox", { name: BEKREFT_RELASJON })).not.toBeChecked();
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+        await expect(component.getByText("Du må bekrefte at du har kontrollert relasjonene")).toBeVisible();
+        expect(requests.create).toBeUndefined();
     });
 
     test("🔴 teknisk relasjonsfeil sperrer opprettelse uten bekreftelse", async ({ mount, page }) => {
@@ -517,7 +520,10 @@ test.describe("Start fra forelder med barn", () => {
         page,
     }) => {
         await mockOpprettSakApi(page);
-        const component = await mount(`${STORY}/ForelderMedKjentOgUkjentMotpart`);
+        const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+            person: bp,
+            relasjoner: kjentOgUkjentBarnkurv,
+        });
         await åpneSøskenflokker(component);
         const ukjentBarn = component.getByRole("checkbox", { name: `Velg ${testpersoner.barnOver18.visningsnavn}` });
         await ukjentBarn.check();
@@ -531,7 +537,7 @@ test.describe("Start fra forelder med barn", () => {
         await kjentFlokk.click();
         await component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` }).check();
 
-        await expect(bmKort.getByText(bm.visningsnavn)).toBeVisible();
+        await expect(bmKort.getByText(bm.visningsnavn, { exact: true })).toBeVisible();
         await expect(ukjentBarn).toHaveCount(0);
 
         await bmKort.getByRole("button", { name: "Endre bidragsmottaker" }).click();
@@ -558,6 +564,78 @@ test.describe("Start fra forelder med barn", () => {
 });
 
 test.describe("Start fra forelder uten registrerte barn", () => {
+    test("manuelt valgt person over 24 beholdes med RM og verge når et yngre helsøsken velges", async ({
+        mount,
+        page,
+    }) => {
+        const eldre = { ident: genererFnr(), visningsnavn: "Test Eldre Søknadsperson", fødselsdato: "1990-01-01" };
+        const yngre = { ident: genererFnr(), visningsnavn: "Test Yngre Helsøsken", fødselsdato: "2017-01-01" };
+        const requests = await mockOpprettSakApi(page, {
+            parentRelations: { [eldre.ident]: [bp.ident, bm.ident], [yngre.ident]: [bp.ident, bm.ident] },
+            personOverrides: { [eldre.ident]: eldre, [yngre.ident]: yngre },
+        });
+        await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+            const { ident } = route.request().postDataJSON();
+            await route.fulfill({
+                json: {
+                    person: ident === bp.ident ? bp : bm,
+                    personensMotpartBarnRelasjon: [
+                        {
+                            motpart: ident === bp.ident ? bm : bp,
+                            forelderrolleMotpart: "FORELDER",
+                            fellesBarn: [yngre],
+                        },
+                    ],
+                },
+            });
+        });
+        const component = await mount<typeof ForelderUtenBarn>(`${STORY}/ForelderUtenBarn`, { person: bp });
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        const søk = component.getByRole("searchbox", { name: "Søk etter barn" });
+        await søk.fill(eldre.ident);
+        await søk.press("Enter");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await velgForelder(
+            component.getByRole("group", { name: "Bidragsmottaker" }),
+            "bidragsmottaker",
+            bm.visningsnavn,
+        );
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first().selectOption("samhandler");
+        const mottakersøk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+        await mottakersøk.fill(annenForelder.ident);
+        await mottakersøk.press("Enter");
+        await component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ }).check();
+        await component.getByRole("checkbox", { name: `Velg ${yngre.visningsnavn}`, exact: true }).check();
+        await expect(
+            component.getByRole("checkbox", { name: `Velg ${eldre.visningsnavn}`, exact: true }),
+        ).toBeChecked();
+        await expect(component.getByText("2 valgt", { exact: true })).toBeVisible();
+        await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toBeChecked();
+        await page.evaluate(() =>
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "ø", ctrlKey: true, bubbles: true })),
+        );
+        await expect(component.locator(".personinfo").filter({ hasText: "over maksalderen" })).toHaveCSS(
+            "filter",
+            "blur(5px)",
+        );
+        await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toBeEnabled();
+        await page.evaluate(() =>
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "ø", ctrlKey: true, bubbles: true })),
+        );
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+        await expect
+            .poll(() => requests.create?.roller)
+            .toEqual([
+                expect.objectContaining({ type: "BP", fodselsnummer: bp.ident }),
+                expect.objectContaining({ type: "BM", fodselsnummer: bm.ident }),
+                expect.objectContaining({
+                    type: "BA",
+                    fodselsnummer: eldre.ident,
+                    reellMottaker: { ident: annenForelder.ident, verge: true },
+                }),
+                expect.objectContaining({ type: "BA", fodselsnummer: yngre.ident }),
+            ]);
+    });
     const leggTilBarn = async (
         component: import("@playwright/test").Locator,
         page: import("@playwright/test").Page,
@@ -735,7 +813,7 @@ test.describe("Start fra forelder uten registrerte barn", () => {
         const førsteSøsken = { ident: genererFnr(), visningsnavn: "Test Søsken 1", fødselsdato: "2016-06-01" };
         const andreSøsken = { ident: genererFnr(), visningsnavn: "Test Søsken 2", fødselsdato: "2018-07-01" };
         await mockOpprettSakApi(page, {
-            parentRelations: { [manueltBarn.ident]: [bm.ident, annenForelder.ident] },
+            parentRelations: { [manueltBarn.ident]: [bm.ident] },
             personOverrides: {
                 [manueltBarn.ident]: manueltBarn,
                 [førsteSøsken.ident]: førsteSøsken,
@@ -798,7 +876,7 @@ test.describe("Start fra forelder uten registrerte barn", () => {
         const bmKort = component.getByRole("group", { name: "Bidragsmottaker" });
         await expect(bmKort.getByRole("combobox", { name: "Velg bidragsmottaker" })).toHaveValue("");
         await velgForelder(bmKort, "bidragsmottaker", bm.visningsnavn);
-        await expect(bmKort.getByText(bm.visningsnavn)).toBeVisible();
+        await expect(bmKort.getByText(bm.visningsnavn, { exact: true })).toBeVisible();
         await expect(bmKort.getByRole("combobox", { name: "Velg bidragsmottaker" })).toHaveCount(0);
         await expect(component.getByRole("searchbox", { name: /Søk etter bidragsmottaker/ })).toHaveCount(0);
         const bpSøk = component.getByRole("searchbox", { name: "Søk etter bidragspliktig" });
@@ -861,13 +939,13 @@ test.describe("Start fra barn", () => {
         await velgForelder(bpKort, "bidragspliktig", bp.visningsnavn);
         await expect(bmKort.getByRole("combobox", { name: "Velg bidragsmottaker" })).toHaveValue("");
         await velgForelder(bmKort, "bidragsmottaker", bm.visningsnavn);
-        await expect(bmKort.getByText(bm.visningsnavn)).toBeVisible();
+        await expect(bmKort.getByText(bm.visningsnavn, { exact: true })).toBeVisible();
 
         // Bytter roller ved å velge BM-personen som BP.
         await bpKort.getByRole("button", { name: "Endre bidragspliktig" }).click();
         await velgForelder(bpKort, "bidragspliktig", bm.visningsnavn);
         await velgForelder(bmKort, "bidragsmottaker", bp.visningsnavn);
-        await expect(bmKort.getByText(bp.visningsnavn)).toBeVisible();
+        await expect(bmKort.getByText(bp.visningsnavn, { exact: true })).toBeVisible();
         await expectNoAxeViolations(page, component);
 
         await component.getByRole("button", { name: /Opprett$/ }).click();
@@ -1037,7 +1115,9 @@ test.describe("Start fra barn", () => {
 
         await expect(component.getByText(/ikke tilgang til å opprette sak uten bidragsmottaker/)).toBeVisible();
         await component.getByRole("button", { name: /Opprett$/ }).click();
-        await expect(component.getByRole("alert")).toContainText("Du har ikke tilgang til å opprette sak uten bidragsmottaker");
+        await expect(component.getByRole("alert")).toContainText(
+            "Du har ikke tilgang til å opprette sak uten bidragsmottaker",
+        );
         expect(requests.create).toBeUndefined();
     });
 

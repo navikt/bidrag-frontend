@@ -29,6 +29,7 @@ export function rollerEtterValg(
     const type = rolle === "bidragspliktig" ? "BP" : "BM";
     const motsattType = type === "BP" ? "BM" : "BP";
     const valgt = roller.find((r) => r.type === type);
+    if (valgt?.erKjent === true && valgt.ident === person.ident) return roller;
     const andre = roller.find((r) => r.type === motsattType);
     const andreEtterValg = andre?.ident === person.ident ? valgt : andre;
     const oppdaterte = new Map<string, Partial<ForelderPart>>([

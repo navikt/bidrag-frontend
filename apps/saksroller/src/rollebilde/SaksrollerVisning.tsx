@@ -175,8 +175,8 @@ function SaksrollerVisningInnhold({ saksnummer }: SaksrollerVisningProps) {
                                     <ForelderRolleVisning
                                         bp={bp}
                                         bm={bm}
-                                        erNyForelderBp={visning.erNyPerson(bp?.fodselsnummer)}
-                                        erNyForelderBm={visning.erNyPerson(bm?.fodselsnummer)}
+                                        erNyForelderBp={visning.erNyPerson(bp?.fodselsnummer, "BP")}
+                                        erNyForelderBm={visning.erNyPerson(bm?.fodselsnummer, "BM")}
                                         form={formMethods}
                                         muligeAndreForeldre={visning.muligeAndreForeldre}
                                     />

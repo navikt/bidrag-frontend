@@ -36,22 +36,38 @@ export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: Barn
             ),
         ].sort(),
     );
-    const søskenkurver = manueltValgteBarn.flatMap((barn, index) => {
+    const søskenkurver = manueltValgteBarn.flatMap((_, index) => {
         const foreldreForBarn = foreldreparPerBarn[index] ?? [];
         if (foreldreForBarn.length !== 2) return [];
 
         return foreldreForBarn.flatMap((ident) =>
             grupperBarnIKurver(
-                (relasjonerPerForelder.get(ident) ?? []).filter(
-                    (relasjon) =>
-                        foreldreForBarn.includes(relasjon.motpart?.ident ?? "") &&
-                        relasjon.fellesBarn.some((fellesBarn) => fellesBarn.ident === barn.ident),
+                (relasjonerPerForelder.get(ident) ?? []).filter((relasjon) =>
+                    foreldreForBarn.includes(relasjon.motpart?.ident ?? ""),
                 ),
                 foreldre.find((forelder) => forelder.ident === ident),
             ),
         );
     });
     const kurverMedManuelleBarn: Barnkurv[] = [...søskenkurver];
+    for (const [indeks, barn] of manueltValgteBarn.entries()) {
+        const foreldreForBarn = foreldreparPerBarn[indeks] ?? [];
+        if (foreldreForBarn.length !== 2) continue;
+        const forelder = foreldre.find(({ ident }) => ident === foreldreForBarn[0]);
+        const motpart = foreldre.find(({ ident }) => ident === foreldreForBarn[1]);
+        if (!forelder || !motpart) continue;
+        kurverMedManuelleBarn.push({
+            id: foreldreForBarn.join("-"),
+            forelder,
+            motpart: {
+                ident: motpart.ident,
+                visningsnavn: motpart.visningsnavn,
+                fødselsdato: motpart.fødselsdato ?? "",
+            },
+            forelderrolle: "FORELDER",
+            barn: [barn],
+        });
+    }
     const grupperteManuelleBarn = new Set(kurverMedManuelleBarn.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)));
     const synligeRegistrerte = new Set(
         manueltValgteBarn.length === 0 ? barnkurver.flatMap((kurv) => kurv.barn.map(({ ident }) => ident)) : [],

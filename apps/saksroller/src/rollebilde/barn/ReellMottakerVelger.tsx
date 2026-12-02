@@ -8,6 +8,7 @@ import ReellMottakerValgGruppe, {
     type ReellMottakerValgregel,
 } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import {
+    erSammeReellMottakerValg,
     erUendretMottakerUtenType,
     kanBekrefteReellMottaker,
 } from "../../felles/reell-mottaker/reell-mottaker-regler.ts";
@@ -39,6 +40,10 @@ export default function ReellMottakerVelger({
     );
 
     const handleBekreft = () => {
+        if (erSammeReellMottakerValg(utkast, verdi)) {
+            onAvbryt();
+            return;
+        }
         if (!kanBekrefteReellMottaker(utkast, regel, erUendretUkjentLegacyValg(utkast, opprinneligValg, barnIdent))) {
             setValideringsfeil(MANGLER_REELL_MOTTAKER_MELDING);
             return;

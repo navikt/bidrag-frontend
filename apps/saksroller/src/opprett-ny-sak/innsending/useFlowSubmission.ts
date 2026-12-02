@@ -91,6 +91,8 @@ function useSendInn<T extends FormMedKategori>(
                 ...parter,
                 roller: lagRoller(data.roller, data.valgteBarn ?? []),
             });
+        } catch {
+            // Mutasjonen beholder feilen i submitError. Skjemaet viser den, og brukeren kan prøve på nytt.
         } finally {
             senderInn.current = false;
         }

@@ -11,9 +11,11 @@ import type { FarskapsSkjemaSchemaData, ForelderPartRolle } from "../../skjema/o
 export function useEnPartMedBarnFlyt({
     arbeidsfordeling,
     rolle,
+    validering,
 }: {
     arbeidsfordeling: "FRS" | "OPS";
     rolle: ForelderPartRolle;
+    validering?: { kanFortsette: () => boolean; lasterRelasjoner: boolean };
 }) {
     const form = useFormContext<FarskapsSkjemaSchemaData>();
     const valgteBarn = form.watch("valgteBarn");
@@ -38,6 +40,8 @@ export function useEnPartMedBarnFlyt({
         roller,
         arbeidsfordeling,
         valgteBarn,
+        kanFortsette: arbeidsfordeling === "OPS" ? validering?.kanFortsette : undefined,
+        lasterRelasjoner: arbeidsfordeling === "OPS" ? validering?.lasterRelasjoner : undefined,
     });
 
     return {

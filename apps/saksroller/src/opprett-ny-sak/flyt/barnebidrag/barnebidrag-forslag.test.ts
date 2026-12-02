@@ -2,6 +2,7 @@ import type { PersonDto } from "@bidrag/api/PersonApi";
 import { describe, expect, it } from "vitest";
 import { kjentOgUkjentBarnkurv, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
 import { filtrerBortValgteForeldre } from "../../parter/part-utils";
+import type { BarnebidragForelderRolle } from "../../skjema/opprett-sak-schema";
 import { barnkurverForForeldre, utledBarnkurverForForelder, utledFellesBarn } from "./barnebidrag-barnkurver";
 import { barnMedAnnenForelder, barnMedUfullstendigRelasjon, utledForelderforslag } from "./barnebidrag-forelderforslag";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
@@ -147,6 +148,21 @@ describe("utledFellesBarn", () => {
 });
 
 describe("rollerEtterValg", () => {
+    it("er en no-op når samme person velges i samme gjeldende rolle", () => {
+        const roller: BarnebidragForelderRolle[] = [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+        ];
+        expect(rollerEtterValg(roller, "bidragspliktig", far)).toBe(roller);
+    });
+    it("behandler samme ident i en annen rolle eller etter bortvalg som et nytt valg", () => {
+        const roller: BarnebidragForelderRolle[] = [
+            { type: "BM", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BP", ident: "", navn: "", erKjent: undefined },
+        ];
+        expect(rollerEtterValg(roller, "bidragspliktig", far)).not.toBe(roller);
+        const tomme: BarnebidragForelderRolle[] = [{ type: "BP", ident: "", navn: "", erKjent: undefined }];
+        expect(rollerEtterValg(tomme, "bidragspliktig", far)).not.toBe(tomme);
+    });
     const ikkeValgt = { ident: "", navn: "", erKjent: undefined };
     const part = (p: PersonDto) => ({
         ident: p.ident,

@@ -18,6 +18,15 @@ export type ReellMottakerSammenligning = {
     verge?: boolean;
 };
 
+export function erSammeReellMottakerValg(valg: ReellMottakerValg, gjeldende: ReellMottakerValg): boolean {
+    return (
+        valg.type === gjeldende.type &&
+        valg.ident === gjeldende.ident &&
+        (valg.verge ?? false) === (gjeldende.verge ?? false) &&
+        (gjeldende.mottakertype === undefined || valg.mottakertype === gjeldende.mottakertype)
+    );
+}
+
 /** Verge kan bare registreres når reell mottaker er en annen person enn barnet, som i Bisys. */
 export function erPersonSomReellMottaker(valg: ReellMottakerValg): boolean {
     return valg.type === "samhandler" && Boolean(valg.ident) && valg.mottakertype === "PERSON";

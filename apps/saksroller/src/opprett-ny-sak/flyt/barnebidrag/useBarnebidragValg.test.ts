@@ -63,7 +63,7 @@ const annen = { ident: genererFnr(), visningsnavn: "Test Annen" };
 const kandidat = { ident: genererFnr(), visningsnavn: "Test Kandidat", fødselsdato: "2017-01-01" };
 const gammeltBarn = { ident: genererFnr(), navn: "Test Gammelt Barn", alder: 8, erMyndig: false };
 
-function oppsett() {
+function oppsett(sakstype: "Barnebidrag" | "Oppfostringsbidrag" = "Barnebidrag") {
     let data: BarnebidragSkjemaData = {
         kategori: "Nasjonal",
         valgteBarn: [gammeltBarn],
@@ -89,7 +89,7 @@ function oppsett() {
         formState: { isSubmitted: false },
     } as unknown as UseFormReturn<BarnebidragSkjemaData>;
     mocks.form = form;
-    return { form, valg: useBarnebidragValg(form, [], false) };
+    return { form, valg: useBarnebidragValg(form, [], false, [], sakstype) };
 }
 
 beforeEach(() => {
@@ -100,6 +100,29 @@ beforeEach(() => {
 });
 
 describe("tillegging før valgtsettet endres", () => {
+    it("oppfostringsbidrag tillater flere helsøsken selv om BM ikke inngår i saken", async () => {
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("valgteBarn")).toHaveLength(2);
+        expect(form.getValues("roller")[1]?.erKjent).toBe(false);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("oppfostringsbidrag beholder kjent BP når registrerte relasjoner mangler", async () => {
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("roller")[0]?.ident).toBe(far.ident);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
+    });
     it("kan kontrollere eksisterende valg på nytt etter 401 uten å legge til kandidaten", async () => {
         mocks.foreldre.set(kandidat.ident, new InnloggingsFeilError());
         const { form, valg } = oppsett();

@@ -23,12 +23,16 @@ test("advarer uten barn, bruker arbeidsfordeling FRS og oppretter farskapssak", 
         .check();
     await expect(ingenBarnAdvarsel).toHaveCount(0);
     await expect.poll(() => requests.unit.some((request) => request.arbeidsfordeling === "FRS")).toBe(true);
+    // Axe må måle sluttfargene, ikke opacity midt i åpneanimasjonen.
+    await component.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((animasjon) => animasjon.finished));
+    });
     await expectNoAxeViolations(page, component);
 
     await component.getByRole("button", { name: /Opprett$/ }).click();
     await expect.poll(() => requests.create).toBeTruthy();
     expect(requests.create).toMatchObject({ arbeidsfordeling: "FRS" });
-    expect((requests.create?.roller as { type: string }[]).map((r) => r.type)).toContain("BA");
+    expect(requests.create?.roller).toEqual(expect.arrayContaining([expect.objectContaining({ type: "BA" })]));
 });
 
 test("farskapssak kan opprettes uten barn", async ({ mount, page }) => {
@@ -39,7 +43,7 @@ test("farskapssak kan opprettes uten barn", async ({ mount, page }) => {
     await component.getByRole("button", { name: /Opprett$/ }).click();
 
     await expect.poll(() => requests.create).toBeTruthy();
-    expect((requests.create?.roller as { type: string }[]).map((r) => r.type)).not.toContain("BA");
+    expect(requests.create?.roller).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: "BA" })]));
 });
 
 test("parten det ble startet fra kan endres", async ({ mount, page }) => {

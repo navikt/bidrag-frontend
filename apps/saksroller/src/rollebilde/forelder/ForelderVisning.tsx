@@ -6,10 +6,9 @@ import type { UseFormReturn } from "react-hook-form";
 import { PersonSøkInnhold } from "../../felles/person-søk/PersonSøkWrapper.tsx";
 import RedigeringsRamme from "../../felles/RedigeringsRamme.tsx";
 import type { Rolle, SakRedigeringData } from "../../felles/sakvisning-schema.ts";
-import { fjernRolle } from "../endringer/rolle-endringer.ts";
 import RollehistorikkVisning from "../RollehistorikkVisning.tsx";
 import { ForelderKortInnhold } from "./ForelderKort.tsx";
-import { finnDuplikatForelderFeil } from "./forelder-regler.ts";
+import { finnDuplikatForelderFeil, fjernForeldrerolle } from "./forelder-regler.ts";
 
 interface ForelderVisningProps {
     form: UseFormReturn<SakRedigeringData>;
@@ -21,13 +20,17 @@ interface ForelderVisningProps {
 
 export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent, onPersonValgt }: ForelderVisningProps) {
     const [visSøk, setVisSøk] = useState(false);
-    const roller = form.watch("roller") || [];
 
     const forelderRolleNavn = rolle.type === "BP" ? "bidragspliktig" : "bidragsmottaker";
 
     const handlePersonValgt = (person: PersonDto) => {
         const rolleType = forelderRolletype(rolle);
-        const duplikatFeil = rolleType && finnDuplikatForelderFeil(roller, rolleType, person);
+        const gjeldende = form.getValues("roller");
+        if (gjeldende.some((valgt) => valgt.type === rolleType && valgt.fodselsnummer === person.ident)) {
+            setVisSøk(false);
+            return;
+        }
+        const duplikatFeil = rolleType && finnDuplikatForelderFeil(gjeldende, rolleType, person);
         if (duplikatFeil) {
             throw new Error(duplikatFeil);
         }
@@ -41,9 +44,18 @@ export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent,
             diskresjonskode: person.diskresjonskode ?? undefined,
         };
 
-        form.setValue("roller", erstattForelder(roller, nyForelder), { shouldValidate: true });
+        form.setValue("roller", erstattForelder(gjeldende, nyForelder), { shouldValidate: true });
         onPersonValgt?.(person);
         setVisSøk(false);
+    };
+
+    const handleFjern = () => {
+        const type = forelderRolletype(rolle);
+        if (!type) return;
+        form.setValue("roller", fjernForeldrerolle(form.getValues("roller"), type, rolle.fodselsnummer), {
+            shouldDirty: true,
+            shouldValidate: true,
+        });
     };
 
     return (
@@ -64,9 +76,7 @@ export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent,
                         </Tag>
                     )
                 }
-                headingActions={
-                    erNyForelder && <FjernForelderHandling onFjern={() => fjernRolle(form, rolle.fodselsnummer)} />
-                }
+                headingActions={erNyForelder && <FjernForelderHandling onFjern={handleFjern} />}
             >
                 <RollehistorikkVisning
                     rollehistorikk={rolle.rollehistorikk}

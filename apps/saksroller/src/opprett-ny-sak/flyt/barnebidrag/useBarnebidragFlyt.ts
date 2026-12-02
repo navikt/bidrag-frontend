@@ -178,7 +178,9 @@ export function useBarnebidragFlyt() {
                 .some((eksisterende) => eksisterende.type === type && eksisterende.ident === låstIdent)
         )
             return;
-        const nye = rollerEtterValg(roller, rolle, person);
+        const gjeldende = form.getValues("roller");
+        const nye = rollerEtterValg(gjeldende, rolle, person);
+        if (nye === gjeldende) return;
         form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
         setRedigerer(undefined);
     };

@@ -59,6 +59,85 @@ async function leggTilBidragspliktig(component: import("@playwright/test").Locat
 }
 
 test.describe("SaksrollerVisning", () => {
+    test("gjenvalg av samme RM bevarer verge og gir ingen endring i payloaden", async ({ mount, page }) => {
+        const mottaker = { ident: genererFnr(), visningsnavn: "Test Lagret Mottaker", fødselsdato: "1980-01-01" };
+        const sak = lagSak({
+            roller: [
+                lagRolle({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP", rolleType: "BP" }),
+                lagRolle({ fodselsnummer: testpersoner.bidragsmottaker.ident, type: "BM", rolleType: "BM" }),
+                lagRolle({
+                    fodselsnummer: testpersoner.barn.ident,
+                    type: "BA",
+                    rolleType: "BA",
+                    reellMottaker: { ident: mottaker.ident, verge: true },
+                }),
+            ],
+        });
+        const { requests } = await mockSaksrollerApi(page, {
+            sak,
+            personOverrides: { [mottaker.ident]: mottaker, [nyttBarn.ident]: nyttBarn },
+        });
+        const component = await mount(STORY);
+        await component.getByRole("button", { name: "Endre reell mottaker" }).click();
+        const dialog = component.getByRole("dialog", { name: "Endre reell mottaker" });
+        const søk = dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+        await søk.fill(mottaker.ident);
+        await søk.press("Enter");
+        await expect(dialog.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toBeChecked();
+        await dialog.getByRole("button", { name: "Legg til", exact: true }).click();
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await expect(component.getByText("Ingen endringer å lagre.", { exact: true })).toBeVisible();
+        expect(requests.update).toBeUndefined();
+        await leggTilNyttBarn(component);
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await expect
+            .poll(() => requests.update?.roller)
+            .toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        type: "BA",
+                        fodselsnummer: testpersoner.barn.ident,
+                        reellMottaker: { ident: mottaker.ident, verge: true },
+                    }),
+                ]),
+            );
+    });
+    test("lagret RM som legges til som BP utløser kontroll av lagrede barn", async ({ mount, page }) => {
+        const mottaker = { ident: genererFnr(), visningsnavn: "Test Mottaker Som BP", fødselsdato: "1980-01-01" };
+        const sak = lagSak({
+            roller: [...utenBidragspliktig, lagRolle({ type: "RM", rolleType: "RM", fodselsnummer: mottaker.ident })],
+        });
+        const { requests } = await mockSaksrollerApi(page, {
+            sak,
+            personOverrides: { [mottaker.ident]: mottaker },
+            foreldreTilBarn: () => [testpersoner.bidragsmottaker.ident],
+        });
+        const component = await mount(STORY);
+        await leggTilBidragspliktig(component, mottaker.ident);
+        await expect(component.getByText(/har manglende eller ufullstendig relasjon/)).toBeVisible();
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await expect(component.getByText("Du må bekrefte at du har kontrollert relasjonene")).toBeVisible();
+        expect(requests.update).toBeUndefined();
+        await expect(component.getByRole("button", { name: "Fjern forelder" })).toBeVisible();
+        await page.evaluate(() =>
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "ø", ctrlKey: true, bubbles: true })),
+        );
+        const varsel = component
+            .locator(".personinfo")
+            .filter({ hasText: "har manglende eller ufullstendig relasjon" });
+        await expect(varsel).toHaveCSS("filter", "blur(5px)");
+        const bekreft = component.getByRole("checkbox", {
+            name: "Jeg har kontrollert relasjonen mellom barna og foreldrene",
+        });
+        await expect(bekreft).toBeEnabled();
+        await bekreft.check();
+        await expect(bekreft).toBeChecked();
+        await component.getByRole("button", { name: "Fjern forelder" }).click();
+        await expect(component.getByRole("button", { name: "Fjern forelder" })).toHaveCount(0);
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await expect(component.getByText("Ingen endringer å lagre.", { exact: true })).toBeVisible();
+        expect(requests.update).toBeUndefined();
+    });
     for (const erVerge of [true, false]) {
         test(`oppsummeringen viser endring bare av verge til ${erVerge}, uten lagret mottakernavn`, async ({
             mount,
@@ -235,9 +314,14 @@ test.describe("SaksrollerVisning", () => {
     });
 
     test("🔴 OPS: avviser person som endret RM og godtar registrert samhandler", async ({ mount, page }) => {
+        const nyPersonMottaker = {
+            ident: genererFnr(),
+            visningsnavn: "Test Ny Personmottaker",
+            fødselsdato: "1981-01-01",
+        };
         const { requests } = await mockSaksrollerApi(page, {
             sak: lagOppfostringsbidragSak(),
-            personOverrides: oppfostringsbidragPersoner,
+            personOverrides: { ...oppfostringsbidragPersoner, [nyPersonMottaker.ident]: nyPersonMottaker },
             foreldreTilBarn: () => [testpersoner.bidragspliktig.ident],
         });
         await page.route(/\/proxy\/bidrag-samhandler\/samhandler$/, (route) => route.fulfill({ json: samhandler }));
@@ -246,7 +330,7 @@ test.describe("SaksrollerVisning", () => {
         await component.getByRole("button", { name: "Endre reell mottaker" }).click();
 
         const search = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
-        await search.fill(eldreReellMottaker.ident);
+        await search.fill(nyPersonMottaker.ident);
         await search.press("Enter");
         await expect(
             component.getByText("Velg mottakeren med samhandler-ID, ikke personident.", { exact: true }),

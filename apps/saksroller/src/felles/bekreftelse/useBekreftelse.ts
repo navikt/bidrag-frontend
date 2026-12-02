@@ -3,12 +3,17 @@ import { useState } from "react";
 export type Bekreftelse = ReturnType<typeof useBekreftelse>;
 
 /**
- * Bekreftelse av en advarsel om personene i `identer`. Bekreftelsen huskes per person, så endringer i listen
- * krever ny bekreftelse bare når en person som ikke er bekreftet før, kommer med.
+ * Bekreftelser beholdes bare for kombinasjonene som fortsatt inngår i gjeldende valg.
  */
 export function useBekreftelse(identer: string[]) {
-    const [bekreftedeIdenter, setBekreftedeIdenter] = useState<ReadonlySet<string>>(new Set());
+    const nøkkel = JSON.stringify([...new Set(identer)].sort());
+    const [valg, setValg] = useState({ nøkkel, bekreftede: new Set<string>() });
     const [harForsøktUtenBekreftelse, setHarForsøktUtenBekreftelse] = useState(false);
+    const bekreftedeIdenter =
+        valg.nøkkel === nøkkel ? valg.bekreftede : new Set(identer.filter((ident) => valg.bekreftede.has(ident)));
+    if (valg.nøkkel !== nøkkel) {
+        setValg({ nøkkel, bekreftede: bekreftedeIdenter });
+    }
     const ubekreftede = identer.filter((ident) => !bekreftedeIdenter.has(ident));
     const bekreftet = ubekreftede.length === 0;
 
@@ -18,13 +23,13 @@ export function useBekreftelse(identer: string[]) {
         visFeil: harForsøktUtenBekreftelse && !bekreftet,
         settBekreftet: (verdi: boolean) => {
             if (verdi) setHarForsøktUtenBekreftelse(false);
-            setBekreftedeIdenter((forrige) => {
-                const neste = new Set(forrige);
+            setValg(() => {
+                const neste = new Set(bekreftedeIdenter);
                 for (const ident of identer) {
                     if (verdi) neste.add(ident);
                     else neste.delete(ident);
                 }
-                return neste;
+                return { nøkkel, bekreftede: neste };
             });
         },
         bekreftetEllerVisFeil: () => {
