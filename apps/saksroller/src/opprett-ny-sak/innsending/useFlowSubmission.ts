@@ -71,10 +71,26 @@ function useSendInn<T extends FormMedKategori>(
     }, [form, isLoading, nullstillResultat]);
 
     const sendInn = form.handleSubmit(async (data) => {
-        if (!kanSendeInn || senderInn.current || isLoading || saksnummer) return;
+        if (!kanSendeInn || senderInn.current || isLoading || saksnummer || !kanFortsette()) return;
+        const gjeldende = form.getValues();
+        if (
+            gjeldende.kategori !== data.kategori ||
+            JSON.stringify(lagRoller(gjeldende.roller, gjeldende.valgteBarn ?? [])) !==
+                JSON.stringify(lagRoller(data.roller, data.valgteBarn ?? []))
+        ) {
+            form.setError("root", {
+                type: "endret",
+                message: "Valgene er endret. Kontroller skjemaet og trykk Opprett på nytt.",
+            });
+            return;
+        }
         senderInn.current = true;
         try {
-            await opprettSak({ kategori: data.kategori, ...parter });
+            await opprettSak({
+                kategori: data.kategori,
+                ...parter,
+                roller: lagRoller(data.roller, data.valgteBarn ?? []),
+            });
         } finally {
             senderInn.current = false;
         }

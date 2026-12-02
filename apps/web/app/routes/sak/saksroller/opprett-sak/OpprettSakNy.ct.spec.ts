@@ -7,6 +7,7 @@ import type { Behandling } from "./OpprettSakLegacy.story";
 const person = { ident: genererFnr(), visningsnavn: "Test Mottaker", fødselsdato: "1987-06-21" };
 const motpart = { ident: genererFnr(), visningsnavn: "Test Pliktig", fødselsdato: "1985-02-14" };
 const barn = { ident: genererFnr(), visningsnavn: "Test Barn", fødselsdato: "2015-04-12" };
+const søsken = { ident: genererFnr(), visningsnavn: "Test Søsken", fødselsdato: "2017-08-09" };
 
 async function mockOpprettSak(page: Page, feil = false) {
     const requests: OpprettSakRequest[] = [];
@@ -22,11 +23,10 @@ async function mockOpprettSak(page: Page, feil = false) {
 
 async function velgBarnOgOpprett(page: Page) {
     const dialog = page.getByRole("dialog");
-    await expect(
-        dialog
-            .getByRole("region", { name: "Søskenflokker" })
-            .getByRole("button", { name: `${person.visningsnavn} og ${motpart.visningsnavn}` }),
-    ).toHaveAttribute("aria-expanded", "true");
+    const flokk = dialog
+        .getByRole("region", { name: "Søskenflokker" })
+        .getByRole("button", { name: `${person.visningsnavn} og ${motpart.visningsnavn}` });
+    await expect(flokk).toHaveAttribute("aria-expanded", "true");
     await dialog.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true }).check();
     await expect(
         dialog.getByRole("group", { name: "Bidragspliktig", exact: true }).getByText(motpart.visningsnavn),
@@ -75,7 +75,7 @@ for (const inngang of ["Behandling", "Dokument"] as const) {
             await page.route("**/log/**", (route) => route.fulfill({ status: 204 }));
             await page.route(/\/proxy\/bidrag-person\/informasjon\/?$/, (route) => {
                 const { ident } = route.request().postDataJSON();
-                return route.fulfill({ json: [person, motpart, barn].find((p) => p.ident === ident) });
+                return route.fulfill({ json: [person, motpart, barn, søsken].find((p) => p.ident === ident) });
             });
             await page.route("**/proxy/bidrag-person/motpartbarnrelasjon", (route) => {
                 const { ident } = route.request().postDataJSON();
@@ -85,7 +85,7 @@ for (const inngang of ["Behandling", "Dokument"] as const) {
                         personensMotpartBarnRelasjon: [
                             {
                                 motpart: ident === motpart.ident ? person : motpart,
-                                fellesBarn: [barn],
+                                fellesBarn: [barn, søsken],
                                 forelderrolleMotpart: ident === motpart.ident ? "MOR" : "FAR",
                             },
                         ],
@@ -111,7 +111,7 @@ for (const inngang of ["Behandling", "Dokument"] as const) {
             );
             const component = await mount<typeof Behandling>(
                 `routes/sak/saksroller/opprett-sak/OpprettSakLegacy/${inngang}`,
-                { person, motpart, barn, nyFlyt: true },
+                { person, motpart, barn, søsken: [søsken], nyFlyt: true },
             );
             await component
                 .getByRole("button", { name: inngang === "Behandling" ? "Opprett sak" : "Åpne opprett sak" })
@@ -130,6 +130,29 @@ for (const inngang of ["Behandling", "Dokument"] as const) {
             await expect(page.getByTestId("opprettet-saksnummer")).toHaveValue("1234567");
             await expect(page.getByRole("dialog")).toBeHidden();
             kontrollerRequest(requests);
+        });
+
+        test("beholder begge søsken og sender riktig foreldrepar", async ({ page }) => {
+            const requests = await mockOpprettSak(page);
+            const dialog = page.getByRole("dialog");
+            await expect(
+                dialog.getByRole("region", { name: "Søskenflokker" }).getByRole("button", { expanded: true }),
+            ).toHaveCount(1);
+            const første = dialog.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true });
+            const andre = dialog.getByRole("checkbox", { name: `Velg ${søsken.visningsnavn}`, exact: true });
+            await første.check();
+            await andre.check();
+            await expect(første).toBeChecked();
+            await expect(andre).toBeChecked();
+            await dialog.getByRole("button", { name: "Opprett", exact: true }).click();
+            await expect(page.getByTestId("opprettet-saksnummer")).toHaveValue("1234567");
+            expect(requests).toHaveLength(1);
+            expect(requests[0]?.roller).toEqual([
+                expect.objectContaining({ type: "BP", fodselsnummer: motpart.ident }),
+                expect.objectContaining({ type: "BM", fodselsnummer: person.ident }),
+                expect.objectContaining({ type: "BA", fodselsnummer: barn.ident }),
+                expect.objectContaining({ type: "BA", fodselsnummer: søsken.ident }),
+            ]);
         });
 
         test("avbryter uten å opprette sak", async ({ page }) => {

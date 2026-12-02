@@ -1,19 +1,25 @@
 import type { MotpartBarnRelasjon } from "@bidrag/api/PersonApi";
 import { erUnderMaksAlder } from "../../../felles/barn/barn-regler";
 import { grupperBarnIKurver } from "../../barn/barnkurver";
-import type { Barnkurv } from "../../skjema/opprett-sak-schema";
+import type { Barnkurv, ForelderPart } from "../../skjema/opprett-sak-schema";
 
 export function barnkurverForForeldre(
     relasjoner: MotpartBarnRelasjon[],
-    bidragspliktig: string | undefined,
-    bidragsmottaker: string | undefined,
+    bidragspliktig: Pick<ForelderPart, "ident" | "erKjent">,
+    bidragsmottaker: Pick<ForelderPart, "ident" | "erKjent">,
     forelder: Barnkurv["forelder"],
 ): Barnkurv[] {
-    if (!bidragspliktig && !bidragsmottaker) return [];
+    const bp = bidragspliktig.ident;
+    const bm = bidragsmottaker.ident;
+    if (!bp && !bm) return [];
+    const aktuelleRelasjoner =
+        bidragspliktig.erKjent === false || bidragsmottaker.erKjent === false
+            ? relasjoner.filter((relasjon) => !relasjon.motpart)
+            : relasjoner;
     const kurver =
-        bidragspliktig && bidragsmottaker
-            ? [utledFellesBarn(relasjoner, bidragsmottaker)].filter((kurv) => kurv !== null)
-            : utledBarnkurverForForelder(relasjoner);
+        bp && bm
+            ? [utledFellesBarn(aktuelleRelasjoner, bm)].filter((kurv) => kurv !== null)
+            : utledBarnkurverForForelder(aktuelleRelasjoner);
     return grupperBarnIKurver(kurver, forelder);
 }
 

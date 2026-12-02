@@ -55,7 +55,7 @@ test.describe("BarnVisning", () => {
         ).toBeVisible();
     });
 
-    test("husker valgt mottaker når nedtrekkslisten byttes til barnet selv og tilbake", async ({ mount, page }) => {
+    test("forkaster valgt mottaker når nedtrekkslisten byttes til barnet selv og tilbake", async ({ mount, page }) => {
         const mottakerIdent = genererFnr();
         await page.route("**/proxy/bidrag-person/informasjon/", (route) =>
             route.fulfill({ json: { ident: mottakerIdent, visningsnavn: "Funnet Mottaker" } }),
@@ -74,6 +74,7 @@ test.describe("BarnVisning", () => {
         await mottakerValg.selectOption("barnet_selv");
         await expect(dialog.getByText("Funnet Mottaker")).toHaveCount(0);
         await mottakerValg.selectOption("samhandler");
-        await expect(dialog.getByText("Funnet Mottaker")).toBeVisible();
+        await expect(dialog.getByText("Funnet Mottaker")).toHaveCount(0);
+        await expect(dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" })).toHaveValue("");
     });
 });

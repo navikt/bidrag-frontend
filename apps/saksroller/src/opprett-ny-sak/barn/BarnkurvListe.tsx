@@ -1,5 +1,5 @@
 import { Accordion, BodyShort, Checkbox, CheckboxGroup, HGrid, HStack, Skeleton, VStack } from "@navikt/ds-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { BarnKortInnhold } from "../../felles/person/BarnKort";
 import { KortRamme } from "../../felles/person/PersonRolleKort";
@@ -13,8 +13,6 @@ import {
     beregnBarnkurvValg,
     finnKurvbytte,
     finnLåstKurvId,
-    harRegistrerteBarnIKurv,
-    utenReellMottaker,
 } from "./barnkurv-valg";
 import { BarnReellMottaker } from "./ReellMottakerInline";
 
@@ -26,13 +24,13 @@ type Props = {
     reellMottakerRegel: ReellMottakerRegel;
     onKurvByttet?: (kurv: Barnkurv | null) => void;
     maksEttBarn?: boolean;
-    utvidSøskenflokker?: boolean;
+    enSøskenflokk?: boolean;
 };
 
 /**
  * Alle barn som kan være med i saken, som valg i én liste: registrerte barn per motpart
- * og barn som er lagt til manuelt. Et manuelt lagt barn som finnes i en barnkurv, vises der sammen med
- * søsknene sine. Ellers vises det under «Med ukjent forelder», valgt fra start, og blir stående når det velges bort.
+ * og barn som er lagt til manuelt. Et manuelt lagt til barn som finnes i en barnkurv, vises der sammen med
+ * søsknene sine. Ellers vises det under «Med ukjent forelder» så lenge det er valgt.
  *
  * `onKurvByttet` kalles når valget går over til en annen barnkurv, eller med `null` når ingen
  * barn er valgt. Med `maksEttBarn` erstatter et nytt valg det forrige.
@@ -45,18 +43,20 @@ export default function BarnkurvListe({
     reellMottakerRegel,
     onKurvByttet,
     maksEttBarn,
-    utvidSøskenflokker = false,
+    enSøskenflokk = false,
 }: Props) {
     const valgteBarn = form.watch("valgteBarn") || [];
-    const { låstIdent } = useOpprettSakStart();
     const [aktivKurvId, settAktivKurvId] = useState<string | null>(null);
-    const låstKurvId = finnLåstKurvId(barnkurver, valgteBarn, aktivKurvId);
-    const synligeBarnIdenter = new Set(barnkurver.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)));
-    const manuelleBarn = useManuelleBarn(valgteBarn).filter((barn) => !synligeBarnIdenter.has(barn.ident));
-
-    const settValgteBarn = (nyeValg: BarnMedAlder[]) => {
-        form.setValue("valgteBarn", maksEttBarn ? begrensTilSisteValg(nyeValg, form.getValues("valgteBarn")) : nyeValg);
-    };
+    const { låstIdent } = useOpprettSakStart();
+    const [åpneKurver, settÅpneKurver] = useState<string[]>([]);
+    const låstBarn = enSøskenflokk && valgteBarn.find((barn) => barn.ident === låstIdent);
+    const låstKurvId = låstBarn
+        ? (barnkurver.find(
+              (kurv) => !!kurv.forelder?.ident && !!kurv.motpart && kurv.barn.some((barn) => barn.ident === låstIdent),
+          )?.id ?? "låst-barn-uten-kurv")
+        : enSøskenflokk
+          ? null
+          : finnLåstKurvId(barnkurver, valgteBarn, aktivKurvId);
 
     const velgIKurv = (valgteIdenter: string[], kurvId: string) => {
         if (låstKurvId && låstKurvId !== kurvId) return;
@@ -64,39 +64,47 @@ export default function BarnkurvListe({
         const nåværendeBarn = form.getValues("valgteBarn") || [];
         const erUkjentKurv = barnkurver.some((kurv) => kurv.id === kurvId && !kurv.motpart);
         const identer = erUkjentKurv ? begrensTilSisteIdent(valgteIdenter, nåværendeBarn, låstIdent) : valgteIdenter;
-        const valg = beregnBarnkurvValg(barnkurver, nåværendeBarn, identer, kurvId);
+        const valg = beregnBarnkurvValg(barnkurver, nåværendeBarn, identer, kurvId, enSøskenflokk);
         if (!valg) return;
 
-        settValgteBarn(valg.valgteBarn);
-        const kurvHarValgteBarn = harRegistrerteBarnIKurv(valg.kurv, valg.valgteBarn);
-        settAktivKurvId(kurvHarValgteBarn ? kurvId : null);
-        const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, valg.valgteBarn);
+        const nyeValg = maksEttBarn ? begrensTilSisteValg(valg.valgteBarn, nåværendeBarn) : valg.valgteBarn;
+        form.setValue("valgteBarn", nyeValg);
+        settAktivKurvId(
+            nyeValg.some(
+                (barn) => !barn.manuellLagtTil && valg.kurv.barn.some((kurvbarn) => kurvbarn.ident === barn.ident),
+            )
+                ? kurvId
+                : null,
+        );
+        settÅpneKurver([kurvId]);
+        const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, nyeValg);
         if (kurvbytte !== undefined) onKurvByttet?.(kurvbytte);
     };
 
-    const velgManuelle = (valgteIdenter: string[]) => {
-        const beholdt = valgteBarn.filter((b) => !b.manuellLagtTil || valgteIdenter.includes(b.ident));
-        const gjenvalgt = manuelleBarn
-            .filter((b) => valgteIdenter.includes(b.ident) && !beholdt.some((v) => v.ident === b.ident))
-            .map(utenReellMottaker);
-        const nyeValg = [...beholdt, ...gjenvalgt];
-        settValgteBarn(nyeValg);
-        if (nyeValg.length === 0) onKurvByttet?.(null);
-    };
-
-    const visManuelle = !laster && manuelleBarn.length > 0;
     const kurverMedKjentPlassering = barnkurver.filter((kurv) => kurv.motpart || !laster);
-    const antallGrupper = kurverMedKjentPlassering.length + (visManuelle ? 1 : 0);
+    const valgteKurvIder = kurverMedKjentPlassering
+        .filter((kurv) => kurv.barn.some((barn) => valgteBarn.some((valgt) => valgt.ident === barn.ident)))
+        .map((kurv) => kurv.id);
+    const bareEnKurv = kurverMedKjentPlassering.length === 1;
+
+    const kurvÅpning = (id: string) => ({
+        open: bareEnKurv || valgteKurvIder.includes(id) || åpneKurver.includes(id),
+        onOpenChange: (open: boolean) => {
+            if ((bareEnKurv || valgteKurvIder.includes(id)) && !open) return;
+            settÅpneKurver((åpne) =>
+                open ? [...åpne.filter((kurvId) => kurvId !== id), id] : åpne.filter((kurvId) => kurvId !== id),
+            );
+        },
+    });
 
     const gruppe = {
         form,
         valgteBarn,
         reellMottakerRegel,
-        utvidSøskenflokker: utvidSøskenflokker || antallGrupper === 1,
     };
 
     const ukjenteKurver = barnkurver.filter((kurv) => !kurv.motpart);
-    const antallUkjente = ukjenteKurver.length + (visManuelle && !manuellTittel ? 1 : 0);
+    const antallUkjente = ukjenteKurver.length;
     const ukjentNummer = (nummer: number) => (antallUkjente > 1 ? ` ${nummer}` : "");
 
     return (
@@ -106,6 +114,7 @@ export default function BarnkurvListe({
                     <BarnGruppe
                         key={kurv.id}
                         {...gruppe}
+                        {...kurvÅpning(kurv.id)}
                         {...barnkurvVisning(
                             kurv,
                             valgteBarn,
@@ -118,15 +127,6 @@ export default function BarnkurvListe({
                         visVelgAlle={!maksEttBarn && !!kurv.motpart}
                     />
                 ))}
-                <ManuelleBarnGruppe
-                    {...gruppe}
-                    vis={visManuelle}
-                    manuellTittel={manuellTittel}
-                    ukjentNummer={ukjentNummer(antallUkjente)}
-                    barn={manuelleBarn}
-                    onChange={velgManuelle}
-                    visVelgAlle={!maksEttBarn}
-                />
             </Accordion>
             {laster && (
                 <VStack gap="space-8" role="status" aria-live="polite">
@@ -181,18 +181,6 @@ function BarnkurvTittel({
     );
 }
 
-function useManuelleBarn(valgteBarn: BarnMedAlder[]) {
-    const lagtTil = useRef(new Map<string, BarnMedAlder>());
-
-    for (const barn of valgteBarn) {
-        if (barn.manuellLagtTil) {
-            lagtTil.current.set(barn.ident, barn);
-        }
-    }
-
-    return [...lagtTil.current.values()];
-}
-
 type BarnGruppeProps = {
     tittel?: ReactNode;
     legend: string;
@@ -203,24 +191,9 @@ type BarnGruppeProps = {
     reellMottakerRegel: ReellMottakerRegel;
     visVelgAlle: boolean;
     disabled?: boolean;
-    utvidSøskenflokker: boolean;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
 };
-
-function ManuelleBarnGruppe({
-    vis,
-    manuellTittel,
-    ukjentNummer,
-    ...gruppe
-}: Omit<BarnGruppeProps, "tittel" | "legend"> & { vis: boolean; manuellTittel?: string; ukjentNummer: string }) {
-    if (!vis) return null;
-    return (
-        <BarnGruppe
-            {...gruppe}
-            tittel={manuellTittel ?? `Med ukjent forelder${ukjentNummer}`}
-            legend={manuellTittel ?? `Velg barn med ukjent forelder${ukjentNummer}`}
-        />
-    );
-}
 
 function BarnGruppe({
     tittel,
@@ -232,14 +205,10 @@ function BarnGruppe({
     reellMottakerRegel,
     visVelgAlle,
     disabled = false,
-    utvidSøskenflokker,
+    open,
+    onOpenChange,
 }: BarnGruppeProps) {
     const valgteIdenter = barn.filter((b) => valgteBarn.some((v) => v.ident === b.ident)).map((b) => b.ident);
-    const harValgteBarn = valgteIdenter.length > 0;
-    const [open, setOpen] = useState(utvidSøskenflokker || harValgteBarn);
-    useEffect(() => {
-        if (utvidSøskenflokker || harValgteBarn) setOpen(true);
-    }, [utvidSøskenflokker, harValgteBarn]);
     const { låstIdent } = useOpprettSakStart();
     const valgbareIdenter = barn.filter((b) => b.ident !== låstIdent).map((b) => b.ident);
     const valgteValgbareIdenter = valgteIdenter.filter((ident) => valgbareIdenter.includes(ident));
@@ -247,11 +216,11 @@ function BarnGruppe({
     const noenValgbareErValgt = valgteValgbareIdenter.length > 0 && !alleValgbareErValgt;
 
     return (
-        <Accordion.Item open={open} onOpenChange={setOpen}>
+        <Accordion.Item open={open} onOpenChange={onOpenChange}>
             <Accordion.Header>{tittel ?? legend}</Accordion.Header>
             <Accordion.Content>
                 <VStack gap="space-16">
-                    {visVelgAlle && valgbareIdenter.length > 0 && (
+                    {visVelgAlle && valgbareIdenter.length > 1 && (
                         <Checkbox
                             size="small"
                             checked={alleValgbareErValgt}

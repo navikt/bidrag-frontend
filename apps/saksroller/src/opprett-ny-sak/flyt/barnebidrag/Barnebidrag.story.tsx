@@ -1,3 +1,4 @@
+import type { MotpartBarnRelasjon, PersonDto } from "@bidrag/api/PersonApi";
 import {
     barnkurver,
     kjentOgUkjentBarnkurv,
@@ -7,13 +8,19 @@ import {
 import { OpprettSakSkjemaStory } from "../../../../playwright/opprett-ny-sak/OpprettSak.story";
 import { ANNEN_FORELDER_FLAGG } from "../../../felles/relasjon/useRelasjonsregler";
 
-export const ForelderMedBarn = () => (
+export const ForelderMedBarn = ({
+    person = testpersoner.bidragspliktig,
+    relasjoner = barnkurver,
+}: {
+    person?: PersonDto;
+    relasjoner?: MotpartBarnRelasjon[];
+} = {}) => (
     <OpprettSakSkjemaStory
         scenario={{
             sakstype: "BARNEBIDRAG",
-            person: testpersoner.bidragspliktig,
+            person,
             rolle: "bidragspliktig",
-            relasjoner: barnkurver,
+            relasjoner,
         }}
     />
 );
@@ -52,11 +59,11 @@ export const ForelderMedKjentOgUkjentMotpart = () => (
     />
 );
 
-export const ForelderUtenBarn = () => (
+export const ForelderUtenBarn = ({ person = testpersoner.bidragspliktig }: { person?: PersonDto } = {}) => (
     <OpprettSakSkjemaStory
         scenario={{
             sakstype: "BARNEBIDRAG",
-            person: testpersoner.bidragspliktig,
+            person,
             rolle: "bidragspliktig",
             relasjoner: [],
         }}

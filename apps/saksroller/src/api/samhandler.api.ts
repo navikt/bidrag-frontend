@@ -4,6 +4,7 @@ import type { SamhandlerDto } from "@bidrag/api/SamhandlerApi";
 import { IdentUtils, ObjectUtils, SecureLoggerService } from "@bidrag/common";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
+import { InnloggingsFeilError } from "./innloggingsfeil";
 
 export type Mottakertype = "PERSON" | "SAMHANDLER";
 const INGEN_TREFF_FEILMELDING = "Ingen treff på oppgitt ident";
@@ -74,7 +75,7 @@ export const useHentSamhandlerEllerPersonForIdent = (sjekkSamhandler: boolean = 
             return result;
         },
         throwOnError: false,
-        retry: 2,
+        retry: (failureCount, error) => !(error instanceof InnloggingsFeilError) && failureCount < 2,
     });
 };
 
@@ -143,7 +144,8 @@ async function håndterHenteFeil(ident: string, error: unknown): Promise<never> 
     const axiosError = error as AxiosError;
     const status = axiosError?.response?.status;
 
-    if (status === 403 || status === 401) {
+    if (status === 401) throw new InnloggingsFeilError();
+    if (status === 403) {
         await SecureLoggerService.warn(`Ingen tilgang til person ${ident}`);
         throw new Error(
             `Du har ikke tilgang til informasjon om denne personen ${ident}. Dette kan skyldes diskresjonskode eller manglende rettigheter.`,

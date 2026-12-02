@@ -1,10 +1,12 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import { describe, expect, it } from "vitest";
+import { kjentOgUkjentBarnkurv, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
 import { filtrerBortValgteForeldre } from "../../parter/part-utils";
-import { utledBarnkurverForForelder, utledFellesBarn } from "./barnebidrag-barnkurver";
+import { barnkurverForForeldre, utledBarnkurverForForelder, utledFellesBarn } from "./barnebidrag-barnkurver";
 import { barnMedAnnenForelder, barnMedUfullstendigRelasjon, utledForelderforslag } from "./barnebidrag-forelderforslag";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
 import { rollerEtterValg } from "./barnebidrag-roller";
+import { finnTilgjengeligeForeldre } from "./useBarnebidragRelasjoner";
 
 const person = (ident: string, visningsnavn = ident): PersonDto => ({ ident, visningsnavn }) as PersonDto;
 const far = person("11111111111", "Far");
@@ -74,6 +76,54 @@ describe("barnMedUfullstendigRelasjon", () => {
     });
 });
 
+describe("barnkurverForForeldre", () => {
+    const kjent = { ident: testpersoner.bidragspliktig.ident, erKjent: true };
+    const ikkeValgt = { ident: "", erKjent: undefined };
+    const ukjent = { ident: "", erKjent: false };
+    const forelder = { ident: kjent.ident, visningsnavn: testpersoner.bidragspliktig.visningsnavn };
+
+    for (const kjentRolle of ["BP", "BM"]) {
+        const beregn = (motpart: typeof ikkeValgt | typeof ukjent) =>
+            barnkurverForForeldre(
+                kjentOgUkjentBarnkurv,
+                kjentRolle === "BP" ? kjent : motpart,
+                kjentRolle === "BM" ? kjent : motpart,
+                forelder,
+            );
+
+        it(`beholder både kjent og ukjent kurv når ${kjentRolle} er kjent og andre forelder ikke er valgt`, () => {
+            expect(beregn(ikkeValgt).map((kurv) => kurv.motpart?.ident ?? null)).toEqual([
+                testpersoner.bidragsmottaker.ident,
+                null,
+            ]);
+        });
+
+        it(`viser bare ukjent kurv når ${kjentRolle} er kjent og andre forelder er uttrykkelig ukjent`, () => {
+            const kurver = beregn(ukjent);
+            expect(kurver).toHaveLength(1);
+            expect(kurver[0]?.motpart).toBeNull();
+            expect(kurver[0]?.barn.map((barn) => barn.ident)).toEqual([
+                testpersoner.barnOver18.ident,
+                testpersoner.barnUnder18NummerTo.ident,
+            ]);
+        });
+    }
+
+    it("beholder filtreringen til et kjent foreldrepar", () => {
+        const kurver = barnkurverForForeldre(
+            kjentOgUkjentBarnkurv,
+            kjent,
+            {
+                ident: testpersoner.bidragsmottaker.ident,
+                erKjent: true,
+            },
+            forelder,
+        );
+        expect(kurver).toHaveLength(1);
+        expect(kurver[0]?.barn.map((barn) => barn.ident)).toEqual([testpersoner.barnUnder18.ident]);
+    });
+});
+
 describe("utledFellesBarn", () => {
     const søsken = { ident: "55555555555", visningsnavn: "Søsken", fødselsdato: "2016-01-01" };
     const halvsøsken = { ident: "66666666666", visningsnavn: "Halvsøsken", fødselsdato: "2016-01-01" };
@@ -105,7 +155,7 @@ describe("rollerEtterValg", () => {
         diskresjonskode: undefined,
     });
 
-    it("fyller ut det andre kortet når ett forslag gjenstår", () => {
+    it("velger bare forelderen saksbehandleren har valgt", () => {
         const nye = rollerEtterValg(
             [
                 { ...ikkeValgt, type: "BP" },
@@ -113,11 +163,10 @@ describe("rollerEtterValg", () => {
             ],
             "bidragspliktig",
             far,
-            [far, mor],
         );
         expect(nye).toEqual([
             { ...part(far), type: "BP" },
-            { ...part(mor), type: "BM" },
+            { ...ikkeValgt, type: "BM" },
         ]);
     });
 
@@ -129,7 +178,6 @@ describe("rollerEtterValg", () => {
             ],
             "bidragspliktig",
             mor,
-            [far, mor],
         );
         expect(nye).toEqual([
             { ...part(mor), type: "BP" },
@@ -145,7 +193,6 @@ describe("rollerEtterValg", () => {
             ],
             "bidragsmottaker",
             mor,
-            [mor, annen],
         );
         expect(nye.find((rolle) => rolle.type === "BP")).toEqual({ ...part(far), type: "BP" });
     });
@@ -159,9 +206,27 @@ describe("rollerEtterValg", () => {
             ],
             "bidragspliktig",
             far,
-            [far, mor],
         );
         expect(nye.find((rolle) => rolle.type === "BM")).toEqual({ ...ukjent, type: "BM" });
+    });
+});
+
+describe("finnTilgjengeligeForeldre", () => {
+    it("husker ikke foreldre som ikke lenger er aktuelle", () => {
+        expect(finnTilgjengeligeForeldre([far, mor], [])).toEqual([far, mor]);
+        expect(finnTilgjengeligeForeldre([mor], [])).toEqual([mor]);
+    });
+
+    it("tar med allerede valgte foreldre uten duplikater", () => {
+        expect(
+            finnTilgjengeligeForeldre(
+                [far],
+                [
+                    { ident: far.ident, navn: far.visningsnavn, erKjent: true },
+                    { ident: mor.ident, navn: mor.visningsnavn, erKjent: true },
+                ],
+            ).map((person) => person.ident),
+        ).toEqual([far.ident, mor.ident]);
     });
 });
 

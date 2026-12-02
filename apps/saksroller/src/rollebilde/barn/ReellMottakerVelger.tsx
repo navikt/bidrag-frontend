@@ -6,7 +6,6 @@ import RedigeringsRamme from "../../felles/RedigeringsRamme.tsx";
 import ReellMottakerValgGruppe, {
     type ReellMottakerValg,
     type ReellMottakerValgregel,
-    useLagretSamhandler,
 } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import {
     erUendretMottakerUtenType,
@@ -38,7 +37,6 @@ export default function ReellMottakerVelger({
     const [utkast, setUtkast] = useState<ReellMottakerValg>(() =>
         initialiserValg(verdi, regel, { ident: barnIdent ?? "", navn: barnNavn }),
     );
-    const { lagretSamhandler, huskSamhandler } = useLagretSamhandler(utkast);
 
     const handleBekreft = () => {
         if (!kanBekrefteReellMottaker(utkast, regel, erUendretUkjentLegacyValg(utkast, opprinneligValg, barnIdent))) {
@@ -50,7 +48,6 @@ export default function ReellMottakerVelger({
     };
 
     const handleValg = (nyttValg: ReellMottakerValg) => {
-        huskSamhandler(utkast, nyttValg);
         setUtkast(nyttValg);
         setValideringsfeil(undefined);
     };
@@ -75,7 +72,6 @@ export default function ReellMottakerVelger({
                 barnNavn={barnNavn}
                 barnIdent={barnIdent ?? ""}
                 valg={utkast}
-                lagretSamhandler={lagretSamhandler}
                 onValg={handleValg}
                 regel={regel}
                 feil={valideringsfeil}

@@ -116,6 +116,8 @@ test("saken kan starte med barn og foreldrene velges fra BP- og BM-listene", asy
     await expect(bmValg.getByRole("option", { name: bp.visningsnavn })).toHaveCount(1);
     await expect(bmValg.getByRole("option", { name: bm.visningsnavn })).toHaveCount(1);
     await bpValg.selectOption({ label: bp.visningsnavn });
+    await expect(bmValg).toHaveValue("");
+    await bmValg.selectOption({ label: bm.visningsnavn });
     await expect(component.getByRole("group", { name: "Bidragsmottaker" }).getByText(bm.visningsnavn)).toBeVisible();
     await expect(component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` })).toBeChecked();
     await expect(component.getByRole("searchbox", { name: "Søk etter person" })).toHaveCount(0);
@@ -151,7 +153,7 @@ test("oppfostringsbidrag starter med BP-søk og barn uten eget startsøk", async
     await expect(component.getByRole("searchbox", { name: "Søk etter person" })).toHaveCount(0);
 });
 
-test("valgt barn åpner gruppen uten valgte foreldre og gruppen kan lukkes manuelt", async ({ mount, page }) => {
+test("valgt barn holder gruppen åpen uten valgte foreldre, også etter andre skjemavalg", async ({ mount, page }) => {
     await mockOpprettSakApi(page);
     const component = await mount(STORY);
     await component.getByRole("button", { name: "Legg til nytt barn" }).click();
@@ -167,9 +169,9 @@ test("valgt barn åpner gruppen uten valgte foreldre og gruppen kan lukkes manue
         component.getByRole("checkbox", { name: `Velg ${testpersoner.barnUnder18.visningsnavn}` }),
     ).toBeChecked();
     await flokk.click();
-    await expect(flokk).toHaveAttribute("aria-expanded", "false");
+    await expect(flokk).toHaveAttribute("aria-expanded", "true");
     await component.getByRole("combobox", { name: "Kategori" }).selectOption("Utland");
-    await expect(flokk).toHaveAttribute("aria-expanded", "false");
+    await expect(flokk).toHaveAttribute("aria-expanded", "true");
 });
 
 test("bytte av sakstype spør før et barn lagt til uten foreldre fjernes", async ({ mount, page }) => {
@@ -235,6 +237,9 @@ test("Ctrl+ø sladder navn i valg, personkort og barn", async ({ mount, page }) 
     await barnSøk.press("Enter");
     await component.getByRole("button", { name: "Legg til", exact: true }).click();
     await åpneSøskenflokker(component);
+    await component
+        .getByRole("combobox", { name: "Velg bidragsmottaker" })
+        .selectOption({ label: testpersoner.bidragsmottaker.visningsnavn });
     const partnavn = component
         .locator(".personnavn")
         .filter({ hasText: testpersoner.bidragspliktig.visningsnavn })
@@ -352,8 +357,12 @@ test("byttet BM vises i kortet og bare siste BM sendes ved opprettelse", async (
         ]);
 });
 
-test("barn som velges bort vises uavkrysset og sendes ikke ved opprettelse", async ({ mount, page }) => {
-    const requests = await mockOpprettSakApi(page);
+test("manuelt barn som velges bort fjernes og sendes ikke ved opprettelse", async ({ mount, page }) => {
+    const requests = await mockOpprettSakApi(page, {
+        parentRelations: {
+            [testpersoner.barnUnder18.ident]: [testpersoner.bidragspliktig.ident, testpersoner.bidragsmottaker.ident],
+        },
+    });
     const component = await mount(STORY);
     await velgStartpart(component, testpersoner.bidragspliktig.ident, "Bidragspliktig");
     await velgStartpart(component, testpersoner.bidragsmottaker.ident, "Bidragsmottaker");
@@ -364,8 +373,8 @@ test("barn som velges bort vises uavkrysset og sendes ikke ved opprettelse", asy
     await component.getByRole("button", { name: "Legg til", exact: true }).click();
     const barn = component.getByRole("checkbox", { name: `Velg ${testpersoner.barnUnder18.visningsnavn}` });
     await expect(barn).toBeChecked();
-    await barn.uncheck();
-    await expect(barn).not.toBeChecked();
+    await barn.click();
+    await expect(barn).toHaveCount(0);
     await expect(component.getByText("0 valgt", { exact: true })).toBeVisible();
     await component.getByRole("button", { name: /Opprett$/ }).click();
     await expect
@@ -374,6 +383,72 @@ test("barn som velges bort vises uavkrysset og sendes ikke ved opprettelse", asy
             expect.objectContaining({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP" }),
             expect.objectContaining({ fodselsnummer: testpersoner.bidragsmottaker.ident, type: "BM" }),
         ]);
+});
+
+test("sent søskensvar etter Avbryt legger ikke til kandidaten eller gamle foreldreforslag", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: barn, barnUnder18NummerTo: søsken } = testpersoner;
+    const requests = await mockOpprettSakApi(page, { parentRelations: { [barn.ident]: [bp.ident, bm.ident] } });
+    let slipp: () => void = () => undefined;
+    const vent = new Promise<void>((resolve) => {
+        slipp = resolve;
+    });
+    await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+        const { ident } = route.request().postDataJSON() as { ident: string };
+        if (ident === bm.ident) {
+            await vent;
+        }
+        await route.fulfill({
+            json: {
+                person: ident === bp.ident ? bp : bm,
+                personensMotpartBarnRelasjon: [
+                    {
+                        motpart: ident === bp.ident ? bm : bp,
+                        forelderrolleMotpart: ident === bp.ident ? "MOR" : "FAR",
+                        fellesBarn: [barn, søsken],
+                    },
+                ],
+            },
+        });
+    });
+    const forespørsel = page.waitForRequest(
+        (request) => request.url().endsWith("/motpartbarnrelasjon") && request.postDataJSON().ident === bm.ident,
+    );
+    try {
+        const component = await mount(STORY);
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
+        await søk.fill(barn.ident);
+        await søk.press("Enter");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        const barnValg = component.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true });
+        const utsattOppslag = await forespørsel;
+        await expect(barnValg).toHaveCount(0);
+        await component.getByRole("button", { name: "Avbryt", exact: true }).click();
+        await expect(component.getByText("0 valgt", { exact: true })).toBeVisible();
+        slipp();
+        await (await utsattOppslag.response())?.finished();
+        await expect(barnValg).toHaveCount(0);
+        await expect(component.getByRole("checkbox", { name: `Velg ${søsken.visningsnavn}`, exact: true })).toHaveCount(
+            0,
+        );
+        await expect(
+            component
+                .getByRole("combobox", { name: "Velg bidragspliktig" })
+                .getByRole("option", { name: bp.visningsnavn }),
+        ).toHaveCount(0);
+        await velgStartpart(component, bp.ident, "Bidragspliktig");
+        await velgStartpart(component, bm.ident, "Bidragsmottaker");
+        await expect(barnValg).not.toBeChecked();
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+        await expect
+            .poll(() => requests.create?.roller)
+            .toEqual([
+                expect.objectContaining({ type: "BP", fodselsnummer: bp.ident }),
+                expect.objectContaining({ type: "BM", fodselsnummer: bm.ident }),
+            ]);
+    } finally {
+        slipp();
+    }
 });
 
 test("viser varsel når forslag til barn ikke kan hentes", async ({ mount, page }) => {

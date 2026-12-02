@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert } from "@navikt/ds-react";
+import { Alert, Button } from "@navikt/ds-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useHentPersonMotpartBarnRelasjonSuspense } from "../../../api/person.api";
 import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
@@ -7,7 +7,7 @@ import { MYNDYG_BARN_ALDER } from "../../../felles/saksregler";
 import BarnSection from "../../barn/BarnSection";
 import BMUtenBarnAlert from "../../barn/BMUtenBarnAlert";
 import ParterSeksjon from "../../parter/ParterSeksjon";
-import { useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
+import { type OpprettSakStart, useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
 import {
     type BarnebidragForelderRolle,
     type BarnebidragSkjemaData,
@@ -19,6 +19,7 @@ import {
 } from "../../skjema/opprett-sak-schema";
 import RolleFlytSide from "../../skjema/RolleFlytSide";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
+import { tilPart } from "./barnebidrag-roller";
 import { useBarnebidragFlyt } from "./useBarnebidragFlyt";
 
 const IKKE_VALGT: ForelderPart = { ident: "", navn: "", erKjent: undefined };
@@ -27,6 +28,7 @@ function lagStartverdier(
     partISaken: PartISaken | undefined,
     alder: number | null,
     fødselsdato: string | undefined,
+    medsendtForelder: OpprettSakStart["medsendtForelder"],
 ): BarnebidragSkjemaData {
     const søkt: ForelderPart = partISaken
         ? {
@@ -38,11 +40,21 @@ function lagStartverdier(
         : IKKE_VALGT;
     const rolle = partISaken?.rolle;
     const erBarn = partISaken && erBarnRolle(partISaken);
+    const forelder =
+        medsendtForelder && medsendtForelder.person.ident !== partISaken?.ident
+            ? tilPart(medsendtForelder.person)
+            : IKKE_VALGT;
 
     return {
         roller: [
-            { ...(rolle === "bidragspliktig" ? søkt : IKKE_VALGT), type: "BP" },
-            { ...(rolle === "bidragsmottaker" ? søkt : IKKE_VALGT), type: "BM" },
+            {
+                ...(rolle === "bidragspliktig" ? søkt : medsendtForelder?.rolle === "BP" ? forelder : IKKE_VALGT),
+                type: "BP",
+            },
+            {
+                ...(rolle === "bidragsmottaker" ? søkt : medsendtForelder?.rolle === "BM" ? forelder : IKKE_VALGT),
+                type: "BM",
+            },
         ] satisfies BarnebidragForelderRolle[],
         valgteBarn: erBarn ? [lagStartbarn(partISaken, alder, fødselsdato)] : [],
         kategori: "Nasjonal",
@@ -97,10 +109,15 @@ function ForelderRelasjonFeil({ navn }: { navn: string }) {
 }
 
 function BarnebidragSkjema({ partISaken }: { partISaken?: PartISaken }) {
-    const { partISakenAlder, startperson } = useOpprettSakStart();
+    const { partISakenAlder, startperson, medsendtForelder } = useOpprettSakStart();
     const form = useForm<BarnebidragSkjemaData>({
         resolver: zodResolver(BarnebidragSkjemaSchema),
-        defaultValues: lagStartverdier(partISaken, partISakenAlder, startperson?.fødselsdato ?? undefined),
+        defaultValues: lagStartverdier(
+            partISaken,
+            partISakenAlder,
+            startperson?.fødselsdato ?? undefined,
+            medsendtForelder,
+        ),
         mode: "onSubmit",
     });
 
@@ -118,6 +135,12 @@ function BarnebidragFlytInnhold() {
         lasterKurver,
         manuellTittel,
         onKurvByttet,
+        onLeggTilBarn,
+        valgsfeil,
+        kontrollerPåNytt,
+        måKontrollereInnlogging,
+        kontrollerer,
+        fjernemelding,
         reellMottakerRegel,
         kort,
         onSubmit,
@@ -152,6 +175,27 @@ function BarnebidragFlytInnhold() {
                         handling="opprettes"
                     />
                     {meldinger.bidragsmottakerUtenBarn && <BMUtenBarnAlert />}
+                    {valgsfeil && (
+                        <Alert variant="error" size="small">
+                            {valgsfeil}
+                        </Alert>
+                    )}
+                    {måKontrollereInnlogging && (
+                        <Button
+                            type="button"
+                            size="small"
+                            variant="secondary"
+                            loading={kontrollerer}
+                            onClick={kontrollerPåNytt}
+                        >
+                            Kontroller på nytt
+                        </Button>
+                    )}
+                    {fjernemelding && (
+                        <Alert variant="info" size="small">
+                            {fjernemelding}
+                        </Alert>
+                    )}
                 </>
             }
             innsending={innsending}
@@ -171,7 +215,7 @@ function BarnebidragFlytInnhold() {
                 manuellTittel={manuellTittel}
                 reellMottakerRegel={reellMottakerRegel}
                 onKurvByttet={onKurvByttet}
-                utvidSøskenflokker={kort.every((forelder) => forelder.part.erKjent !== undefined)}
+                onLeggTilBarn={onLeggTilBarn}
                 advarsler={finnOpprettSakAdvarsler(
                     { roller: form.watch("roller"), valgteBarn: form.watch("valgteBarn") },
                     "Barnebidrag",

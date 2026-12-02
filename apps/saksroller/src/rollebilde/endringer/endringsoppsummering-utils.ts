@@ -24,6 +24,8 @@ export type Endringsrad =
           tilReellMottaker: string;
           fraReellMottakerNavn?: string;
           tilReellMottakerNavn?: string;
+          fraReellMottakerErVerge: boolean;
+          tilReellMottakerErVerge: boolean;
           harUfullstendigRelasjon: boolean;
       };
 
@@ -61,12 +63,6 @@ function normaliserRoller(roller: SakRedigeringData["roller"]): NormalisertRolle
             reellMottakerErVerge: (rolle as BarnRolle).reellMottakerErVerge ?? false,
         };
     });
-}
-
-function medVerge(rolle: NormalisertRolle): string | undefined {
-    return rolle.reellMottakerErVerge && rolle.reellMottakerNavn
-        ? `${rolle.reellMottakerNavn} (verge)`
-        : rolle.reellMottakerNavn;
 }
 
 export function lagEndringsoppsummering(
@@ -125,8 +121,10 @@ export function lagEndringsoppsummering(
                     ident: rolle.fodselsnummer,
                     fraReellMottaker: opprinneligRolle.reellMottaker.trim() || "ingen",
                     tilReellMottaker: rolle.reellMottaker.trim() || "ingen",
-                    fraReellMottakerNavn: medVerge(opprinneligRolle),
-                    tilReellMottakerNavn: medVerge(rolle),
+                    fraReellMottakerNavn: opprinneligRolle.reellMottakerNavn,
+                    tilReellMottakerNavn: rolle.reellMottakerNavn,
+                    fraReellMottakerErVerge: opprinneligRolle.reellMottakerErVerge,
+                    tilReellMottakerErVerge: rolle.reellMottakerErVerge,
                     harUfullstendigRelasjon: harUfullstendigRelasjon(rolle.fodselsnummer),
                 } satisfies Endringsrad,
             ];

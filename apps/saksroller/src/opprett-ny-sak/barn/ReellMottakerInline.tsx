@@ -4,7 +4,6 @@ import { Controller, type FieldPath, type FieldValues, type PathValue, type UseF
 import ReellMottakerValgGruppe, {
     type ReellMottakerValg,
     type ReellMottakerValgregel,
-    useLagretSamhandler,
 } from "../../felles/reell-mottaker/ReellMottakerValgGruppe";
 import type { ReellMottakerSkjemaverdi } from "../../felles/reell-mottaker/reell-mottaker-regler";
 import {
@@ -38,7 +37,10 @@ function ReellMottakerInline<TFieldValues extends FieldValues>({
         path: FieldPath<TFieldValues>,
         value: string | boolean | undefined,
         options?: Parameters<typeof form.setValue>[2],
-    ) => form.setValue(path, value as PathValue<TFieldValues, FieldPath<TFieldValues>>, options);
+    ) => {
+        if (!barnIdent || form.getValues(`${fieldPath}.ident` as FieldPath<TFieldValues>) !== barnIdent) return;
+        form.setValue(path, value as PathValue<TFieldValues, FieldPath<TFieldValues>>, options);
+    };
 
     const reellMottakerType = form.watch(reellMottakerTypePath);
     const reellMottaker = form.watch(reellMottakerPath);
@@ -54,9 +56,9 @@ function ReellMottakerInline<TFieldValues extends FieldValues>({
     };
     const reellMottakerFeil = form.getFieldState(reellMottakerPath, form.formState).error?.message;
     const valg = tilReellMottakerValg(skjemaverdi);
-    const { lagretSamhandler, huskSamhandler } = useLagretSamhandler(valg);
 
     const settSkjemaverdi = (nyVerdi: ReellMottakerSkjemaverdi, options: Parameters<typeof form.setValue>[2]) => {
+        if (form.getValues(`${fieldPath}.ident` as FieldPath<TFieldValues>) !== barnIdent) return;
         setDynamiskFeltVerdi(reellMottakerTypePath, nyVerdi.reellMottakerType, options);
         setDynamiskFeltVerdi(reellMottakerPath, nyVerdi.reellMottaker, options);
         setDynamiskFeltVerdi(reellMottakerEntitetstypePath, nyVerdi.reellMottakerEntitetstype, options);
@@ -65,7 +67,6 @@ function ReellMottakerInline<TFieldValues extends FieldValues>({
     };
 
     const oppdaterValg = (nyttValg: ReellMottakerValg) => {
-        huskSamhandler(valg, nyttValg);
         settSkjemaverdi(fraReellMottakerValg(nyttValg), {
             shouldValidate: form.formState.isSubmitted,
             shouldDirty: true,
@@ -118,7 +119,6 @@ function ReellMottakerInline<TFieldValues extends FieldValues>({
                     barnNavn={barnNavn}
                     barnIdent={barnIdent}
                     valg={valg}
-                    lagretSamhandler={lagretSamhandler}
                     onValg={oppdaterValg}
                     regel={regel}
                     feil={fieldState.error?.message ?? reellMottakerFeil}
@@ -153,7 +153,6 @@ export function BarnReellMottaker<TFieldValues extends FieldValues>({
                     barnNavn={barn.navn}
                     barnIdent={barn.ident}
                     valg={{}}
-                    lagretSamhandler={null}
                     onValg={() => {}}
                     regel={valgregel}
                     disabled

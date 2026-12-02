@@ -24,9 +24,6 @@ export async function åpneSøskenflokker(component: Locator) {
         await flokk.click();
     }
     await expect(lukkedeFlokker).toHaveCount(0);
-    await søskenflokker.evaluate(async (element) => {
-        await Promise.all(element.getAnimations({ subtree: true }).map((animasjon) => animasjon.finished));
-    });
     await component.page().mouse.move(0, 0);
 }
 
@@ -78,9 +75,11 @@ export async function expectNoAxeViolations(
     component: Locator,
     { tillattBrudd = [] }: { tillattBrudd?: GodtattBrudd[] } = {},
 ) {
-    const rootId = await component.getAttribute("id");
+    const dialog = page.getByRole("dialog");
+    const analyseområde = (await dialog.count()) === 1 ? dialog : component;
+    const rootId = await analyseområde.getAttribute("id");
     const result = await new AxeBuilder({ page })
-        .include(`#${rootId ?? "root"}`)
+        .include(rootId ? `#${rootId}` : (await dialog.count()) === 1 ? "dialog, [role='dialog']" : "#root")
         .withTags(["wcag2a", "wcag2aa"])
         .analyze();
 

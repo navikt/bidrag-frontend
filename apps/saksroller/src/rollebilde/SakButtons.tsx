@@ -1,6 +1,6 @@
 import { FloppydiskIcon } from "@navikt/aksel-icons";
 import { Button, HStack, InlineMessage, LocalAlert } from "@navikt/ds-react";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useState } from "react";
 
 import { gåTilBisys } from "../felles/bisys-lenker";
 
@@ -30,18 +30,8 @@ function useSakLagring({
     SakButtonsProps,
     "onSubmit" | "onRefetch" | "krevBekreftelse" | "harEndringer" | "lasterRelasjoner" | "statusResetKey"
 >) {
-    const [ingenEndringer, setIngenEndringer] = useState(false);
+    const [sistForsøktUtenEndringer, settSistForsøktUtenEndringer] = useState<number | null>(null);
     const [lagrer, setLagrer] = useState(false);
-
-    useEffect(() => {
-        if (harEndringer) {
-            setIngenEndringer(false);
-        }
-    }, [harEndringer]);
-
-    useEffect(() => {
-        setIngenEndringer(false);
-    }, [statusResetKey]);
 
     const lagrehandlinger: Record<Lagrehandling, () => Promise<void>> = {
         nySoknad: async () => gåTilBisys("soknad", await onSubmit()),
@@ -67,13 +57,17 @@ function useSakLagring({
     const velgLagrehandling = (handling: Lagrehandling) => {
         if (lagrer || lasterRelasjoner) return;
         if (!harEndringer) {
-            setIngenEndringer(true);
+            settSistForsøktUtenEndringer(statusResetKey);
         } else if (krevBekreftelse()) {
             void lagre(handling);
         }
     };
 
-    return { lagrer, ingenEndringer, velgLagrehandling };
+    return {
+        lagrer,
+        ingenEndringer: !harEndringer && sistForsøktUtenEndringer === statusResetKey,
+        velgLagrehandling,
+    };
 }
 
 export default function SakButtons({
@@ -101,7 +95,7 @@ export default function SakButtons({
         <>
             <Statusmeldinger
                 suksessmelding={suksessmelding}
-                visIngenEndringer={ingenEndringer && !harEndringer}
+                visIngenEndringer={ingenEndringer}
                 feilmelding={feilmelding}
                 valideringsFeil={valideringsFeil}
                 statusRef={statusRef}

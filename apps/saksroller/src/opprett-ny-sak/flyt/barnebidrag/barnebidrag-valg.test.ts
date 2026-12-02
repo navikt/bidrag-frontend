@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import type { BarnebidragForelderRolle, BarnMedAlder, PartISaken } from "../../skjema/opprett-sak-schema";
+import {
+    erHelsøsken,
+    foreldreEtterBarn,
+    harEnSøskenflokk,
+    harLåstStartperson,
+    passerMedForeldre,
+    utelukkerLåstForelder,
+} from "./barnebidrag-valg";
+
+const roller: BarnebidragForelderRolle[] = [
+    { type: "BP", ident: "far", navn: "Far", erKjent: true },
+    { type: "BM", ident: "mor", navn: "Mor", erKjent: true },
+];
+const barn = (ident: string): BarnMedAlder => ({ ident, navn: ident, alder: 8, erMyndig: false });
+
+describe("én søskenflokk og låst startperson", () => {
+    it("krever samme to registrerte foreldre, uavhengig av rekkefølge", () => {
+        expect(erHelsøsken(["far", "mor"], ["mor", "far"])).toBe(true);
+        expect(erHelsøsken(["far", "mor"], ["far", "annen"])).toBe(false);
+        expect(erHelsøsken([], [])).toBe(false);
+        expect(erHelsøsken(["mor"], ["mor"])).toBe(false);
+        expect(erHelsøsken(["mor", "mor"], ["mor", "mor"])).toBe(false);
+    });
+    it("avviser flere barn uten dokumentert søskenrelasjon", () => {
+        expect(harEnSøskenflokk([barn("a"), barn("b")], [[], []])).toBe(false);
+        expect(
+            harEnSøskenflokk(
+                [barn("a"), barn("b")],
+                [
+                    ["far", "mor"],
+                    ["mor", "far"],
+                ],
+            ),
+        ).toBe(true);
+        expect(
+            harEnSøskenflokk(
+                [barn("a"), barn("b")],
+                [
+                    ["far", "mor"],
+                    ["mor", "annen"],
+                ],
+            ),
+        ).toBe(false);
+    });
+    it("avviser andre registrerte foreldre, men tolker ikke tomt svar som avvisning", () => {
+        expect(utelukkerLåstForelder(["annen", "mor"], "far")).toBe(true);
+        expect(utelukkerLåstForelder(["far", "mor"], "far")).toBe(false);
+        expect(utelukkerLåstForelder([], "far")).toBe(false);
+        expect(utelukkerLåstForelder(["mor"], "far")).toBe(false);
+    });
+    it("beholder passende foreldre og låst forelder uten å autofylle nye roller", () => {
+        const resultat = foreldreEtterBarn(roller, ["far", "annen"]);
+        expect(resultat[0]).toEqual(roller[0]);
+        expect(resultat[1]).toEqual({ type: "BM", ident: "", navn: "", erKjent: undefined });
+        expect(foreldreEtterBarn(roller, [], "mor")[1]).toEqual(roller[1]);
+    });
+    it("fjerner uforenlige barn, men lar manglende relasjon kontrolleres med bekreftelse", () => {
+        expect(passerMedForeldre(["far", "mor"], roller)).toBe(true);
+        expect(passerMedForeldre(["annen", "mor"], roller)).toBe(false);
+        expect(passerMedForeldre([], roller)).toBe(true);
+    });
+    it("kontrollerer både låst ident og foreldrerolle ved innsending", () => {
+        const start: PartISaken = { ident: "mor", navn: "Mor", rolle: "bidragsmottaker" };
+        expect(harLåstStartperson(roller, [], start, "mor")).toBe(true);
+        expect(
+            harLåstStartperson(
+                [
+                    { type: "BP", ident: "mor", navn: "Mor", erKjent: true },
+                    { type: "BM", ident: "annen", navn: "Annen", erKjent: true },
+                ],
+                [],
+                start,
+                "mor",
+            ),
+        ).toBe(false);
+        expect(harLåstStartperson(roller, [barn("a")], { ident: "a", navn: "A", rolle: "barn_under_18" }, "a")).toBe(
+            true,
+        );
+        expect(harLåstStartperson(roller, [], { ident: "a", navn: "A", rolle: "barn_under_18" }, "a")).toBe(false);
+    });
+});

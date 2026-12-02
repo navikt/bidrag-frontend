@@ -1,18 +1,15 @@
 import { useQueries } from "@tanstack/react-query";
-import { useRef } from "react";
 import {
     hentForeldreinformasjonForBarnQueryOptions,
     hentPersonMotpartBarnRelasjonQueryOptions,
+    InnloggingsFeilError,
 } from "../../api/person.api";
 import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
 import { grupperBarnIKurver, slåSammenBarnkurver } from "./barnkurver";
 
-export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: BarnMedAlder[]) {
-    const tillagteBarn = useRef(new Map<string, BarnMedAlder>());
-    for (const barn of valgteBarn) {
-        if (barn.manuellLagtTil) tillagteBarn.current.set(barn.ident, barn);
-    }
-    const manueltValgteBarn = [...tillagteBarn.current.values()];
+export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: BarnMedAlder[], beholdValgteBarn = false) {
+    const manueltValgteBarn = valgteBarn.filter((barn) => barn.manuellLagtTil);
+    const manueltBarnPerIdent = new Map(manueltValgteBarn.map((barn) => [barn.ident, barn]));
     const foreldreSøk = useQueries({
         queries: manueltValgteBarn.map((barn) => hentForeldreinformasjonForBarnQueryOptions({ ident: barn.ident })),
     });
@@ -56,7 +53,12 @@ export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: Barn
     });
     const kurverMedManuelleBarn: Barnkurv[] = [...søskenkurver];
     const grupperteManuelleBarn = new Set(kurverMedManuelleBarn.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)));
-    const ukjenteManuelleBarn = manueltValgteBarn.filter((barn) => !grupperteManuelleBarn.has(barn.ident));
+    const synligeRegistrerte = new Set(
+        manueltValgteBarn.length === 0 ? barnkurver.flatMap((kurv) => kurv.barn.map(({ ident }) => ident)) : [],
+    );
+    const ukjenteManuelleBarn = (beholdValgteBarn ? valgteBarn : manueltValgteBarn).filter(
+        (barn) => !grupperteManuelleBarn.has(barn.ident) && !synligeRegistrerte.has(barn.ident),
+    );
     if (ukjenteManuelleBarn.length > 0) {
         kurverMedManuelleBarn.push({
             id: "UKJENT",
@@ -70,10 +72,12 @@ export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: Barn
         barnkurver: slåSammenBarnkurver(barnkurver, kurverMedManuelleBarn, manueltValgteBarn.length > 0).map(
             (kurv) => ({
                 ...kurv,
-                barn: kurv.barn.map((barn) => tillagteBarn.current.get(barn.ident) ?? barn),
+                barn: kurv.barn.map((barn) => manueltBarnPerIdent.get(barn.ident) ?? barn),
             }),
         ),
         feil: [...foreldreSøk, ...relasjonerSøk].some((søk) => søk.isError),
-        laster: [...foreldreSøk, ...relasjonerSøk].some((søk) => søk.isPending),
+        laster: [...foreldreSøk, ...relasjonerSøk].some((søk) => søk.isFetching),
+        oppslagsfeil: relasjonerSøk.some((søk) => søk.isError && !(søk.error instanceof InnloggingsFeilError)),
+        innloggingsfeil: relasjonerSøk.some((søk) => søk.error instanceof InnloggingsFeilError),
     };
 }

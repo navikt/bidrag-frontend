@@ -1,4 +1,4 @@
-import { VStack } from "@navikt/ds-react";
+import { Alert, VStack } from "@navikt/ds-react";
 import { type ComponentProps, type ReactNode, useEffect, useId } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import EksisterendeSakStatus, { type EksisterendeSakStatusProps } from "../eksisterende-sak/EksisterendeSakStatus";
@@ -22,6 +22,7 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
     const formId = useId();
     const modal = useNyOpprettSakModal();
     const { kategori, onEndret } = useOpprettSakStart();
+    const { formState } = useFormContext();
     useVarsleEndringer(onEndret);
 
     return (
@@ -32,6 +33,11 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
                 <VStack gap="space-12">
                     {visStatus && <EksisterendeSakStatus {...status} />}
                     {meldinger}
+                    {formState.errors.root?.message && (
+                        <Alert variant="error" size="small">
+                            {formState.errors.root.message}
+                        </Alert>
+                    )}
                     <EnhetOgSubmitSection {...innsending} />
                 </VStack>
             </VStack>

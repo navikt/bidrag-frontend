@@ -41,6 +41,7 @@ export function utenReellMottaker(barn: Barn): Barn {
         reellMottakerType: undefined,
         reellMottaker: undefined,
         reellMottakerNavn: undefined,
+        reellMottakerEntitetstype: undefined,
         reellMottakerErVerge: undefined,
     };
 }
@@ -50,6 +51,7 @@ export function beregnBarnkurvValg(
     nåværendeBarn: Barn[],
     valgteIdenter: string[],
     kurvId: string,
+    enSøskenflokk = false,
 ) {
     const kurv = barnkurver.find((k) => k.id === kurvId);
     if (!kurv) {
@@ -59,7 +61,12 @@ export function beregnBarnkurvValg(
     const identerIPar = kurv.barn.map((barn) => barn.ident);
     const aktivKurv = barnkurver.find((barnkurv) => harRegistrerteBarnIKurv(barnkurv, nåværendeBarn));
     const bytterKurv = valgteIdenter.length > 0 && aktivKurv !== undefined && aktivKurv.id !== kurvId;
-    const eksisterendeValg = bytterKurv ? nåværendeBarn.filter((barn) => barn.manuellLagtTil) : nåværendeBarn;
+    const eksisterendeValg =
+        enSøskenflokk && valgteIdenter.length > 0
+            ? nåværendeBarn.filter((barn) => identerIPar.includes(barn.ident))
+            : bytterKurv
+              ? nåværendeBarn.filter((barn) => barn.manuellLagtTil)
+              : nåværendeBarn;
     const forblirValgt = eksisterendeValg.filter(
         (barn) => !identerIPar.includes(barn.ident) || valgteIdenter.includes(barn.ident),
     );

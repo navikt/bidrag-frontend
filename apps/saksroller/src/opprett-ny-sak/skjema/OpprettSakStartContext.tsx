@@ -18,13 +18,14 @@ export type OpprettSakFlytValg = {
 };
 
 /** Sakstype og eventuell person med rolle som skjemaet fylles ut fra. */
-export type OpprettSakStart = { sakstype: OpprettSakstype } & (
-    | { person: PersonDto; rolle: PartRolle }
-    | { person?: undefined; rolle?: undefined }
-);
+export type OpprettSakStart = {
+    sakstype: OpprettSakstype;
+    medsendtForelder?: { person: PersonDto; rolle: "BP" | "BM" };
+} & ({ person: PersonDto; rolle: PartRolle } | { person?: undefined; rolle?: undefined });
 
 type OpprettSakStartContext = OpprettSakFlytValg & {
     startperson?: PersonDto;
+    medsendtForelder?: OpprettSakStart["medsendtForelder"];
     partISaken?: PartISaken;
     partISakenAlder: number | null;
     sakstype: OpprettSakstype;
@@ -50,6 +51,7 @@ function OpprettSakStartProvider({
     const value = useMemo(
         () => ({
             startperson: start.person,
+            medsendtForelder: start.medsendtForelder,
             partISaken: start.person && start.rolle ? tilPartISaken(start.person, start.rolle) : undefined,
             partISakenAlder: start.person ? beregnAlderForPerson(start.person) : null,
             sakstype: start.sakstype,

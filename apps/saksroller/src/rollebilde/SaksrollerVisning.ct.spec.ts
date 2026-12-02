@@ -59,6 +59,51 @@ async function leggTilBidragspliktig(component: import("@playwright/test").Locat
 }
 
 test.describe("SaksrollerVisning", () => {
+    for (const erVerge of [true, false]) {
+        test(`oppsummeringen viser endring bare av verge til ${erVerge}, uten lagret mottakernavn`, async ({
+            mount,
+            page,
+        }, testInfo) => {
+            const mottaker = {
+                ident: genererFnr(),
+                visningsnavn: "Test Eksisterende Mottaker",
+                fødselsdato: "1985-01-01",
+            };
+            const sak = lagSak({
+                roller: [
+                    lagRolle({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP", rolleType: "BP" }),
+                    lagRolle({ fodselsnummer: testpersoner.bidragsmottaker.ident, type: "BM", rolleType: "BM" }),
+                    lagRolle({
+                        fodselsnummer: testpersoner.barn.ident,
+                        type: "BA",
+                        rolleType: "BA",
+                        reellMottaker: { ident: mottaker.ident, verge: !erVerge },
+                    }),
+                ],
+            });
+            await mockSaksrollerApi(page, { sak, personOverrides: { [mottaker.ident]: mottaker } });
+            const component = await mount(STORY);
+            await component.getByRole("button", { name: "Endre reell mottaker" }).click();
+            const dialog = component.getByRole("dialog", { name: "Endre reell mottaker" });
+            const søk = dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+            await søk.fill(mottaker.ident);
+            await søk.press("Enter");
+            await dialog.getByRole("checkbox", { name: /^Reell mottaker er verge for/ }).setChecked(erVerge);
+            await dialog.getByRole("button", { name: "Legg til", exact: true }).click();
+            const oppsummering = component.locator(".aksel-form-summary").filter({
+                has: page.getByRole("heading", { name: "Oppsummering av endringer", exact: true }),
+            });
+            await expect(oppsummering).toBeVisible();
+            const fra = oppsummering.getByText("Fra:", { exact: true }).locator("..");
+            const til = oppsummering.getByText("Til:", { exact: true }).locator("..");
+            await expect(fra.getByText("(verge)", { exact: true })).toHaveCount(erVerge ? 0 : 1);
+            await expect(til.getByText("(verge)", { exact: true })).toHaveCount(erVerge ? 1 : 0);
+            await expect(fra.getByText(mottaker.visningsnavn, { exact: true })).toBeVisible();
+            await expect(til.getByText(mottaker.visningsnavn, { exact: true })).toBeVisible();
+            await oppsummering.screenshot({ path: testInfo.outputPath("vergeoppsummering.png") });
+        });
+    }
+
     test("byttet RM vises for riktig barn og bare siste RM lagres", async ({ mount, page }) => {
         const mottaker = { ident: genererFnr(), visningsnavn: "Ny Reell Mottaker", fødselsdato: "1985-01-01" };
         const { requests } = await mockSaksrollerApi(page, { personOverrides: { [mottaker.ident]: mottaker } });
@@ -109,6 +154,11 @@ test.describe("SaksrollerVisning", () => {
         await component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ }).check();
         await component.getByRole("button", { name: "Legg til", exact: true }).click();
         await expect(component.getByText(/\(verge\)/).first()).toBeVisible();
+        const oppsummering = component.locator(".aksel-form-summary").filter({
+            has: page.getByRole("heading", { name: "Oppsummering av endringer", exact: true }),
+        });
+        await expect(oppsummering).toBeVisible();
+        await expect(oppsummering.getByText("(verge)", { exact: true })).toBeVisible();
         await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
         await expect
             .poll(() => requests.update?.roller)
@@ -629,6 +679,11 @@ test.describe("SaksrollerVisning", () => {
 
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
         await expect(component.getByText("Ingen endringer å lagre.")).toHaveCount(0);
+        await component.getByRole("button", { name: "Avbryt" }).click();
+        await expect(component.getByText("Ingen endringer å lagre.")).toHaveCount(0);
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await expect(component.getByText("Ingen endringer å lagre.")).toBeVisible();
+        expect(requests.update).toBeFalsy();
     });
 
     test("flere barn i farskap gir advarsel, men stopper ikke lagring", async ({ mount, page }) => {

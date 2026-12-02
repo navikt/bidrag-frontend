@@ -2,6 +2,7 @@ import { SecureLoggerService } from "@bidrag/common";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import { useMutation } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { InnloggingsFeilError } from "./innloggingsfeil";
 import type { ISamhandlerPersonInfo } from "./samhandler.api";
 import { useHentSamhandlerEllerPersonForIdent } from "./samhandler.api";
 
@@ -183,7 +184,8 @@ describe("useHentSamhandlerEllerPersonForIdent", () => {
         expect(mocks.queryClient.setQueryData).not.toHaveBeenCalled();
     });
 
-    it.each([401, 403])("oversetter %i til tilgangsfeil og cacher ikke svaret", async (status) => {
+    it("oversetter 403 til tilgangsfeil og cacher ikke svaret", async () => {
+        const status = 403;
         mocks.hentPersonPost.mockRejectedValue(Object.assign(new Error("Avvist"), { response: { status } }));
 
         await expect(getMutationFn()({ ident: TEST_FNR })).rejects.toThrow(
@@ -193,6 +195,17 @@ describe("useHentSamhandlerEllerPersonForIdent", () => {
         expect(SecureLoggerService.warn).toHaveBeenCalledTimes(2);
         expect(SecureLoggerService.warn).toHaveBeenNthCalledWith(2, `Ingen tilgang til person ${TEST_FNR}`);
         expect(mocks.queryClient.setQueryData).not.toHaveBeenCalled();
+    });
+
+    it("viser innloggingsfeil ved 401 uten å prøve samme kall på nytt", async () => {
+        mocks.hentPersonPost.mockRejectedValue(Object.assign(new Error("Avvist"), { response: { status: 401 } }));
+        await expect(getMutationFn()({ ident: TEST_FNR })).rejects.toBeInstanceOf(InnloggingsFeilError);
+        const options = vi.mocked(useMutation).mock.lastCall?.[0] as unknown as {
+            retry: (antall: number, error: Error) => boolean;
+        };
+        expect(options.retry(0, new InnloggingsFeilError())).toBe(false);
+        expect(mocks.queryClient.setQueryData).not.toHaveBeenCalled();
+        expect(SecureLoggerService.warn).toHaveBeenCalledTimes(1);
     });
 
     it.each([

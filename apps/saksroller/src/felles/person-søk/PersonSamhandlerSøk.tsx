@@ -57,6 +57,7 @@ export default function PersonSamhandlerSøk({
         <VStack gap="space-8" width="100%">
             <Box width={{ xs: "100%", sm: "20rem" }} minWidth="0">
                 <Search
+                    autoComplete="off"
                     label={label || "Person- eller samhandlerident"}
                     description={søkebeskrivelse(inkluderSamhandler)}
                     size="small"

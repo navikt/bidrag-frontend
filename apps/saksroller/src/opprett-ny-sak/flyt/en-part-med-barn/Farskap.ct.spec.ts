@@ -61,11 +61,19 @@ test("byttet barn vises valgt og bare siste barn sendes i farskapssaken", async 
     const requests = await mockOpprettSakApi(page);
     const component = await mount(STORY);
     await åpneSøskenflokker(component);
-    const førsteBarn = component.getByRole("checkbox", { name: /^Velg (?!alle)/ }).first();
-    const andreBarn = component.getByRole("checkbox", { name: /^Velg (?!alle)/ }).nth(1);
+    const førsteBarn = component.getByRole("checkbox", {
+        name: `Velg ${testpersoner.barnUnder18.visningsnavn}`,
+        exact: true,
+    });
+    const andreBarn = component.getByRole("checkbox", {
+        name: `Velg ${testpersoner.barnUnder18NummerTo.visningsnavn}`,
+        exact: true,
+    });
 
     await førsteBarn.check();
+    await åpneSøskenflokker(component);
     await andreBarn.check();
+    await åpneSøskenflokker(component);
 
     await expect(andreBarn).toBeChecked();
     await expect(førsteBarn).not.toBeChecked();

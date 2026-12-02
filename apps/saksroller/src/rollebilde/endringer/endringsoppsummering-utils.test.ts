@@ -35,6 +35,48 @@ describe("🔴 lagEndringsoppsummering – verge", () => {
 
         const [endring] = lagEndringsoppsummering(opprinnelige, nåværende);
 
-        expect(endring).toMatchObject({ type: "endretReellMottaker", tilReellMottakerNavn: "Ola (verge)" });
+        expect(endring).toMatchObject({
+            type: "endretReellMottaker",
+            tilReellMottakerNavn: "Ola",
+            fraReellMottakerErVerge: false,
+            tilReellMottakerErVerge: true,
+        });
+    });
+
+    it.each([true, false])("bevarer fra- og til-verge uten mottakernavn når nytt vergevalg er %s", (erVerge) => {
+        const rm = { reellMottaker: genererFnr(), reellMottakerType: "samhandler" as const };
+        const endringer = lagEndringsoppsummering(
+            [lagBarn({ ...rm, reellMottakerErVerge: !erVerge })],
+            [lagBarn({ ...rm, reellMottakerErVerge: erVerge })],
+        );
+        expect(endringer).toHaveLength(1);
+        expect(endringer[0]).toMatchObject({
+            type: "endretReellMottaker",
+            fraReellMottaker: rm.reellMottaker,
+            tilReellMottaker: rm.reellMottaker,
+            fraReellMottakerErVerge: !erVerge,
+            tilReellMottakerErVerge: erVerge,
+            fraReellMottakerNavn: undefined,
+            tilReellMottakerNavn: undefined,
+        });
+    });
+
+    it("bevarer vergeflagget når mottakeren også endres", () => {
+        const fraIdent = genererFnr();
+        const tilIdent = genererFnr();
+        const endringer = lagEndringsoppsummering(
+            [lagBarn({ reellMottaker: fraIdent, reellMottakerErVerge: false })],
+            [lagBarn({ reellMottaker: tilIdent, reellMottakerErVerge: true })],
+        );
+        expect(endringer).toHaveLength(1);
+        expect(endringer[0]).toMatchObject({
+            type: "endretReellMottaker",
+            fraReellMottaker: fraIdent,
+            tilReellMottaker: tilIdent,
+            fraReellMottakerErVerge: false,
+            tilReellMottakerErVerge: true,
+        });
     });
 });
+
+import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";

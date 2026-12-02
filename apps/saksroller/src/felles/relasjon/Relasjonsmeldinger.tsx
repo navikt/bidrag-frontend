@@ -26,7 +26,10 @@ export default function Relasjonsmeldinger({
                         <LocalAlert.Title>Innloggingen er ikke gyldig</LocalAlert.Title>
                     </LocalAlert.Header>
                     <LocalAlert.Content>
-                        <BodyLong size="small">Last siden på nytt, eller logg inn igjen før du fortsetter.</BodyLong>
+                        <BodyLong size="small">
+                            Du er ikke logget inn, eller innloggingen har utløpt. Last siden på nytt eller logg inn
+                            igjen.
+                        </BodyLong>
                     </LocalAlert.Content>
                 </LocalAlert>
             ) : (

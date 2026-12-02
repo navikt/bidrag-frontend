@@ -7,7 +7,6 @@ import { BarnPersonInfo, LeggTilBarnSøk, useBarnSøk } from "../../felles/perso
 import ReellMottakerValgGruppe, {
     type ReellMottakerValg,
     type ReellMottakerValgregel,
-    useLagretSamhandler,
 } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import { kanBekrefteReellMottaker } from "../../felles/reell-mottaker/reell-mottaker-regler.ts";
 import {
@@ -164,10 +163,8 @@ function NyttBarnReellMottaker({
         ident: barn.ident,
         navn: barn.visningsnavn,
     });
-    const { lagretSamhandler, huskSamhandler } = useLagretSamhandler(valg);
 
     const handleValg = (nyttValg: ReellMottakerValg) => {
-        huskSamhandler(valg, nyttValg);
         onValg(nyttValg);
         onFeil("");
     };
@@ -177,7 +174,6 @@ function NyttBarnReellMottaker({
             barnNavn={barn.visningsnavn}
             barnIdent={barn.ident}
             valg={valg}
-            lagretSamhandler={lagretSamhandler}
             onValg={handleValg}
             regel={regel}
             feil={feil}

@@ -1,7 +1,7 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import { PersonTallShortIcon, PlusIcon } from "@navikt/aksel-icons";
 import { Box, Button, InlineMessage } from "@navikt/ds-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { BarnKortInnhold } from "../person/BarnKort.tsx";
 import PersonInfo from "../person/PersonInfo.tsx";
@@ -21,13 +21,19 @@ export function useBarnSøk({
     onLukk,
 }: {
     valider: (person: PersonDto) => number;
-    onLeggTil: (barn: FunnetBarn) => void | Promise<void>;
+    onLeggTil: (barn: FunnetBarn, signal: AbortSignal) => void | Promise<void>;
     onLukk: () => void;
 }) {
     const [funnetBarn, setFunnetBarn] = useState<FunnetBarn>();
     const [feil, setFeil] = useState<string>();
+    const [leggerTil, setLeggerTil] = useState(false);
+    const tillegging = useRef<AbortController | null>(null);
+    useEffect(() => () => tillegging.current?.abort(), []);
 
     const nullstill = () => {
+        tillegging.current?.abort();
+        tillegging.current = null;
+        setLeggerTil(false);
         setFunnetBarn(undefined);
         setFeil(undefined);
     };
@@ -35,6 +41,7 @@ export function useBarnSøk({
     return {
         funnetBarn,
         feil,
+        leggerTil,
         setFeil,
         nullstill,
         håndterSøk: (person: PersonDto) => {
@@ -46,11 +53,27 @@ export function useBarnSøk({
             onLukk();
         },
         leggTil: async () => {
+            if (tillegging.current) return;
             if (!funnetBarn) {
                 setFeil("Søk opp barnet med fødselsnummer eller D-nummer først");
                 return;
             }
-            await onLeggTil(funnetBarn);
+            const controller = new AbortController();
+            tillegging.current = controller;
+            setLeggerTil(true);
+            setFeil(undefined);
+            try {
+                await onLeggTil(funnetBarn, controller.signal);
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setFeil(error instanceof Error ? error.message : "Kunne ikke legge til barnet. Prøv igjen.");
+                }
+            } finally {
+                if (tillegging.current === controller) {
+                    tillegging.current = null;
+                    setLeggerTil(false);
+                }
+            }
         },
     };
 }
@@ -154,7 +177,7 @@ function BarnSøkInnhold({
 function BarnSøkHandlinger({ søk }: { søk: ReturnType<typeof useBarnSøk> }) {
     return (
         <>
-            <Button type="button" size="small" onClick={søk.leggTil}>
+            <Button type="button" size="small" onClick={søk.leggTil} loading={søk.leggerTil}>
                 Legg til
             </Button>
             <Button type="button" size="small" variant="secondary" onClick={søk.lukk}>

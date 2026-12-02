@@ -3,14 +3,10 @@ import type { MotpartBarnRelasjonDto, PersonDto, PersonRequest } from "@bidrag/a
 import { SecureLoggerService, StringUtils } from "@bidrag/common";
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
+import { InnloggingsFeilError } from "./innloggingsfeil";
 import { QueryKeys } from "./sak.api";
 
-export class InnloggingsFeilError extends Error {
-    constructor() {
-        super("Innloggingen er ikke gyldig.");
-        this.name = "InnloggingsFeilError";
-    }
-}
+export { InnloggingsFeilError };
 
 export const useHentPersonData = (ident?: string) => {
     return useQuery({
@@ -54,7 +50,7 @@ export function useHentFlerePersoninformasjonSuspense(identer: string[], enabled
             enabled: enabled && ident.length === 11,
             staleTime: Infinity,
             retry: (failureCount: number, error: Error) => {
-                if (error instanceof TilgangsFeilError) {
+                if (error instanceof TilgangsFeilError || error instanceof InnloggingsFeilError) {
                     return false;
                 }
                 return failureCount < 1;
@@ -88,7 +84,7 @@ export function hentPersonMotpartBarnRelasjonQueryOptions(request: PersonRequest
             }
         },
         retry: (failureCount: number, error: Error) => {
-            if (error instanceof TilgangsFeilError) {
+            if (error instanceof TilgangsFeilError || error instanceof InnloggingsFeilError) {
                 return false;
             }
             return failureCount < 1;
@@ -183,7 +179,8 @@ export function useInngangsperson(ident: string) {
             }
         },
         enabled: !!ident,
-        retry: (failureCount, error) => !(error instanceof TilgangsFeilError) && failureCount < 1,
+        retry: (failureCount, error) =>
+            !(error instanceof TilgangsFeilError) && !(error instanceof InnloggingsFeilError) && failureCount < 1,
         throwOnError: false,
     });
     return { person: data, error };

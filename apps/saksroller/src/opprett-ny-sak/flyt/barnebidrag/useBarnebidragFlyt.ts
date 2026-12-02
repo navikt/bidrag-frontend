@@ -1,7 +1,7 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { type UseFormReturn, useFormContext } from "react-hook-form";
 import {
     hentForeldreinformasjonForBarnQueryOptions,
@@ -9,6 +9,7 @@ import {
     useHentPersonMotpartBarnRelasjon,
 } from "../../../api/person.api";
 import { reellMottakerRegel, reellMottakerRegelUkjentBidragsmottaker } from "../../../felles/saksregler";
+import { useBarnkurverMedSøsken } from "../../barn/useBarnkurverMedSøsken";
 import { useFlowSubmission } from "../../innsending/useFlowSubmission";
 import type { ForelderKortProps } from "../../parter/ParterSeksjon";
 import { filtrerBortValgteForeldre } from "../../parter/part-utils";
@@ -25,7 +26,8 @@ import { barnkurverForForeldre } from "./barnebidrag-barnkurver";
 import { type ForeldreTilBarn, utledForelderforslag } from "./barnebidrag-forelderforslag";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
 import { rollerEtterValg, rolleSomPart, tilPart } from "./barnebidrag-roller";
-import { useBarnebidragRelasjonsregler, useTilgjengeligeForeldre } from "./useBarnebidragRelasjoner";
+import { finnTilgjengeligeForeldre, useBarnebidragRelasjonsregler } from "./useBarnebidragRelasjoner";
+import { useBarnebidragValg } from "./useBarnebidragValg";
 
 const IKKE_VALGT: ForelderPart = { ident: "", navn: "", erKjent: undefined, diskresjonskode: undefined };
 const UKJENT: ForelderPart = { ...IKKE_VALGT, erKjent: false };
@@ -33,10 +35,10 @@ const FORELDERROLLER: ForelderPartRolle[] = ["bidragspliktig", "bidragsmottaker"
 
 function useBarnkurver(form: UseFormReturn<BarnebidragSkjemaData>) {
     const roller = form.watch("roller");
-    const bidragspliktig = rolleSomPart(roller, "BP").ident;
-    const bidragsmottaker = rolleSomPart(roller, "BM").ident;
+    const bidragspliktig = rolleSomPart(roller, "BP");
+    const bidragsmottaker = rolleSomPart(roller, "BM");
 
-    const kilde = bidragspliktig || bidragsmottaker;
+    const kilde = bidragspliktig.ident || bidragsmottaker.ident;
     const { data, isPending } = useHentPersonMotpartBarnRelasjon(kilde ? { ident: kilde } : null);
     const relasjoner = data?.personensMotpartBarnRelasjon ?? [];
     const kildePart = roller.find((rolle) => rolle.ident === kilde);
@@ -59,7 +61,7 @@ function useBarnkurver(form: UseFormReturn<BarnebidragSkjemaData>) {
     };
 }
 
-function useForelderforslag(form: UseFormReturn<BarnebidragSkjemaData>, roller: BarnebidragForelderRolle[]) {
+function useForelderforslag(form: UseFormReturn<BarnebidragSkjemaData>) {
     const valgteBarn = form.watch("valgteBarn");
     const foreldreinfo = useQueries({
         queries: valgteBarn.map((barn) => hentForeldreinformasjonForBarnQueryOptions({ ident: barn.ident })),
@@ -68,11 +70,7 @@ function useForelderforslag(form: UseFormReturn<BarnebidragSkjemaData>, roller: 
         barn,
         foreldre: foreldreinfo[index]?.isError ? [] : foreldreinfo[index]?.data,
     }));
-    const valgteForeldre = roller
-        .filter((rolle) => rolle.erKjent && rolle.ident)
-        .map((part) => ({ ident: part.ident ?? "", navn: part.navn ?? "" }));
     const { forslag, feil } = utledForelderforslag({ foreldreTilBarn });
-    const ledige = filtrerBortValgteForeldre(forslag, valgteForeldre);
     const barnMedSkjultForelder = valgteBarn.filter(
         (_, index) => foreldreinfo[index]?.error instanceof TilgangsFeilError,
     );
@@ -89,58 +87,16 @@ function useForelderforslag(form: UseFormReturn<BarnebidragSkjemaData>, roller: 
             );
         })
         .map((barn) => barn.ident);
-    const lasterForeldre = foreldreinfo.some((query) => query.isPending);
+    const lasterForeldre = foreldreinfo.some((query) => query.isFetching);
     return {
         foreldreTilBarn,
         forslag,
-        ledige,
         forslagsfeil: feil,
         barnMedSkjultForelder,
         barnMedOppslagsfeil,
         barnMedInnloggingsfeil,
         lasterForeldre,
     };
-}
-
-/** Når nye barn gir én entydig forelder og bare ett kort er tomt, fylles kortet ut. */
-function useFyllUtForelder(
-    foreldreTilBarn: ForeldreTilBarn[],
-    forslag: PersonDto[],
-    fyllUt: (rolle: ForelderPartRolle, person: PersonDto) => void,
-    velg: (rolle: ForelderPartRolle, person: PersonDto) => void,
-    erTom: (rolle: ForelderPartRolle) => boolean,
-) {
-    const venterPåInitialForelder = useFyllUtInitialForelder(forslag, velg, erTom);
-    const behandledeBarn = useRef(new Set<string>());
-    useEffect(() => {
-        const nyeBarn = foreldreTilBarn.filter((b) => b.foreldre && !behandledeBarn.current.has(b.barn.ident));
-        for (const b of nyeBarn) behandledeBarn.current.add(b.barn.ident);
-        const tomme = FORELDERROLLER.filter(erTom);
-        const [rolle] = tomme;
-        const [eneste] = forslag;
-        if (nyeBarn.length > 0 && tomme.length === 1 && rolle && forslag.length === 1 && eneste) {
-            fyllUt(rolle, eneste);
-        }
-    });
-    return venterPåInitialForelder;
-}
-
-function useFyllUtInitialForelder(
-    forslag: PersonDto[],
-    velg: (rolle: ForelderPartRolle, person: PersonDto) => void,
-    erTom: (rolle: ForelderPartRolle) => boolean,
-) {
-    const initialForelder = useOpprettSakStart().inngang?.initialForelder;
-    const utført = useRef(false);
-    const rolle: ForelderPartRolle = initialForelder?.rolle === "BP" ? "bidragspliktig" : "bidragsmottaker";
-    const person = initialForelder && forslag.find((f) => f.ident === initialForelder.ident);
-    const skalFylles = !!person && !utført.current && erTom(rolle);
-    useEffect(() => {
-        if (!skalFylles || !person) return;
-        utført.current = true;
-        velg(rolle, person);
-    });
-    return skalFylles;
 }
 
 /**
@@ -159,8 +115,10 @@ export function tittelForBarnUtenKurv(bidragspliktig: ForelderPart, bidragsmotta
     return "Ikke registrert som felles barn";
 }
 
-function partFraKurv(kurv: Barnkurv): ForelderPart {
-    return kurv.motpart ? tilPart(kurv.motpart as PersonDto) : UKJENT;
+function partFraKurv(kurv: Barnkurv, kjentIdent: string): ForelderPart | undefined {
+    if (kurv.forelder?.ident === kjentIdent) return kurv.motpart ? tilPart(kurv.motpart as PersonDto) : UKJENT;
+    if (kurv.motpart?.ident === kjentIdent && kurv.forelder) return tilPart(kurv.forelder as PersonDto);
+    return undefined;
 }
 
 export function useBarnebidragFlyt() {
@@ -177,17 +135,24 @@ export function useBarnebidragFlyt() {
     const {
         foreldreTilBarn,
         forslag,
-        ledige,
         forslagsfeil,
         barnMedSkjultForelder,
         barnMedOppslagsfeil,
         barnMedInnloggingsfeil,
         lasterForeldre,
-    } = useForelderforslag(form, roller);
-    const tilgjengeligeForeldre = useTilgjengeligeForeldre([...registrerteForeldre, ...forslag], roller);
+    } = useForelderforslag(form);
+    const søsken = useBarnkurverMedSøsken(barnkurver, valgteBarn, true);
+    const valg = useBarnebidragValg(form, foreldreTilBarn, lasterForeldre);
+    const tilgjengeligeForeldre = finnTilgjengeligeForeldre([...registrerteForeldre, ...forslag], roller);
 
     const settPart = (rolle: ForelderPartRolle, part: ForelderPart) => {
         const type = rolle === "bidragspliktig" ? "BP" : "BM";
+        if (
+            form
+                .getValues("roller")
+                .some((eksisterende) => eksisterende.type === type && eksisterende.ident === låstIdent)
+        )
+            return;
         form.setValue(
             "roller",
             form
@@ -198,21 +163,22 @@ export function useBarnebidragFlyt() {
     };
     const velg = (rolle: ForelderPartRolle, person: PersonDto) => {
         if (person.ident === låstIdent) return;
-        const nye = rollerEtterValg(roller, rolle, person, forslag);
+        const type = rolle === "bidragspliktig" ? "BP" : "BM";
+        if (
+            form
+                .getValues("roller")
+                .some((eksisterende) => eksisterende.type === type && eksisterende.ident === låstIdent)
+        )
+            return;
+        const nye = rollerEtterValg(roller, rolle, person);
         form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
         setRedigerer(undefined);
     };
-    const venterPåForelder = useFyllUtForelder(
-        foreldreTilBarn,
-        ledige,
-        (rolle, person) => settPart(rolle, tilPart(person)),
-        velg,
-        (rolle) =>
-            rolleSomPart(form.getValues("roller"), rolle === "bidragspliktig" ? "BP" : "BM").erKjent === undefined,
-    );
-
     const onKurvByttet = (kurv: Barnkurv | null) => {
-        if (kurv) settPart(bidragspliktig.ident ? "bidragsmottaker" : "bidragspliktig", partFraKurv(kurv));
+        const kjentIdent = bidragspliktig.ident || bidragsmottaker.ident;
+        if (!kurv || !kjentIdent) return;
+        const part = partFraKurv(kurv, kjentIdent);
+        if (part) settPart(bidragspliktig.ident ? "bidragsmottaker" : "bidragspliktig", part);
     };
 
     const { relasjonsregler, ufullstendigRelasjon, annenForelder } = useBarnebidragRelasjonsregler({
@@ -220,16 +186,19 @@ export function useBarnebidragFlyt() {
         bidragspliktig,
         bidragsmottaker,
         barnMedSkjultForelder,
-        barnMedOppslagsfeil,
-        barnMedInnloggingsfeil,
+        barnMedOppslagsfeil: søsken.oppslagsfeil ? valgteBarn.map(({ ident }) => ident) : barnMedOppslagsfeil,
+        barnMedInnloggingsfeil: søsken.innloggingsfeil ? valgteBarn.map(({ ident }) => ident) : barnMedInnloggingsfeil,
     });
 
     const { onSubmit, sakStatus, innsending } = useFlowSubmission({
         form,
         roller,
         valgteBarn,
-        kanFortsette: relasjonsregler.kanFortsette,
-        lasterRelasjoner: lasterForeldre,
+        kanFortsette: () => {
+            const relasjonerOk = relasjonsregler.kanFortsette();
+            return valg.kontrollerValg() && relasjonerOk;
+        },
+        lasterRelasjoner: lasterForeldre || søsken.laster || valg.leggerTil,
     });
 
     const kort = FORELDERROLLER.map(
@@ -265,9 +234,15 @@ export function useBarnebidragFlyt() {
     return {
         form,
         barnkurver,
-        lasterKurver: lasterKurver || lasterForeldre || venterPåForelder,
+        lasterKurver: lasterKurver || lasterForeldre,
         manuellTittel: tittelForBarnUtenKurv(bidragspliktig, bidragsmottaker),
         onKurvByttet,
+        onLeggTilBarn: valg.onLeggTilBarn,
+        valgsfeil: valg.valgsfeil,
+        kontrollerPåNytt: valg.kontrollerPåNytt,
+        måKontrollereInnlogging: valg.måKontrollereInnlogging,
+        kontrollerer: valg.leggerTil,
+        fjernemelding: valg.fjernemelding,
         reellMottakerRegel:
             bidragsmottaker.erKjent === false
                 ? reellMottakerRegelUkjentBidragsmottaker
