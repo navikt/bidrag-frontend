@@ -132,19 +132,17 @@ describe("useHentSamhandlerEllerPersonForIdent", () => {
         );
     });
 
-    it.each([
-        undefined,
-        null,
-        {},
-        { visningsnavn: "Ufullstendig svar" },
-    ])("holder et personsvar med manglende body eller ident ugyldig: %s", async (data) => {
-        mocks.hentPersonPost.mockResolvedValue({ status: 200, data });
+    it.each([undefined, null, {}, { visningsnavn: "Ufullstendig svar" }])(
+        "holder et personsvar med manglende body eller ident ugyldig: %s",
+        async (data) => {
+            mocks.hentPersonPost.mockResolvedValue({ status: 200, data });
 
-        const resultat = await getMutationFn()({ ident: TEST_FNR });
+            const resultat = await getMutationFn()({ ident: TEST_FNR });
 
-        expect(resultat).toEqual({ ident: TEST_FNR, visningsnavn: "", isValid: false, søktIdent: TEST_FNR });
-        expect(resultat.mottakertype).toBeUndefined();
-    });
+            expect(resultat).toEqual({ ident: TEST_FNR, visningsnavn: "", isValid: false, søktIdent: TEST_FNR });
+            expect(resultat.mottakertype).toBeUndefined();
+        },
+    );
 
     it("henter på nytt når ugyldige cachedata kommer fra et ufullstendig personsvar", async () => {
         mocks.hentPersonPost

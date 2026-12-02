@@ -41,7 +41,9 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
     const feilmelding =
         prioritertFeil ??
         tekniskFeil ??
-        (innsending.manglerTilgangUtenBm ? "Du har ikke tilgang til å opprette sak uten bidragsmottaker. Registrer bidragsmottaker eller kontakt support." : undefined) ??
+        (innsending.manglerTilgangUtenBm
+            ? "Du har ikke tilgang til å opprette sak uten bidragsmottaker. Registrer bidragsmottaker eller kontakt support."
+            : undefined) ??
         (visEksisterende
             ? undefined
             : innsending.submitError

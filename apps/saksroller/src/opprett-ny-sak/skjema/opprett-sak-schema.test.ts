@@ -86,28 +86,28 @@ describe("BarnebidragSkjemaSchema", () => {
             reellMottaker: barnIdent,
             reellMottakerEntitetstype: "SAMHANDLER" as const,
         },
-    ])("avviser barnet selv som reell mottaker når det $beskrivelse", ({
-        reellMottaker,
-        reellMottakerEntitetstype,
-    }) => {
-        const resultat = BarnebidragSkjemaSchema.safeParse({
-            ...gyldig,
-            roller: [
-                { ...kjent(bp), type: "BP" },
-                { ident: "", erKjent: false, type: "BM" },
-            ],
-            valgteBarn: [
-                {
-                    ...barn,
-                    reellMottakerType: "barnet_selv",
-                    reellMottaker,
-                    reellMottakerEntitetstype,
-                },
-            ],
-        });
+    ])(
+        "avviser barnet selv som reell mottaker når det $beskrivelse",
+        ({ reellMottaker, reellMottakerEntitetstype }) => {
+            const resultat = BarnebidragSkjemaSchema.safeParse({
+                ...gyldig,
+                roller: [
+                    { ...kjent(bp), type: "BP" },
+                    { ident: "", erKjent: false, type: "BM" },
+                ],
+                valgteBarn: [
+                    {
+                        ...barn,
+                        reellMottakerType: "barnet_selv",
+                        reellMottaker,
+                        reellMottakerEntitetstype,
+                    },
+                ],
+            });
 
-        expect(resultat.success).toBe(false);
-    });
+            expect(resultat.success).toBe(false);
+        },
+    );
 
     it("validerer roller uavhengig av rekkefølgen i listen", () => {
         expect(
