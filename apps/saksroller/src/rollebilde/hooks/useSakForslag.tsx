@@ -5,7 +5,7 @@ import { Rolletype } from "@bidrag/api/SakApi";
 import { SecureLoggerService } from "@bidrag/common";
 import { useEffect, useState } from "react";
 import { useHentPersonMotpartBarnRelasjon } from "../../api/person.api";
-import { useSammePerson } from "../../felles/person/useSammePerson.ts";
+import { useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
 import { beregnSakForslag } from "../beregninger/sak-forslag.ts";
 
 type SakForslag = {
@@ -27,7 +27,11 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
     const barnIdenterKey = barnIdenter.join(",");
 
     const kjentForelder = bp || bm;
-    const sammePerson = useSammePerson([...barnIdenter, bp?.fodselsnummer, bm?.fodselsnummer]);
+    const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus([
+        ...barnIdenter,
+        bp?.fodselsnummer,
+        bm?.fodselsnummer,
+    ]);
     const ukjentForelder = bp ? !bm : !bp;
 
     const {
@@ -40,7 +44,8 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
     );
 
     function prosesserMotpartRelasjon() {
-        if (!sak || !motpartRelasjon || !kjentForelder) {
+        // Uten identene kan et barn som allerede er i saken på en tidligere ident, bli foreslått som nytt.
+        if (!sak || !motpartRelasjon || !kjentForelder || lasterIdenter) {
             setMuligeAndreForeldre([]);
             setMuligeBarnPerMotpart(new Map());
             return;
@@ -78,12 +83,13 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
         bp?.fodselsnummer,
         bm?.fodselsnummer,
         sammePerson,
+        lasterIdenter,
     ]);
 
     return {
         muligeBarnPerMotpart,
         muligeAndreForeldre,
-        isLoading,
+        isLoading: isLoading || lasterIdenter,
         feil: feil || (error ? "Kunne ikke hente data" : null),
     };
 }
