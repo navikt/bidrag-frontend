@@ -1,6 +1,7 @@
 import { BIDRAG_PERSON_API } from "@bidrag/api";
 import { SecureLoggerService } from "@bidrag/common";
 import { useQueries } from "@tanstack/react-query";
+import { useSammePerson } from "../../felles/person/useSammePerson.ts";
 import { harUfullstendigRelasjon } from "../beregninger/ufullstendig-relasjon.ts";
 
 export function useBarnMedUfullstendigRelasjon({
@@ -19,6 +20,7 @@ export function useBarnMedUfullstendigRelasjon({
     isError: boolean;
 } {
     const beggeForeldreKjent = Boolean(bidragsmottakerIdent && bidragspliktigIdent);
+    const sammePerson = useSammePerson(harSak ? [bidragsmottakerIdent, bidragspliktigIdent] : []);
 
     const relasjonsoppslag = useQueries({
         queries: barnIdenter.map((ident) => ({
@@ -40,7 +42,7 @@ export function useBarnMedUfullstendigRelasjon({
                 const relasjon = relasjonsoppslag[i]?.data;
                 return (
                     relasjon !== undefined &&
-                    harUfullstendigRelasjon(relasjon, bidragsmottakerIdent, bidragspliktigIdent)
+                    harUfullstendigRelasjon(relasjon, bidragsmottakerIdent, bidragspliktigIdent, sammePerson)
                 );
             });
 

@@ -1,5 +1,6 @@
 import type { JournalpostDto } from "@bidrag/api/BidragDokumentApi";
 import type { RolleDto } from "@bidrag/api/SakApi";
+import { erSammePerson, useKanoniskPersonidentitet } from "@bidrag/common";
 import { Accordion, Box, Detail, VStack } from "@navikt/ds-react";
 import { JournalpostHeaderInfo } from "../../../../common/dokument/JournalpostHeaderInfo";
 import { JournalpostMetadata } from "../../../../common/dokument/JournalpostMetadata";
@@ -133,8 +134,9 @@ function DokumentJournalpost({
     // Teller hvor mange av de åpnebare dokumentene i denne journalposten som er visited
     const antallLeste = åpnebareDoks.filter((dok) => visitedIds.has(dok.id)).length;
 
-    const jpAktorIdent = jp.gjelderAktor?.ident;
-    const gjelderRolle = sakRoller.find((r) => hentIdentFraRolle(r) === jpAktorIdent);
+    // Rollen i saken kan være lagret på en annen ident til personen enn journalposten.
+    const gjelderIdentitet = useKanoniskPersonidentitet(jp.gjelderAktor?.ident);
+    const gjelderRolle = sakRoller.find((r) => erSammePerson(gjelderIdentitet, hentIdentFraRolle(r)));
 
     // Hoveddokumentet er journalpostens "hovedinnhold" og bærer som regel samme tittel som selve
     // journalposten. Headeren fungerer derfor som raden for hoveddokumentet, og listen under viser

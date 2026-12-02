@@ -3,6 +3,7 @@ import { BodyLong, Button, Heading, VStack } from "@navikt/ds-react";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { alderForBarn, validerNyttBarn } from "../../felles/barn/barn-regler.ts";
+import { useSammePerson } from "../../felles/person/useSammePerson.ts";
 import { BarnPersonInfo, LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk.tsx";
 import {
     MYNDYG_BARN_ALDER,
@@ -31,12 +32,13 @@ export default function LeggTilBarn({ søsken = [], sakstype, visSøk, setVisSø
     const form = useFormContext<SakRedigeringData>();
     const roller = form.watch("roller") || [];
 
+    const sammePerson = useSammePerson(roller.map((rolle) => rolle.fodselsnummer));
     const tilgjengeligeSøsken = søsken.filter(
-        (søskenBarn) => !roller.some((rolle) => rolle.fodselsnummer === søskenBarn.ident),
+        (søskenBarn) => !roller.some((rolle) => sammePerson(rolle.fodselsnummer, søskenBarn.ident)),
     );
 
     const finnValideringsfeil = (person: PersonDto) =>
-        validerNyttBarn(person, { identerISaken: roller.map((rolle) => rolle.fodselsnummer) });
+        validerNyttBarn(person, { identerISaken: roller.map((rolle) => rolle.fodselsnummer), sammePerson });
 
     const søk = useBarnSøk({
         valider: (person) => {

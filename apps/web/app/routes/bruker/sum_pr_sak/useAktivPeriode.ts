@@ -1,4 +1,5 @@
 import type { RolleDto } from "@bidrag/api/SakApi";
+import { erSammePerson, useKanoniskPersonidentitet } from "@bidrag/common";
 import { formaterBelop } from "@bidrag/utils";
 import { useMemo } from "react";
 import { sumPerValuta } from "~/common/reskontro/gjeldsberegninger.ts";
@@ -15,6 +16,8 @@ interface AktivPeriodeOptions {
 
 export function useAktivPeriode({ saksnummer, ident, periodeFilter }: AktivPeriodeOptions) {
     const { perioder } = useBeløphistorikk(saksnummer);
+    // Periodene kan være lagret på en tidligere ident til personen.
+    const identitet = useKanoniskPersonidentitet(ident);
     const aktivePerioder = useMemo(
         () =>
             perioder.filter((p) => {
@@ -25,10 +28,12 @@ export function useAktivPeriode({ saksnummer, ident, periodeFilter }: AktivPerio
     );
 
     const bidrag = aktivePerioder
-        .filter((p) => p[periodeFilter] === ident)
+        .filter((p) => erSammePerson(identitet, p[periodeFilter]))
         .filter((p) => p.type === "BIDRAG" || p.type === "BIDRAG18AAR");
 
-    const forskudd = aktivePerioder.filter((p) => p.mottaker === ident).filter((p) => p.type === "FORSKUDD");
+    const forskudd = aktivePerioder
+        .filter((p) => erSammePerson(identitet, p.mottaker))
+        .filter((p) => p.type === "FORSKUDD");
 
     const sumBidragPerValuta = sumPerValuta(bidrag);
     const sumForskuddPerValuta = sumPerValuta(forskudd);

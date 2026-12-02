@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useSammePerson } from "../../felles/person/useSammePerson.ts";
 import { type Sakstype, sakstypeForArbeidsfordeling } from "../../felles/saksregler.ts";
 import { lagSakRedigeringSchema, type SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import { useEndringssporing } from "../endringer/useEndringssporing.ts";
@@ -107,7 +108,8 @@ export function useSaksrollerVisning(saksnummer: string) {
         lagringBlokkert: relasjonskontroll.isLoading || relasjonskontroll.isError,
     });
 
-    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => r.fodselsnummer === fnr);
+    const sammePerson = useSammePerson(sak.roller.map((r) => r.fodselsnummer));
+    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => sammePerson(r.fodselsnummer, fnr));
     const erNyPerson = (fnr?: string) => (fnr ? !funnetPersonISak(fnr) : undefined);
     const samletFeilmelding = feilmelding || feil;
     return {

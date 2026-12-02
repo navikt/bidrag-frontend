@@ -5,6 +5,7 @@ import { Rolletype } from "@bidrag/api/SakApi";
 import { SecureLoggerService } from "@bidrag/common";
 import { useEffect, useState } from "react";
 import { useHentPersonMotpartBarnRelasjon } from "../../api/person.api";
+import { useSammePerson } from "../../felles/person/useSammePerson.ts";
 import { beregnSakForslag } from "../beregninger/sak-forslag.ts";
 
 type SakForslag = {
@@ -26,6 +27,7 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
     const barnIdenterKey = barnIdenter.join(",");
 
     const kjentForelder = bp || bm;
+    const sammePerson = useSammePerson([...barnIdenter, bp?.fodselsnummer, bm?.fodselsnummer]);
     const ukjentForelder = bp ? !bm : !bp;
 
     const {
@@ -52,6 +54,7 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
                     barnIdenter,
                     ukjentForelder,
                     andreForelderIdent: kjentForelder === bp ? bm?.fodselsnummer : bp?.fodselsnummer,
+                    sammePerson,
                 });
 
             setMuligeAndreForeldre(nyeMuligeAndreForeldre);
@@ -74,6 +77,7 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
         barnIdenterKey,
         bp?.fodselsnummer,
         bm?.fodselsnummer,
+        sammePerson,
     ]);
 
     return {

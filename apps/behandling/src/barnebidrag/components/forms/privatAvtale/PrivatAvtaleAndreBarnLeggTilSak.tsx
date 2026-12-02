@@ -1,4 +1,5 @@
 import { Rolletype } from "@bidrag/api/BidragBehandlingApiV1";
+import { erSammePerson, useKanoniskPersonidentitet } from "@bidrag/common";
 import { Alert, HStack, VStack } from "@navikt/ds-react";
 import { SakstilknytningModal } from "../../../../common/components/sak/SakstilknytningTable";
 import {
@@ -17,9 +18,11 @@ export default function PrivatAvtaleAndreBarnLeggTilSak({ item }: { item: Privat
 
     const bpIdent = roller.find((rolle) => rolle.rolletype === Rolletype.BP)?.ident;
     const saker = useGetSakerForBp(item.gjelderBarn.ident);
+    // BP kan være lagret på en tidligere ident enn den PDL gir for forelderen, så sammenligningen bruker alle identene.
+    const bpIdentitet = useKanoniskPersonidentitet(bpIdent);
 
     const motsattRolle = foreldre.data.find(
-        (relasjon) => relasjon.relatertPersonsIdent !== bpIdent,
+        (relasjon) => !erSammePerson(bpIdentitet, relasjon.relatertPersonsIdent),
     )?.relatertPersonsIdent;
     return (
         <VStack gap={"space-2"}>

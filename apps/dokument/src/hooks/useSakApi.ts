@@ -1,8 +1,9 @@
 import type { EnhetDto } from "@bidrag/api/OrganisasjonApi";
 import { type BidragssakDto, Rolletype } from "@bidrag/api/SakApi";
+import { KanoniskPersonidentitet } from "@bidrag/common";
 import { type QueryClient, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
-import { PERSON_API, SAK_API } from "../api/api";
+import { SAK_API } from "../api/api";
 import { isEmpty } from "../common/utils/ObjectUtils";
 import Validator from "../common/utils/Validators";
 import { useAppContext } from "../store/AppContext";
@@ -22,7 +23,6 @@ export const SakApiQueryKeys = {
     hentSakerForFødselsnummer: (ident: string) => ["hentSakerForFødselsnummer", ident],
     hentSak: (saksnummer: string) => ["hentSak", saksnummer],
     hentEnkelSak: () => ["hentEnkelSak"],
-    hentAlleIdenter: (ident: string) => ["hentAlleIdenter", ident],
 };
 export const SakQueryFunctions = {
     hentSakerForFødselsnummer: (fødselsnummer: string) => ({
@@ -250,22 +250,8 @@ async function hentSakerForJournalpost(
 /** Alle identer til personen, også historiske, slik at rollen finnes uansett hvilken ident saken er koblet mot. */
 async function hentAlleIdenter(ident: string, queryClient: QueryClient): Promise<string[]> {
     if (isEmpty(ident)) return [];
-    try {
-        return await queryClient.fetchQuery({
-            queryKey: SakApiQueryKeys.hentAlleIdenter(ident),
-            queryFn: async () => {
-                const response = await PERSON_API.personidenter.hentePersonidenter({
-                    ident,
-                    grupper: ["FOLKEREGISTERIDENT", "NPID"],
-                    inkludereHistoriske: true,
-                });
-                return response.data.map((personident) => personident.ident);
-            },
-        });
-    } catch (error) {
-        console.error("Kunne ikke hente alle identer til personen", error);
-        return [];
-    }
+    const identitet = await KanoniskPersonidentitet.builder(queryClient).ident(ident).build();
+    return [...identitet.alle];
 }
 async function hentSakerEnhetsInfo(saker: Sak[], queryClient: QueryClient): Promise<EnhetDto[]> {
     const eierfogdList = Array.from(
