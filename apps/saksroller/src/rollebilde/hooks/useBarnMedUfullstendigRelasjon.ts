@@ -1,7 +1,7 @@
 import { BIDRAG_PERSON_API } from "@bidrag/api";
 import { SecureLoggerService } from "@bidrag/common";
 import { useQueries } from "@tanstack/react-query";
-import { useSammePerson } from "../../felles/person/useSammePerson.ts";
+import { useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
 import { harUfullstendigRelasjon } from "../beregninger/ufullstendig-relasjon.ts";
 
 export function useBarnMedUfullstendigRelasjon({
@@ -20,7 +20,9 @@ export function useBarnMedUfullstendigRelasjon({
     isError: boolean;
 } {
     const beggeForeldreKjent = Boolean(bidragsmottakerIdent && bidragspliktigIdent);
-    const sammePerson = useSammePerson(harSak ? [bidragsmottakerIdent, bidragspliktigIdent] : []);
+    const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus(
+        harSak ? [bidragsmottakerIdent, bidragspliktigIdent] : [],
+    );
 
     const relasjonsoppslag = useQueries({
         queries: barnIdenter.map((ident) => ({
@@ -34,23 +36,25 @@ export function useBarnMedUfullstendigRelasjon({
         })),
     });
 
-    const barnMedUfullstendigRelasjon = !harSak
-        ? []
-        : !bidragsmottakerIdent || !bidragspliktigIdent
-          ? barnIdenter
-          : barnIdenter.filter((_, i) => {
-                const relasjon = relasjonsoppslag[i]?.data;
-                return (
-                    relasjon !== undefined &&
-                    harUfullstendigRelasjon(relasjon, bidragsmottakerIdent, bidragspliktigIdent, sammePerson)
-                );
-            });
+    // Uten identene til foreldrene kan en tidligere ident gi en falsk advarsel, så listen venter på dem.
+    const barnMedUfullstendigRelasjon =
+        !harSak || lasterIdenter
+            ? []
+            : !bidragsmottakerIdent || !bidragspliktigIdent
+              ? barnIdenter
+              : barnIdenter.filter((_, i) => {
+                    const relasjon = relasjonsoppslag[i]?.data;
+                    return (
+                        relasjon !== undefined &&
+                        harUfullstendigRelasjon(relasjon, bidragsmottakerIdent, bidragspliktigIdent, sammePerson)
+                    );
+                });
 
     const aktivtOppslag = harSak && beggeForeldreKjent;
 
     return {
         barnMedUfullstendigRelasjon,
-        isLoading: aktivtOppslag && relasjonsoppslag.some((resultat) => resultat.isFetching),
+        isLoading: aktivtOppslag && (lasterIdenter || relasjonsoppslag.some((resultat) => resultat.isFetching)),
         isError: aktivtOppslag && relasjonsoppslag.some((resultat) => resultat.isError),
     };
 }

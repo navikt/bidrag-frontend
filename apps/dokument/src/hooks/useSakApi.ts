@@ -79,11 +79,15 @@ export const SakQueryFunctions = {
 export const useHentSakerPerson = () => {
     const gjelder = useHentGjelder();
     const queryClient = useQueryClient();
-    const { data: saker, isLoading } = useQuery({
+    const {
+        data: saker,
+        isLoading,
+        isError,
+    } = useQuery({
         ...SakQueryFunctions.hentSakerForPerson(gjelder, queryClient),
     });
 
-    return { saker, isLoading };
+    return { saker, isLoading, isError };
 };
 export const useHentSakerForJournalpost = () => {
     const journalpost = useHentJournalpost();

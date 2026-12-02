@@ -10,6 +10,12 @@ export const eksaktSammePerson: SammePerson = (lagretIdent, annenIdent) => !!lag
 const tilIdentiteter = (resultater: QueryObserverResult<KanoniskPersonidentitet | null>[]) =>
     resultater.flatMap((resultat) => (resultat.data ? [resultat.data] : []));
 
+// Stabil funksjon, slik at react-query kan gjenbruke resultatet mellom render.
+const tilIdentiteterOgStatus = (resultater: QueryObserverResult<KanoniskPersonidentitet | null>[]) => ({
+    identiteter: tilIdentiteter(resultater),
+    laster: resultater.some((resultat) => resultat.isPending),
+});
+
 /**
  * Sjekk som finner en person uansett hvilken ident som er lagret, for eksempel når saken har en tidligere ident (DNR)
  * og PDL gir den gjeldende identen (FNR). Henter identene til personene i [identer] fra bidrag-person, så én av de to
@@ -17,15 +23,24 @@ const tilIdentiteter = (resultater: QueryObserverResult<KanoniskPersonidentitet 
  * En feil fra bidrag-person sendes til nærmeste ErrorBoundary. Før identene er hentet, sammenlignes identene direkte.
  */
 export function useSammePerson(identer: (string | null | undefined)[]): SammePerson {
+    return useSammePersonMedStatus(identer).sammePerson;
+}
+
+/** Som [useSammePerson], og `laster` er sann så lenge identene til personene ikke er hentet. */
+export function useSammePersonMedStatus(identer: (string | null | undefined)[]): {
+    sammePerson: SammePerson;
+    laster: boolean;
+} {
     const unikeIdenter = [...new Set(identer.filter((ident): ident is string => !!ident))];
-    const identiteter = useQueries({
+    const { identiteter, laster } = useQueries({
         queries: unikeIdenter.map((ident) => ({ ...kanoniskPersonidentitetQuery(ident), throwOnError: true })),
-        combine: tilIdentiteter,
+        combine: tilIdentiteterOgStatus,
     });
-    return useCallback(
+    const sammePerson = useCallback<SammePerson>(
         (lagretIdent, annenIdent) =>
             eksaktSammePerson(lagretIdent, annenIdent) ||
             identiteter.some((identitet) => identitet.inneholder(lagretIdent) && identitet.inneholder(annenIdent)),
         [identiteter],
     );
+    return { sammePerson, laster };
 }

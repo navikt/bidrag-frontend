@@ -1,4 +1,4 @@
-import { Heading, Loader } from "@navikt/ds-react";
+import { Alert, Heading, Loader } from "@navikt/ds-react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
 import useRegisterField from "../../../../common/components/form/hooks/useRegisterField";
@@ -24,7 +24,7 @@ const columns: ColumnData[] = [
 ];
 
 export default function SakstilknyttningPanel(): ReactElement {
-    const { saker, isLoading } = useHentSakerPerson();
+    const { saker, isLoading, isError } = useHentSakerPerson();
     const {
         appState: { påloggetEnhet },
     } = useAppContext();
@@ -132,6 +132,11 @@ export default function SakstilknyttningPanel(): ReactElement {
             </Heading>
             {isLoading && !isModalOpen ? (
                 <Loader />
+            ) : isError ? (
+                // Uten sakene, for eksempel når identene til personen ikke kan hentes, skal tabellen ikke se ut som om personen ikke har saker.
+                <Alert variant="error" size="small">
+                    Kunne ikke hente sakene til personen. Prøv igjen senere.
+                </Alert>
             ) : (
                 <SakstilknytningTable
                     columns={columns}
