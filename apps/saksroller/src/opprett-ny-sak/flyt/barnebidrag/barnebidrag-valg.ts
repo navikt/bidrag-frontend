@@ -1,6 +1,23 @@
-import type { BarnebidragForelderRolle, BarnMedAlder, PartISaken } from "../../skjema/opprett-sak-schema";
+import type { BarnebidragForelderRolle, Barnkurv, BarnMedAlder, PartISaken } from "../../skjema/opprett-sak-schema";
 
 const unikeForeldre = (foreldre: string[]) => [...new Set(foreldre.filter(Boolean))].sort();
+
+export function nullstillUkjenteForeldreUtenBarn(
+    roller: BarnebidragForelderRolle[],
+    barn: BarnMedAlder[],
+    kurver: Barnkurv[],
+    låstIdent: string | null,
+): BarnebidragForelderRolle[] {
+    const harValgtBarnMedUkjentMotpart = kurver.some(
+        (kurv) => !kurv.motpart && kurv.barn.some((kurvbarn) => barn.some(({ ident }) => ident === kurvbarn.ident)),
+    );
+    if (harValgtBarnMedUkjentMotpart) return roller;
+    return roller.map((rolle) =>
+        rolle.erKjent === false && (!låstIdent || rolle.ident !== låstIdent)
+            ? { type: rolle.type, ident: "", navn: "", erKjent: undefined }
+            : rolle,
+    );
+}
 
 export function erHelsøsken(foreldre: string[], andreForeldre: string[]): boolean {
     const første = unikeForeldre(foreldre);

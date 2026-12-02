@@ -5,6 +5,7 @@ import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "re
 import { useFormContext } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { gåTilBisys } from "../../felles/bisys-lenker";
+import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { useNyOpprettSakModal } from "../start/opprettSakModalContext";
 import OpprettSakSideknapper, { type Redirectmål } from "./OpprettSakSideknapper";
@@ -49,6 +50,7 @@ function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, har
     const form = useFormContext();
     const { onAvbryt, onOpprettet } = useOpprettSakStart();
     const modal = useNyOpprettSakModal();
+    const { visForsøk } = useInnsendingsvisning();
 
     useRedirectEtterOpprettelse(saksnummer, afterSubmitRedirect);
 
@@ -69,15 +71,20 @@ function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, har
             return;
         }
         if (blocked) {
+            visForsøk();
             event.preventDefault();
             void form.trigger();
-            setBlockedError(
-                harEksisterendeSak
-                    ? "Kan ikke opprette saken. Det finnes allerede en sak mellom disse partene med samme roller. Åpne saken i varselet over, eller endre en av partene."
-                    : "Kan ikke opprette saken ennå. Kontroller feltene og meldingene over.",
-            );
+            if (harEksisterendeSak) {
+                setBlockedError(null);
+                const varsel = event.currentTarget.form?.querySelector<HTMLElement>("[data-eksisterende-sak-varsel]");
+                varsel?.scrollIntoView({ behavior: "smooth", block: "center" });
+                varsel?.focus();
+                return;
+            }
+            setBlockedError("Kan ikke opprette saken ennå. Kontroller feltene og meldingene over.");
             return;
         }
+        visForsøk();
         setBlockedError(null);
         afterSubmitRedirect.current = handling;
     };
@@ -114,13 +121,14 @@ export default function SubmitButtons({
     harEksisterendeSak,
 }: Props) {
     const errorRef = useRef<HTMLDivElement>(null);
+    const { visBareFeil } = useInnsendingsvisning();
     const { blockedError, afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
         blocked,
         isLoading,
         saksnummer,
         harEksisterendeSak,
     });
-    const visFeil = Boolean(error || blockedError);
+    const visFeil = !visBareFeil && Boolean(error || blockedError);
 
     useEffect(() => {
         if (visFeil && errorRef.current) {

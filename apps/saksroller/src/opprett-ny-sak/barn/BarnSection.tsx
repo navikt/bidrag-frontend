@@ -5,6 +5,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { alderForBarn, tilBarn, validerNyttBarn } from "../../felles/barn/barn-regler";
 import { LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
+import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { type Barnkurv, type BarnMedAlder, BarnMedAlderSchema } from "../skjema/opprett-sak-schema";
 import SkjemaSeksjon from "../skjema/SkjemaSeksjon";
@@ -18,6 +19,7 @@ interface BarnSectionProps<T extends { valgteBarn: BarnMedAlder[] }> {
     manuellTittel?: string;
     reellMottakerRegel: ReellMottakerRegel;
     onKurvByttet?: (kurv: Barnkurv | null) => void;
+    onBarnValgEndret?: (kurver: Barnkurv[]) => void;
     beskrivelse?: string;
     maksEttBarn?: boolean;
     lasterKurver?: boolean;
@@ -33,6 +35,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
     manuellTittel,
     reellMottakerRegel,
     onKurvByttet,
+    onBarnValgEndret,
     beskrivelse,
     maksEttBarn = false,
     lasterKurver = false,
@@ -40,6 +43,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
     onLeggTilBarn,
 }: BarnSectionProps<T>) {
     const barnForm = form as unknown as BarnForm;
+    const { visBareFeil } = useInnsendingsvisning();
     const valgteBarn = barnForm.watch("valgteBarn");
     const søsken = useBarnkurverMedSøsken(barnkurver, valgteBarn, !!onLeggTilBarn);
     const synligeBarnkurver = søsken.barnkurver;
@@ -99,7 +103,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
                 </Tag>
             }
         >
-            {søsken.feil && (
+            {!visBareFeil && søsken.feil && (
                 <Alert variant="warning" size="small">
                     Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
                 </Alert>
@@ -111,17 +115,19 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
                 form={barnForm}
                 reellMottakerRegel={reellMottakerRegel}
                 onKurvByttet={onKurvByttet}
+                onBarnValgEndret={onBarnValgEndret}
                 maksEttBarn={maksEttBarn}
                 enSøskenflokk={!!onLeggTilBarn}
             />
 
             {!låstStartbarn && <LeggTilBarnSøk søk={søk} visSøk={visSøk} onÅpne={() => setVisSøk(true)} />}
 
-            {advarsler.map((melding) => (
-                <InlineMessage key={melding} status="warning" size="small">
-                    {melding}
-                </InlineMessage>
-            ))}
+            {!visBareFeil &&
+                advarsler.map((melding) => (
+                    <InlineMessage key={melding} status="warning" size="small">
+                        {melding}
+                    </InlineMessage>
+                ))}
 
             {valgteBarn.length === 0 && form.formState.errors.valgteBarn && (
                 <Alert variant="error" size="small">

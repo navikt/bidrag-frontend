@@ -23,6 +23,7 @@ type Props = {
     form: UseFormReturn<{ valgteBarn: BarnMedAlder[] }>;
     reellMottakerRegel: ReellMottakerRegel;
     onKurvByttet?: (kurv: Barnkurv | null) => void;
+    onBarnValgEndret?: (kurver: Barnkurv[]) => void;
     maksEttBarn?: boolean;
     enSøskenflokk?: boolean;
 };
@@ -42,6 +43,7 @@ export default function BarnkurvListe({
     form,
     reellMottakerRegel,
     onKurvByttet,
+    onBarnValgEndret,
     maksEttBarn,
     enSøskenflokk = false,
 }: Props) {
@@ -79,6 +81,7 @@ export default function BarnkurvListe({
         settÅpneKurver([kurvId]);
         const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, nyeValg);
         if (kurvbytte !== undefined) onKurvByttet?.(kurvbytte);
+        onBarnValgEndret?.(barnkurver);
     };
 
     const kurverMedKjentPlassering = barnkurver.filter((kurv) => kurv.motpart || !laster);
@@ -146,10 +149,8 @@ function barnkurvVisning(
     manuellTittel: string | undefined,
     ukjentNummer: string,
 ) {
-    const harManueltBarn = kurv.barn.some((barn) =>
-        valgteBarn.some((valgtBarn) => valgtBarn.ident === barn.ident && valgtBarn.manuellLagtTil),
-    );
-    if (!kurv.motpart && manuellTittel && harManueltBarn) {
+    const harValgtBarn = kurv.barn.some((barn) => valgteBarn.some((valgtBarn) => valgtBarn.ident === barn.ident));
+    if (!kurv.forelder?.ident && !kurv.motpart && manuellTittel && harValgtBarn) {
         return { tittel: manuellTittel, legend: manuellTittel };
     }
 

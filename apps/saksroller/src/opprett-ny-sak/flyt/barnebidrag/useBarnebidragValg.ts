@@ -10,13 +10,14 @@ import {
 } from "../../../api/person.api";
 import { tilBarn } from "../../../felles/barn/barn-regler";
 import { useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
-import { type BarnebidragSkjemaData, BarnMedAlderSchema } from "../../skjema/opprett-sak-schema";
+import { type BarnebidragSkjemaData, type Barnkurv, BarnMedAlderSchema } from "../../skjema/opprett-sak-schema";
 import type { ForeldreTilBarn } from "./barnebidrag-forelderforslag";
 import {
     erHelsøsken,
     foreldreEtterBarn,
     harEnSøskenflokk,
     harLåstStartperson,
+    nullstillUkjenteForeldreUtenBarn,
     passerMedForeldre,
     utelukkerLåstForelder,
 } from "./barnebidrag-valg";
@@ -27,6 +28,7 @@ export function useBarnebidragValg(
     form: UseFormReturn<BarnebidragSkjemaData>,
     foreldreTilBarn: ForeldreTilBarn[],
     lasterForeldre: boolean,
+    kurver: Barnkurv[] = [],
 ) {
     const { replace } = useFieldArray({ control: form.control, name: "valgteBarn" });
     const queryClient = useQueryClient();
@@ -97,6 +99,11 @@ export function useBarnebidragValg(
                 : beholdt;
         if (begrenset.length !== barn.length) {
             replace(begrenset);
+            const nåværende = form.getValues("roller");
+            const nye = nullstillUkjenteForeldreUtenBarn(nåværende, begrenset, kurver, låstIdent);
+            if (nye.some((rolle, indeks) => rolle !== nåværende[indeks])) {
+                form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+            }
             setFjernemelding(`${barn.length - begrenset.length} barn ble fjernet fordi foreldrevalget ble endret.`);
         }
     }, [
@@ -112,6 +119,7 @@ export function useBarnebidragValg(
         barn,
         foreldreTilBarn,
         replace,
+        kurver,
     ]);
 
     const onLeggTilBarn = async (person: PersonDto, signal: AbortSignal): Promise<boolean> => {

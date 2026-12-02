@@ -25,6 +25,107 @@ async function velgBidragsmottaker(dialog: Locator) {
 }
 
 test.describe("Opprett sak som modal fra behandling og dokument", () => {
+    test("ukjent BP nullstilles ved bortvalg av siste barn uten å endre låst BM", async ({ mount, page }) => {
+        await mockOpprettSakApi(page, { parentRelations: { [barnUnder18.ident]: [bm.ident] } });
+        await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+            await route.fulfill({
+                json: {
+                    person: bm,
+                    personensMotpartBarnRelasjon: [
+                        { motpart: null, forelderrolleMotpart: "UKJENT", fellesBarn: [barnUnder18] },
+                    ],
+                },
+            });
+        });
+        const component = await mount<typeof Modal>(STORY, { ident: bm.ident, rolle: "BM" });
+        const dialog = await åpneModal(page, component);
+        const valgtBarn = dialog.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true });
+        await valgtBarn.check();
+        const bpKort = dialog.getByRole("group", { name: "Bidragspliktig", exact: true });
+        await expect(bpKort.getByText("Bidragspliktig markert som ukjent", { exact: true })).toBeVisible();
+        await valgtBarn.uncheck();
+        await expect(dialog.getByText("0 valgt", { exact: true })).toBeVisible();
+        await expect(bpKort.getByText("Bidragspliktig markert som ukjent", { exact: true })).toHaveCount(0);
+        await expect(bpKort.getByRole("combobox", { name: "Velg bidragspliktig" })).toHaveValue("");
+        const bmKort = dialog.getByRole("group", { name: "Bidragsmottaker", exact: true });
+        await expect(bmKort.getByText(bm.visningsnavn, { exact: true })).toBeVisible();
+        await expect(bmKort.getByText("Låst", { exact: true })).toBeVisible();
+    });
+    for (const status of [401, 500]) {
+        test(`${status} prioriteres foran eksisterende sak etter Opprett-klikk`, async ({ mount, page }) => {
+            const requests = await mockOpprettSakApi(page, {
+                existingCases: [
+                    {
+                        saksnummer: "7654321",
+                        roller: [
+                            { type: "BP", fodselsnummer: bp.ident },
+                            { type: "BM", fodselsnummer: bm.ident },
+                            { type: "BA", fodselsnummer: testpersoner.barnUnder18NummerTo.ident },
+                        ],
+                    },
+                ],
+            });
+            await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+                await route.fulfill({
+                    json: {
+                        person: bp,
+                        personensMotpartBarnRelasjon: [
+                            { motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [barnUnder18] },
+                        ],
+                    },
+                });
+            });
+            await page.route(/\/proxy\/bidrag-person\/forelderbarnrelasjon$/, (route) => route.fulfill({ status }));
+            const component = await mount<typeof Modal>(STORY, { ident: bp.ident, rolle: "BP" });
+            const dialog = await åpneModal(page, component);
+            await dialog.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true }).check();
+            await expect(dialog.getByRole("heading", { name: "Eksisterende sak funnet" })).toBeVisible();
+            await expect(
+                dialog.getByText(status === 401 ? /Du er ikke logget inn/ : /Vi fikk ikke kontrollert relasjonene/),
+            ).toBeVisible();
+            await dialog.getByRole("button", { name: "Opprett", exact: true }).click();
+            const feil = dialog.getByRole("alert");
+            await expect(feil).toHaveCount(1);
+            await expect(feil).toContainText(
+                status === 401 ? "Du er ikke logget inn" : "Kunne ikke kontrollere relasjonene",
+            );
+            await expect(feil).toBeFocused();
+            await expect(dialog.getByRole("heading", { name: "Eksisterende sak funnet" })).toHaveCount(0);
+            await expect(dialog.getByText(/Saken vil bli sendt til enhet/)).toHaveCount(0);
+            expect(requests.create).toBeUndefined();
+        });
+    }
+    test("valgt kurvbarn uten registrert relasjon til nye foreldre vises ikke som ukjente foreldre", async ({
+        mount,
+        page,
+    }) => {
+        await mockOpprettSakApi(page);
+        await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+            await route.fulfill({
+                json: {
+                    person: bp,
+                    personensMotpartBarnRelasjon: [
+                        { motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [barnUnder18] },
+                    ],
+                },
+            });
+        });
+        const component = await mount<typeof Modal>(STORY, { ident: bp.ident, rolle: "BP" });
+        const dialog = await åpneModal(page, component);
+        await dialog.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true }).check();
+        const bmKort = dialog.getByRole("group", { name: "Bidragsmottaker", exact: true });
+        await bmKort.getByRole("button", { name: "Endre bidragsmottaker" }).click();
+        const søk = bmKort.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        await søk.fill(testpersoner.annenForelder.ident);
+        await søk.press("Enter");
+        await expect(dialog.getByRole("group", { name: "Ikke registrert som felles barn", exact: true })).toBeVisible();
+        await expect(
+            dialog.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true }),
+        ).toBeChecked();
+        await expect(
+            dialog.getByRole("button", { name: "Ukjent forelder og ukjent forelder", exact: true }),
+        ).toHaveCount(0);
+    });
     test("manuelt barn med andre registrerte foreldre avvises uten å endre låst BP", async ({ mount, page }) => {
         const requests = await mockOpprettSakApi(page, {
             parentRelations: { [barnUnder18.ident]: [bm.ident, testpersoner.annenForelder.ident] },
@@ -118,6 +219,8 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
                         .getByRole("combobox", { name: `Velg ${andreRolle}` })
                         .selectOption({ label: "Ukjent" });
                     await expect(dialog.getByText("0 valgt", { exact: true })).toBeVisible();
+                    await expect(andreKort.getByRole("combobox", { name: `Velg ${andreRolle}` })).toHaveValue("");
+                    await åpneSøskenflokker(dialog);
                 } else {
                     await flokker
                         .getByRole("button", { name: `${startperson.visningsnavn} og ukjent forelder`, exact: true })

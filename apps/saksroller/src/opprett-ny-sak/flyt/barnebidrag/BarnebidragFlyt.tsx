@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@navikt/ds-react";
 import { FormProvider, useForm } from "react-hook-form";
+import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
 import { useHentPersonMotpartBarnRelasjonSuspense } from "../../../api/person.api";
 import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
 import { MYNDYG_BARN_ALDER } from "../../../felles/saksregler";
@@ -135,6 +136,7 @@ function BarnebidragFlytInnhold() {
         lasterKurver,
         manuellTittel,
         onKurvByttet,
+        onBarnValgEndret,
         onLeggTilBarn,
         valgsfeil,
         kontrollerPåNytt,
@@ -160,6 +162,13 @@ function BarnebidragFlytInnhold() {
         <RolleFlytSide
             onSubmit={onSubmit}
             status={status}
+            prioritertFeil={
+                relasjonsregler.harInnloggingsfeil || måKontrollereInnlogging
+                    ? new InnloggingsFeilError().message
+                    : relasjonsregler.harOppslagsfeil
+                      ? "Kunne ikke kontrollere relasjonene. Prøv igjen senere."
+                      : undefined
+            }
             meldinger={
                 <>
                     {meldinger.forslagsfeil && (
@@ -180,17 +189,6 @@ function BarnebidragFlytInnhold() {
                             {valgsfeil}
                         </Alert>
                     )}
-                    {måKontrollereInnlogging && (
-                        <Button
-                            type="button"
-                            size="small"
-                            variant="secondary"
-                            loading={kontrollerer}
-                            onClick={kontrollerPåNytt}
-                        >
-                            Kontroller på nytt
-                        </Button>
-                    )}
                     {fjernemelding && (
                         <Alert variant="info" size="small">
                             {fjernemelding}
@@ -208,6 +206,17 @@ function BarnebidragFlytInnhold() {
                         : undefined
                 }
             />
+            {måKontrollereInnlogging && (
+                <Button
+                    type="button"
+                    size="small"
+                    variant="secondary"
+                    loading={kontrollerer}
+                    onClick={kontrollerPåNytt}
+                >
+                    Kontroller på nytt
+                </Button>
+            )}
             <BarnSection
                 form={form}
                 barnkurver={barnkurver}
@@ -215,6 +224,7 @@ function BarnebidragFlytInnhold() {
                 manuellTittel={manuellTittel}
                 reellMottakerRegel={reellMottakerRegel}
                 onKurvByttet={onKurvByttet}
+                onBarnValgEndret={onBarnValgEndret}
                 onLeggTilBarn={onLeggTilBarn}
                 advarsler={finnOpprettSakAdvarsler(
                     { roller: form.watch("roller"), valgteBarn: form.watch("valgteBarn") },

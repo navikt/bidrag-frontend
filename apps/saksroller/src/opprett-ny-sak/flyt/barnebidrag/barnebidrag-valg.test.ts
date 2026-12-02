@@ -5,6 +5,7 @@ import {
     foreldreEtterBarn,
     harEnSøskenflokk,
     harLåstStartperson,
+    nullstillUkjenteForeldreUtenBarn,
     passerMedForeldre,
     utelukkerLåstForelder,
 } from "./barnebidrag-valg";
@@ -16,6 +17,48 @@ const roller: BarnebidragForelderRolle[] = [
 const barn = (ident: string): BarnMedAlder => ({ ident, navn: ident, alder: 8, erMyndig: false });
 
 describe("én søskenflokk og låst startperson", () => {
+    it("nullstiller ukjent BP når siste barn fjernes, men beholder kjent BM", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "", navn: "", erKjent: false },
+            { ...roller[1], type: "BM" as const },
+        ];
+        const resultat = nullstillUkjenteForeldreUtenBarn(ukjent, [], [], null);
+        expect(resultat[0]?.erKjent).toBeUndefined();
+        expect(resultat[1]).toEqual(ukjent[1]);
+    });
+    it("nullstiller ukjent BP også når et kjent kurvbarn fortsatt er valgt", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "", navn: "", erKjent: false },
+            { ...roller[1], type: "BM" as const },
+        ];
+        const valgt = barn("a");
+        const resultat = nullstillUkjenteForeldreUtenBarn(
+            ukjent,
+            [valgt],
+            [
+                {
+                    id: "kjent",
+                    forelder: { ident: "mor" },
+                    motpart: { ident: "far", visningsnavn: "Far", fødselsdato: "" },
+                    forelderrolle: "FAR",
+                    barn: [valgt],
+                },
+            ],
+            null,
+        );
+        expect(resultat[0]?.erKjent).toBeUndefined();
+        expect(resultat[1]).toEqual(ukjent[1]);
+    });
+    it("beholder ukjent når et barn med ukjent motpart er valgt, ikke når det bare vises", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "", navn: "", erKjent: false },
+            { ...roller[1], type: "BM" as const },
+        ];
+        const valgt = barn("a");
+        const kurv = { id: "ukjent", motpart: null, forelderrolle: "UKJENT" as const, barn: [valgt] };
+        expect(nullstillUkjenteForeldreUtenBarn(ukjent, [valgt], [kurv], null)).toBe(ukjent);
+        expect(nullstillUkjenteForeldreUtenBarn(ukjent, [], [kurv], null)[0]?.erKjent).toBeUndefined();
+    });
     it("krever samme to registrerte foreldre, uavhengig av rekkefølge", () => {
         expect(erHelsøsken(["far", "mor"], ["mor", "far"])).toBe(true);
         expect(erHelsøsken(["far", "mor"], ["far", "annen"])).toBe(false);

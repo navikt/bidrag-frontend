@@ -966,7 +966,11 @@ test.describe("Start fra barn", () => {
         );
     });
 
-    test("eksisterende sak mellom partene sperrer opprettelse", async ({ mount, page }) => {
+    test("eksisterende sak med samme BP og BM sperrer også for et annet barn, med bare én feilmelding", async ({
+        mount,
+        page,
+    }) => {
+        const annetBarnISaken = genererFnr();
         const requests = await mockOpprettSakApi(page);
         await barnetsForeldre(page, [bp.ident, bm.ident]);
         await page.route(/\/proxy\/bidrag-sak\/person\/sak$/, async (route) => {
@@ -977,7 +981,7 @@ test.describe("Start fra barn", () => {
                         roller: [
                             { fodselsnummer: bp.ident, type: "BP" },
                             { fodselsnummer: bm.ident, type: "BM" },
-                            { fodselsnummer: "barn", type: "BA" },
+                            { fodselsnummer: annetBarnISaken, type: "BA" },
                         ],
                     },
                 ],
@@ -996,18 +1000,31 @@ test.describe("Start fra barn", () => {
         );
 
         await expect(component.getByText(/7654321/)).toBeVisible();
+        const varsel = component.getByRole("alert").filter({ hasText: "Eksisterende sak funnet" });
+        await expect(varsel).toHaveCount(1);
+        await expect(varsel).toContainText(
+            "Sjekken gjelder BP og BM, ikke om det valgte barnet allerede er registrert i saken.",
+        );
+        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toBeVisible();
         await component.getByRole("button", { name: /Opprett$/ }).click();
+        const innsendingsfeil = component.getByRole("alert").filter({ hasText: "Saken kan ikke opprettes" });
+        await expect(innsendingsfeil).toHaveCount(1);
+        await expect(innsendingsfeil).toBeFocused();
+        await expect(varsel).toHaveCount(0);
+        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toHaveCount(0);
         await expect(
-            component.getByText(
-                "Kan ikke opprette saken. Det finnes allerede en sak mellom disse partene med samme roller. Åpne saken i varselet over, eller endre en av partene.",
-            ),
-        ).toBeVisible();
+            component.getByText(/identiske parter og roller|Kan ikke opprette saken\. Det finnes allerede/),
+        ).toHaveCount(0);
         expect(requests.create).toBeUndefined();
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
+        await expect(varsel).toHaveCount(1);
+        await expect(innsendingsfeil).toHaveCount(0);
+        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toBeVisible();
     });
 
     test("🔴 blokkerer ukjent bidragsmottaker når tilgang mangler", async ({ mount, page }) => {
         const requests = await mockOpprettSakApi(page, { accessAllowed: false });
-        await barnetsForeldre(page, [bp.ident, bm.ident]);
+        await barnetsForeldre(page, [bp.ident]);
         const component = await mount(`${STORY}/BarnUnder18`);
         await åpneSøskenflokker(component);
         const bmKort = component.getByRole("group", { name: "Bidragsmottaker" });
@@ -1020,7 +1037,7 @@ test.describe("Start fra barn", () => {
 
         await expect(component.getByText(/ikke tilgang til å opprette sak uten bidragsmottaker/)).toBeVisible();
         await component.getByRole("button", { name: /Opprett$/ }).click();
-        await expect(component.getByText(/Kan ikke opprette saken ennå/)).toBeVisible();
+        await expect(component.getByRole("alert")).toContainText("Du har ikke tilgang til å opprette sak uten bidragsmottaker");
         expect(requests.create).toBeUndefined();
     });
 

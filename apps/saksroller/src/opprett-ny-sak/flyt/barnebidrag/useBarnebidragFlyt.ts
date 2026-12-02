@@ -26,6 +26,7 @@ import { barnkurverForForeldre } from "./barnebidrag-barnkurver";
 import { type ForeldreTilBarn, utledForelderforslag } from "./barnebidrag-forelderforslag";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
 import { rollerEtterValg, rolleSomPart, tilPart } from "./barnebidrag-roller";
+import { nullstillUkjenteForeldreUtenBarn } from "./barnebidrag-valg";
 import { finnTilgjengeligeForeldre, useBarnebidragRelasjonsregler } from "./useBarnebidragRelasjoner";
 import { useBarnebidragValg } from "./useBarnebidragValg";
 
@@ -142,7 +143,14 @@ export function useBarnebidragFlyt() {
         lasterForeldre,
     } = useForelderforslag(form);
     const søsken = useBarnkurverMedSøsken(barnkurver, valgteBarn, true);
-    const valg = useBarnebidragValg(form, foreldreTilBarn, lasterForeldre);
+    const valg = useBarnebidragValg(form, foreldreTilBarn, lasterForeldre, søsken.barnkurver);
+    const onBarnValgEndret = (kurver: Barnkurv[]) => {
+        const nåværende = form.getValues("roller");
+        const nye = nullstillUkjenteForeldreUtenBarn(nåværende, form.getValues("valgteBarn"), kurver, låstIdent);
+        if (nye.some((rolle, indeks) => rolle !== nåværende[indeks])) {
+            form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+        }
+    };
     const tilgjengeligeForeldre = finnTilgjengeligeForeldre([...registrerteForeldre, ...forslag], roller);
 
     const settPart = (rolle: ForelderPartRolle, part: ForelderPart) => {
@@ -237,6 +245,7 @@ export function useBarnebidragFlyt() {
         lasterKurver: lasterKurver || lasterForeldre,
         manuellTittel: tittelForBarnUtenKurv(bidragspliktig, bidragsmottaker),
         onKurvByttet,
+        onBarnValgEndret,
         onLeggTilBarn: valg.onLeggTilBarn,
         valgsfeil: valg.valgsfeil,
         kontrollerPåNytt: valg.kontrollerPåNytt,
