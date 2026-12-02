@@ -211,7 +211,7 @@ export const BpsBeregnedeTotalbidragTabell = ({
                                         </Table.DataCell>
                                         {løperIUtlandskValuta && (
                                             <Table.DataCell align="right" textSize="small">
-                                                {formatterBeløp(row.valutakurs)}
+                                                {formatterBeløp(row.valutakurs, false, 3)}
                                             </Table.DataCell>
                                         )}
                                         {løperIUtlandskValuta && (
