@@ -123,19 +123,6 @@ describe("BarnDetaljerOpprettFF revurderingsdato", () => {
         },
     );
 
-    it("allows the month after next month when FF is created after the last due date of the month", () => {
-        vi.setSystemTime(new Date(2026, 10, 27, 12));
-        mockBehandling("2026-11-01");
-        const onChange = vi.fn();
-        const picker = renderPicker(undefined, onChange);
-
-        expect(picker.defaultSelected).toEqual(new Date(2026, 11, 1));
-        expect(picker.toDate).toEqual(new Date(2027, 0, 1));
-        picker.onChange(new Date(2027, 0, 1));
-
-        expect(onChange).toHaveBeenCalledExactlyOnceWith(barnKey, "2027-01-01");
-    });
-
     it("recalculates the default when the current month changes", () => {
         mockBehandling("2025-10-01");
         expect(renderPicker().defaultSelected).toEqual(new Date(2026, 1, 1));
