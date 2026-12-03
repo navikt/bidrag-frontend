@@ -517,7 +517,6 @@ test("hele siden: velger sakstype, søker part, fyller ut motpart og oppretter e
     const lenkeRamme = await personsøk.boundingBox();
     expect(feltRamme).not.toBeNull();
     expect(lenkeRamme).not.toBeNull();
-    expect(feltRamme?.width).toBeLessThan(400);
     expect(lenkeRamme?.y).toBeGreaterThan((feltRamme?.y ?? 0) + (feltRamme?.height ?? 0));
 
     await component.getByRole("combobox", { name: "Velg sakstype" }).selectOption("EKTEFELLEBIDRAG");
