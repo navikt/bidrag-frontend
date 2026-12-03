@@ -73,26 +73,55 @@ describe("BarnDetaljerOpprettFF revurderingsdato", () => {
     });
 
     it.each([
-        { søktFomDato: "2025-10-01", expected: new Date(2026, 1, 1), value: "01.02.2026" },
-        { søktFomDato: "2026-01-01", expected: new Date(2026, 1, 1), value: "01.02.2026" },
-        { søktFomDato: "2026-01-31", expected: new Date(2026, 1, 1), value: "01.02.2026" },
-        { søktFomDato: "2026-04-01", expected: new Date(2026, 4, 1), value: "01.05.2026" },
-        { søktFomDato: "2026-04-30", expected: new Date(2026, 4, 1), value: "01.05.2026" },
-        { søktFomDato: "2026-12-31", expected: new Date(2027, 0, 1), value: "01.01.2027" },
-    ])("uses the month after the later of today and $søktFomDato as default and upper bound", ({
-        søktFomDato,
-        expected,
-        value,
-    }) => {
-        mockBehandling(søktFomDato);
+        {
+            søktFomDato: "2025-10-01",
+            expected: new Date(2026, 1, 1),
+            value: "01.02.2026",
+            toDate: new Date(2026, 2, 1),
+        },
+        {
+            søktFomDato: "2026-01-01",
+            expected: new Date(2026, 1, 1),
+            value: "01.02.2026",
+            toDate: new Date(2026, 2, 1),
+        },
+        {
+            søktFomDato: "2026-01-31",
+            expected: new Date(2026, 1, 1),
+            value: "01.02.2026",
+            toDate: new Date(2026, 2, 1),
+        },
+        {
+            søktFomDato: "2026-04-01",
+            expected: new Date(2026, 4, 1),
+            value: "01.05.2026",
+            toDate: new Date(2026, 5, 1),
+        },
+        {
+            søktFomDato: "2026-04-30",
+            expected: new Date(2026, 4, 1),
+            value: "01.05.2026",
+            toDate: new Date(2026, 5, 1),
+        },
+        {
+            søktFomDato: "2026-12-31",
+            expected: new Date(2027, 0, 1),
+            value: "01.01.2027",
+            toDate: new Date(2027, 1, 1),
+        },
+    ])(
+        "uses the month after the later of today and $søktFomDato as default, and the month after that as upper bound",
+        ({ søktFomDato, expected, value, toDate }) => {
+            mockBehandling(søktFomDato);
 
-        const picker = renderPicker();
+            const picker = renderPicker();
 
-        expect(picker.defaultSelected).toEqual(expected);
-        expect(picker.value).toBe(value);
-        expect(picker.fromDate).toEqual(new Date(søktFomDato));
-        expect(picker.toDate).toEqual(expected);
-    });
+            expect(picker.defaultSelected).toEqual(expected);
+            expect(picker.value).toBe(value);
+            expect(picker.fromDate).toEqual(new Date(søktFomDato));
+            expect(picker.toDate).toEqual(toDate);
+        },
+    );
 
     it("recalculates the default when the current month changes", () => {
         mockBehandling("2025-10-01");
@@ -103,7 +132,7 @@ describe("BarnDetaljerOpprettFF revurderingsdato", () => {
         const picker = renderPicker();
 
         expect(picker.defaultSelected).toEqual(new Date(2026, 2, 1));
-        expect(picker.toDate).toEqual(new Date(2026, 2, 1));
+        expect(picker.toDate).toEqual(new Date(2026, 3, 1));
     });
 
     it("preserves a manual override without changing the allowed bounds", () => {
@@ -112,7 +141,7 @@ describe("BarnDetaljerOpprettFF revurderingsdato", () => {
         expect(picker.defaultSelected).toEqual(new Date("2026-04-01"));
         expect(picker.value).toBe("01.04.2026");
         expect(picker.fromDate).toEqual(new Date("2026-04-01"));
-        expect(picker.toDate).toEqual(new Date(2026, 4, 1));
+        expect(picker.toDate).toEqual(new Date(2026, 5, 1));
     });
 
     it.each([
