@@ -135,6 +135,7 @@ export const BpsBeregnedeTotalbidragTabell = ({
                         .map(({ beregnetBidragPerBarn: row, personidentBarn, personnavn }, rowIndex) => {
                             const erVedtakKildeBBM =
                                 row.erVedtakKildeBBM === undefined || row.erVedtakKildeBBM === true;
+                            const valutakurs = row.valutakurs ?? 1;
                             return (
                                 <Fragment key={rowIndex}>
                                     <Table.ExpandableRow
@@ -211,12 +212,12 @@ export const BpsBeregnedeTotalbidragTabell = ({
                                         </Table.DataCell>
                                         {løperIUtlandskValuta && (
                                             <Table.DataCell align="right" textSize="small">
-                                                {formatterBeløp(row.valutakurs, false, 3)}
+                                                {formatterBeløp(valutakurs, false, 3)}
                                             </Table.DataCell>
                                         )}
                                         {løperIUtlandskValuta && (
                                             <Table.DataCell align="right" textSize="small">
-                                                {formatterBeløp(Math.round(row.løpendeBeløp * row.valutakurs))}
+                                                {formatterBeløp(Math.round(row.løpendeBeløp * valutakurs))}
                                             </Table.DataCell>
                                         )}
                                         <Table.DataCell align="right" textSize="small">
