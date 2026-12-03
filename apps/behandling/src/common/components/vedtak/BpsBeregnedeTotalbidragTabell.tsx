@@ -508,7 +508,7 @@ export const BpsPrivatAvtalerTabellIkkeTilFordeling = ({
                                     )}
                                     {løperIUtlandskValuta && (
                                         <Table.DataCell align="right" textSize="small">
-                                            {formatterBeløp(row.valutakurs)}
+                                            {formatterBeløp(row.valutakurs, false, 4)}
                                         </Table.DataCell>
                                     )}
                                     {løperIUtlandskValuta && (
