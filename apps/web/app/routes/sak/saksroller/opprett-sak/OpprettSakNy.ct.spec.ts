@@ -170,9 +170,7 @@ for (const inngang of ["Behandling", "Dokument"] as const) {
             const requests = await mockOpprettSak(page, true);
             await velgBarnOgOpprett(page);
             const dialog = page.getByRole("dialog");
-            await expect(
-                dialog.getByRole("alert").getByText("Kunne ikke opprette saken. Prøv igjen.", { exact: true }),
-            ).toBeVisible();
+            await expect(dialog.getByRole("alert").getByText("Kunne ikke opprette sak", { exact: true })).toBeVisible();
             await expect(dialog).toBeVisible();
             await expect(page.getByTestId("opprettet-saksnummer")).toHaveValue("");
             kontrollerRequest(requests);

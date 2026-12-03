@@ -51,7 +51,7 @@ export default function ReellMottakerValgGruppe({
         onValg(valgForMottaker(value, { ident: barnIdent, navn: barnNavn }));
     };
 
-    const handleVelgSamhandler = (ident: string, navn?: string, mottakertype?: Mottakertype) => {
+    const handleVelgReellMottaker = (ident: string, navn?: string, mottakertype?: Mottakertype) => {
         setError(undefined);
         setValidering(undefined);
         const erGjenvalg =
@@ -61,18 +61,17 @@ export default function ReellMottakerValgGruppe({
         const harFunnetManglendeType = valg.mottakertype === undefined && mottakertype !== undefined;
 
         if (erGjenvalg && harFunnetManglendeType) {
-            onValg({ ...valg, navn: navn ?? valg.navn, mottakertype });
+            onValg({
+                ...valg,
+                type: typeFraMottakertype(mottakertype),
+                navn: navn ?? valg.navn,
+                mottakertype,
+            });
         }
         if (erGjenvalg) return;
         const erBarnet = ident === barnIdent;
         const faktiskMottakertype = erBarnet ? "PERSON" : mottakertype;
-        const type: ReellMottakerValg["type"] = erBarnet
-            ? "barnet_selv"
-            : faktiskMottakertype === "PERSON"
-              ? "person"
-              : faktiskMottakertype === "SAMHANDLER"
-                ? "samhandler"
-                : undefined;
+        const type = erBarnet ? "barnet_selv" : typeFraMottakertype(faktiskMottakertype);
         const valgt: ReellMottakerValg = {
             type,
             ident,
@@ -131,7 +130,7 @@ export default function ReellMottakerValgGruppe({
                 <SamhandlerValg
                     valg={valg}
                     skjulValgt={Boolean(feil || error)}
-                    onVelg={handleVelgSamhandler}
+                    onVelg={handleVelgReellMottaker}
                     onFjern={() => {
                         setError(undefined);
                         setValidering(undefined);
@@ -144,6 +143,12 @@ export default function ReellMottakerValgGruppe({
             <VergeValg barnNavn={barnNavn} valg={valg} disabled={disabled} onValg={onValg} />
         </VStack>
     );
+}
+
+function typeFraMottakertype(mottakertype: Mottakertype | undefined): ReellMottakerValg["type"] {
+    if (mottakertype === "PERSON") return "person";
+    if (mottakertype === "SAMHANDLER") return "samhandler";
+    return undefined;
 }
 
 function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
