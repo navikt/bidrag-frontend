@@ -39,7 +39,7 @@ export function useHentFlerePersoninformasjonSuspense(identer: string[], enabled
 
                     if (status === 403) {
                         await SecureLoggerService.warn(`Ingen tilgang til person ${ident}`);
-                        throw new TilgangsFeilError(`Du har ikke tilgang til informasjon om denne personen ${ident}`);
+                        throw new TilgangsFeilError("Du har ikke tilgang til informasjon om denne personen.");
                     }
                     if (status === 401) {
                         throw new InnloggingsFeilError();
