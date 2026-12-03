@@ -27,7 +27,7 @@ export default function BekreftAdvarsel({
             </LocalAlert.Header>
             <LocalAlert.Content>
                 <VStack gap="space-8">
-                    <BodyLong size="small">
+                    <BodyLong size="small" className="personinfo">{children}</BodyLong>
                         <span className="personinfo">{children}</span>
                     </BodyLong>
                     <CheckboxGroup
