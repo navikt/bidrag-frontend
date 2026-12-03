@@ -18,6 +18,10 @@ export type ReellMottakerSammenligning = {
     verge?: boolean;
 };
 
+export function erAnnenReellMottaker(type: ReellMottakerValg["type"]): boolean {
+    return type === "annen" || type === "person" || type === "samhandler";
+}
+
 export function erSammeReellMottakerValg(valg: ReellMottakerValg, gjeldende: ReellMottakerValg): boolean {
     return (
         valg.type === gjeldende.type &&
@@ -40,12 +44,10 @@ export function kanBekrefteReellMottaker(
     if (regel === "kun-samhandler") {
         return (
             (valg.type === "samhandler" && Boolean(valg.ident?.trim()) && valg.mottakertype === "SAMHANDLER") ||
-            (tillatUendretLagretMottaker &&
-                (valg.type === "person" || valg.type === "samhandler") &&
-                Boolean(valg.ident?.trim()))
+            (tillatUendretLagretMottaker && erAnnenReellMottaker(valg.type) && Boolean(valg.ident?.trim()))
         );
     }
-    if (valg.type === "person" || valg.type === "samhandler") {
+    if (erAnnenReellMottaker(valg.type)) {
         return Boolean(valg.ident);
     }
     const påkrevd = regel !== undefined && regel !== "valgfri";
@@ -85,11 +87,7 @@ export function validerReellMottaker(
             melding: "Når barnet selv er reell mottaker, må barnets identitet være valgt",
         });
     }
-    if (
-        barnetsIdent &&
-        (verdi.reellMottakerType === "person" || verdi.reellMottakerType === "samhandler") &&
-        reellMottakerIdent === barnetsIdent
-    ) {
+    if (barnetsIdent && erAnnenReellMottaker(verdi.reellMottakerType) && reellMottakerIdent === barnetsIdent) {
         feil.push({ felt: "reellMottaker", melding: "Barnet kan ikke velges som sin egen reelle mottaker" });
     }
 
@@ -108,10 +106,7 @@ export function validerReellMottaker(
         feil.push({ felt: "reellMottakerType", melding });
     }
 
-    if (
-        (verdi.reellMottakerType === "person" || verdi.reellMottakerType === "samhandler") &&
-        !verdi.reellMottaker?.trim()
-    ) {
+    if (erAnnenReellMottaker(verdi.reellMottakerType) && !verdi.reellMottaker?.trim()) {
         feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
     }
 
@@ -136,7 +131,7 @@ export function erSammeMottakerUtenType(
 ): boolean {
     return (
         current.type === original.type &&
-        (current.type === "person" || current.type === "samhandler") &&
+        erAnnenReellMottaker(current.type as ReellMottakerValg["type"]) &&
         Boolean(current.ident?.trim()) &&
         current.ident === original.ident &&
         current.mottakertype === undefined &&

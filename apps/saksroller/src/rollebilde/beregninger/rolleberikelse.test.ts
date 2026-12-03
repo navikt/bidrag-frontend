@@ -68,7 +68,7 @@ describe("berikRoller", () => {
 
     it.each([
         { reellMottakerIdent: "10987654321", forventet: "barnet_selv" },
-        { reellMottakerIdent: "80000000001", forventet: "samhandler" },
+        { reellMottakerIdent: "80000000001", forventet: "annen" },
     ])("reell mottaker $reellMottakerIdent gir reellMottakerType=$forventet", ({ reellMottakerIdent, forventet }) => {
         const roller: RolleDto[] = [
             lagRolleDto({
@@ -102,7 +102,6 @@ describe("berikRoller", () => {
 
         expect(barn).toMatchObject({
             reellMottakerType: "person",
-            reellMottakerNavn: "Lagret verge",
             reellMottakerErVerge: true,
         });
     });

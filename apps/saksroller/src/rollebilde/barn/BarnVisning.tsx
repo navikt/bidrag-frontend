@@ -54,6 +54,7 @@ export default function BarnVisning({
               valg: {
                   type:
                       opprinneligBarn.reellMottakerType === "barnet_selv" ||
+                      opprinneligBarn.reellMottakerType === "annen" ||
                       opprinneligBarn.reellMottakerType === "person" ||
                       opprinneligBarn.reellMottakerType === "samhandler"
                           ? opprinneligBarn.reellMottakerType

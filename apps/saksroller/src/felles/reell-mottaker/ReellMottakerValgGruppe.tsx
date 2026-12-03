@@ -5,10 +5,10 @@ import { useState } from "react";
 import type { Mottakertype } from "../../api/samhandler.api";
 import FunnetPersonInfo from "../person/FunnetPersonInfo.tsx";
 import ReellMottakerSøk from "./ReellMottakerSøk.tsx";
-import { erPersonSomReellMottaker, kanBekrefteReellMottaker } from "./reell-mottaker-regler.ts";
+import { erAnnenReellMottaker, erPersonSomReellMottaker, kanBekrefteReellMottaker } from "./reell-mottaker-regler.ts";
 
 export type ReellMottakerValg = {
-    type?: "barnet_selv" | "person" | "samhandler";
+    type?: "barnet_selv" | "annen" | "person" | "samhandler";
     ident?: string;
     navn?: string;
     mottakertype?: Mottakertype;
@@ -55,7 +55,7 @@ export default function ReellMottakerValgGruppe({
         setError(undefined);
         setValidering(undefined);
         const erGjenvalg =
-            (valg.type === "person" || valg.type === "samhandler") &&
+            erAnnenReellMottaker(valg.type) &&
             valg.ident === ident &&
             (valg.mottakertype === undefined || valg.mottakertype === mottakertype);
         const harFunnetManglendeType = valg.mottakertype === undefined && mottakertype !== undefined;
@@ -127,7 +127,7 @@ export default function ReellMottakerValgGruppe({
                 </InlineMessage>
             )}
 
-            {(valg.type === "person" || valg.type === "samhandler") && (
+            {erAnnenReellMottaker(valg.type) && (
                 <SamhandlerValg
                     valg={valg}
                     skjulValgt={Boolean(feil || error)}
@@ -147,7 +147,7 @@ export default function ReellMottakerValgGruppe({
 }
 
 function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
-    if (disabled || (valg.type !== "person" && valg.type !== "samhandler")) return null;
+    if (disabled || !erAnnenReellMottaker(valg.type)) return null;
     if (!erPersonSomReellMottaker(valg)) {
         return (
             <InlineMessage status="info" size="small">

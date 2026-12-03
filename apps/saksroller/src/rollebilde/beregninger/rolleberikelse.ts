@@ -1,7 +1,6 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import type { RolleDto } from "@bidrag/api/SakApi";
 import { Rolletype } from "@bidrag/api/SakApi";
-import { IdentUtils } from "@bidrag/common";
 import { beregnAlderForPerson } from "@bidrag/utils";
 import { MYNDYG_BARN_ALDER } from "../../felles/saksregler.ts";
 import type { BarnRolle, Rolle } from "../../felles/sakvisning-schema.ts";
@@ -24,7 +23,7 @@ function berikRolle(rolle: RolleDto, personInfoMap: Map<string | undefined, Pers
     });
 
     if (rolle.type === "BA" && rolle.fodselsnummer) {
-        return berikBarnRolle(rolle, personInfo, personInfoMap, alder);
+        return berikBarnRolle(rolle, personInfo, alder);
     }
 
     return berikStandardRolle(rolle, personInfo);
@@ -33,7 +32,6 @@ function berikRolle(rolle: RolleDto, personInfoMap: Map<string | undefined, Pers
 function berikBarnRolle(
     rolle: RolleDto,
     personInfo: PersonDto | undefined,
-    personInfoMap: Map<string | undefined, PersonDto | undefined>,
     alder: number | null | undefined,
 ): BarnRolle {
     return {
@@ -44,9 +42,6 @@ function berikBarnRolle(
         reellMottager: rolle.reellMottager ?? undefined,
         reellMottaker: rolle.reellMottaker?.ident,
         reellMottakerType: utledReellMottakerType(rolle),
-        reellMottakerNavn: rolle.reellMottaker?.ident
-            ? personInfoMap.get(rolle.reellMottaker.ident)?.visningsnavn
-            : undefined,
         reellMottakerErVerge: rolle.reellMottaker?.verge ?? false,
         alder: alder ?? undefined,
         erMyndig: (alder ?? 0) >= MYNDYG_BARN_ALDER,
@@ -57,7 +52,7 @@ function utledReellMottakerType(rolle: RolleDto): BarnRolle["reellMottakerType"]
     const reellMottakerIdent = rolle.reellMottaker?.ident?.trim();
     if (!reellMottakerIdent) return undefined;
     if (rolle.fodselsnummer === reellMottakerIdent) return "barnet_selv";
-    return IdentUtils.isSamhandlerId(reellMottakerIdent) ? "samhandler" : "person";
+    return rolle.reellMottaker?.verge ? "person" : "annen";
 }
 
 function fellesRollefelter(rolle: RolleDto, personInfo: PersonDto | undefined) {

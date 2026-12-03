@@ -1,6 +1,6 @@
 import type { ReellMottakerValg, ReellMottakerValgregel } from "./ReellMottakerValgGruppe";
 import type { ReellMottakerSkjemaverdi } from "./reell-mottaker-regler";
-import { erPersonSomReellMottaker } from "./reell-mottaker-regler";
+import { erAnnenReellMottaker, erPersonSomReellMottaker } from "./reell-mottaker-regler";
 
 type Barn = {
     ident: string;
@@ -19,8 +19,7 @@ export function tilReellMottakerValg(verdi: ReellMottakerSkjemaverdi): ReellMott
 
 export function fraReellMottakerValg(valg: ReellMottakerValg): ReellMottakerSkjemaverdi {
     const mottakertype = valg.type === "barnet_selv" ? "PERSON" : valg.mottakertype;
-    const kanBevareUkjentVerge =
-        (valg.type === "person" || valg.type === "samhandler") && valg.mottakertype === undefined;
+    const kanBevareUkjentVerge = erAnnenReellMottaker(valg.type) && valg.mottakertype === undefined;
     return {
         reellMottakerType: valg.type,
         reellMottaker: valg.ident,

@@ -8,6 +8,7 @@ import { FunnetPersonInnhold } from "../../felles/person/FunnetPersonInfo.tsx";
 import SamhandlerInfo from "../../felles/person/SamhandlerInfo.tsx";
 import type { ReellMottakerValg } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import {
+    erAnnenReellMottaker,
     erPersonSomReellMottaker,
     erSammeMottakerUtenType,
     erSammeReellMottakerValg,
@@ -93,7 +94,7 @@ export function useBarnReellMottaker({
             const oppdaterteRoller = [...(form.getValues("roller") || [])];
             const currentRolle = oppdaterteRoller[index] as BarnRolle;
             if (
-                (currentRolle.reellMottakerType === "person" || currentRolle.reellMottakerType === "samhandler") &&
+                erAnnenReellMottaker(currentRolle.reellMottakerType) &&
                 currentRolle.reellMottaker === rolle.reellMottaker &&
                 !currentRolle.reellMottakerNavn
             ) {
@@ -149,7 +150,7 @@ export function useBarnReellMottaker({
         if (rolle.reellMottaker && rolle.reellMottakerType === "barnet_selv") {
             return "Barnet selv";
         }
-        if (rolle.reellMottakerType === "person" || rolle.reellMottakerType === "samhandler") {
+        if (erAnnenReellMottaker(rolle.reellMottakerType)) {
             const navn = rolle.reellMottakerNavn ?? (samhandlerInfo ? (samhandlerInfo.navn ?? "") : undefined);
             return registrertReellMottakerInfo(rolle, navn);
         }
