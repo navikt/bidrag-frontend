@@ -42,10 +42,28 @@ export function foreldreEtterBarn(
 }
 
 export function passerMedForeldre(foreldre: string[], roller: BarnebidragForelderRolle[]): boolean {
-    const kjente = roller.filter((rolle) => rolle.erKjent && rolle.ident).map((rolle) => rolle.ident as string);
-    // Ufullstendige registrerte relasjoner kan fortsatt bekreftes for gjeldende foreldrevalg.
-    if (unikeForeldre(foreldre).length === 2 && roller.some((rolle) => rolle.erKjent === false)) return false;
-    return unikeForeldre(foreldre).length < 2 || kjente.every((ident) => foreldre.includes(ident));
+    const antallForeldre = unikeForeldre(foreldre).length;
+    if (antallForeldre < 2) return true;
+    if (antallForeldre === 2 && roller.some((rolle) => rolle.erKjent === false)) return false;
+    return roller.every((rolle) => !rolle.erKjent || !rolle.ident || foreldre.includes(rolle.ident));
+}
+
+export function beholdBarnEtterForeldrevalg(
+    barn: BarnMedAlder[],
+    foreldrePerBarn: string[][],
+    roller: BarnebidragForelderRolle[],
+    låstIdent: string | null,
+    erOppfostringsbidrag: boolean,
+): BarnMedAlder[] {
+    const rollerTilKontroll = erOppfostringsbidrag ? roller.filter(({ type }) => type === "BP") : roller;
+    const passendeBarn = barn.filter(
+        (valgt, indeks) =>
+            valgt.ident === låstIdent || passerMedForeldre(foreldrePerBarn[indeks] ?? [], rollerTilKontroll),
+    );
+    if (erOppfostringsbidrag || !roller.some((rolle) => rolle.erKjent === false) || passendeBarn.length <= 1)
+        return passendeBarn;
+    const låsteBarn = passendeBarn.filter(({ ident }) => ident === låstIdent);
+    return låsteBarn.length > 0 ? låsteBarn : passendeBarn.slice(-1);
 }
 
 export function harEnSøskenflokk(barn: BarnMedAlder[], foreldrePerBarn: string[][]): boolean {

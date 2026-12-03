@@ -55,3 +55,30 @@ describe("manuelt valgt person over 24", () => {
         expect(mocks.useQueries.mock.calls.every(([options]) => options.queries.length === 0)).toBe(true);
     });
 });
+
+it("beholder skjemadata når et barn fra relasjonsoppslaget får et søsken valgt", () => {
+    const søsken = { ident: genererFnr(), visningsnavn: "Test Søsken", fødselsdato: "2020-01-01" };
+    const valgtBarn = {
+        ...valgt,
+        ident: yngre.ident,
+        navn: "Skjemanavn",
+        fødselsdato: yngre.fødselsdato,
+        alder: 9,
+        erMyndig: false,
+    };
+    mocks.useQueries
+        .mockReturnValueOnce([{ data: [far, mor], isFetching: false }])
+        .mockReturnValueOnce([
+            { data: { personensMotpartBarnRelasjon: [{ motpart: mor, fellesBarn: [yngre, søsken] }] } },
+            { data: { personensMotpartBarnRelasjon: [{ motpart: far, fellesBarn: [yngre, søsken] }] } },
+        ]);
+
+    const { barnkurver } = useBarnkurverMedSøsken([], [valgtBarn], true);
+    expect(barnkurver).toHaveLength(1);
+    expect(barnkurver[0]?.barn.find((barn) => barn.ident === yngre.ident)?.navn).toBe(yngre.visningsnavn);
+    const kurvId = [far.ident, mor.ident].sort().join("-");
+    const nyttValg = beregnBarnkurvValg(barnkurver, [valgtBarn], [yngre.ident, søsken.ident], kurvId, true);
+
+    expect(nyttValg?.valgteBarn).toHaveLength(2);
+    expect(nyttValg?.valgteBarn.find((barn) => barn.ident === yngre.ident)).toEqual(valgtBarn);
+});

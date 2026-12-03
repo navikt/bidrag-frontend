@@ -10,8 +10,8 @@ import { grupperBarnIKurver } from "../../barn/barnkurver";
 import { useBarnkurverMedSøsken } from "../../barn/useBarnkurverMedSøsken";
 import type { FarskapsSkjemaSchemaData } from "../../skjema/opprett-sak-schema";
 import { rolleSomPart } from "../barnebidrag/barnebidrag-roller";
+import { useBarnebidragValg } from "../barnebidrag/barnvalg/useBarnebidragValg";
 import { useBarnebidragRelasjonsregler } from "../barnebidrag/useBarnebidragRelasjoner";
-import { useBarnebidragValg } from "../barnebidrag/useBarnebidragValg";
 
 export function useOppfostringsbidragKontroll() {
     const form = useFormContext<FarskapsSkjemaSchemaData>();

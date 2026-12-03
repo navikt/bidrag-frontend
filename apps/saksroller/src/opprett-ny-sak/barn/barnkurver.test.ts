@@ -2,7 +2,7 @@ import type { MotpartBarnRelasjon, PersonDto } from "@bidrag/api/PersonApi";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import { describe, expect, it } from "vitest";
 import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
-import { grupperBarnIKurver, slåSammenBarnkurver } from "./barnkurver";
+import { grupperBarnIKurver, samleBarnPerForeldrepar } from "./barnkurver";
 
 const FAR = genererFnr();
 const MOR = genererFnr();
@@ -37,9 +37,9 @@ const foreldrepar = (a: string, b: string) => [a, b].sort().join("-");
 
 const identer = (kurver: Barnkurv[]) => kurver.map((k) => ({ id: k.id, barn: k.barn.map((b) => b.ident) }));
 
-describe("slåSammenBarnkurver", () => {
+describe("samleBarnPerForeldrepar", () => {
     it("viser hvert barn én gang når ingen barn er lagt til manuelt", () => {
-        const resultat = slåSammenBarnkurver(
+        const resultat = samleBarnPerForeldrepar(
             [kurv(FAR, MOR, [BARN_1])],
             [kurv(FAR, ANNEN_MOR, [BARN_1, BARN_2])],
             false,
@@ -52,25 +52,25 @@ describe("slåSammenBarnkurver", () => {
     });
 
     it("viser barnet én gang når begge foreldrene har samme felles barn", () => {
-        const resultat = slåSammenBarnkurver([], [kurv(FAR, MOR, [BARN_1]), kurv(MOR, FAR, [BARN_1])], true);
+        const resultat = samleBarnPerForeldrepar([], [kurv(FAR, MOR, [BARN_1]), kurv(MOR, FAR, [BARN_1])], true);
 
         expect(identer(resultat)).toEqual([{ id: foreldrepar(FAR, MOR), barn: [BARN_1] }]);
     });
 
     it("slår sammen søskenkurver for samme foreldrepar uavhengig av rekkefølge på foreldrene", () => {
-        const resultat = slåSammenBarnkurver([], [kurv(FAR, MOR, [BARN_1]), kurv(MOR, FAR, [BARN_2])], true);
+        const resultat = samleBarnPerForeldrepar([], [kurv(FAR, MOR, [BARN_1]), kurv(MOR, FAR, [BARN_2])], true);
 
         expect(identer(resultat)).toEqual([{ id: foreldrepar(FAR, MOR), barn: [BARN_1, BARN_2] }]);
     });
 
     it("samler barn uten kjent motpart i kurven UKJENT", () => {
-        const resultat = slåSammenBarnkurver([], [kurv(FAR, null, [BARN_1])], true);
+        const resultat = samleBarnPerForeldrepar([], [kurv(FAR, null, [BARN_1])], true);
 
         expect(identer(resultat)).toEqual([{ id: "UKJENT", barn: [BARN_1] }]);
     });
 
     it("ignorerer kurvene fra foreldrene når barn er lagt til manuelt", () => {
-        const resultat = slåSammenBarnkurver([kurv(FAR, MOR, [BARN_1])], [kurv(FAR, ANNEN_MOR, [BARN_2])], true);
+        const resultat = samleBarnPerForeldrepar([kurv(FAR, MOR, [BARN_1])], [kurv(FAR, ANNEN_MOR, [BARN_2])], true);
 
         expect(identer(resultat)).toEqual([{ id: foreldrepar(FAR, ANNEN_MOR), barn: [BARN_2] }]);
     });

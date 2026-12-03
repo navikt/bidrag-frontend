@@ -5,11 +5,10 @@ import {
     InnloggingsFeilError,
 } from "../../api/person.api";
 import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
-import { grupperBarnIKurver, slåSammenBarnkurver } from "./barnkurver";
+import { grupperBarnIKurver, samleBarnPerForeldrepar } from "./barnkurver";
 
 export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: BarnMedAlder[], beholdValgteBarn = false) {
     const manueltValgteBarn = valgteBarn.filter((barn) => barn.manuellLagtTil);
-    const manueltBarnPerIdent = new Map(manueltValgteBarn.map((barn) => [barn.ident, barn]));
     const foreldreSøk = useQueries({
         queries: manueltValgteBarn.map((barn) => hentForeldreinformasjonForBarnQueryOptions({ ident: barn.ident })),
     });
@@ -85,12 +84,7 @@ export function useBarnkurverMedSøsken(barnkurver: Barnkurv[], valgteBarn: Barn
     }
 
     return {
-        barnkurver: slåSammenBarnkurver(barnkurver, kurverMedManuelleBarn, manueltValgteBarn.length > 0).map(
-            (kurv) => ({
-                ...kurv,
-                barn: kurv.barn.map((barn) => manueltBarnPerIdent.get(barn.ident) ?? barn),
-            }),
-        ),
+        barnkurver: samleBarnPerForeldrepar(barnkurver, kurverMedManuelleBarn, manueltValgteBarn.length > 0),
         feil: [...foreldreSøk, ...relasjonerSøk].some((søk) => søk.isError),
         laster: [...foreldreSøk, ...relasjonerSøk].some((søk) => søk.isFetching),
         oppslagsfeil: relasjonerSøk.some((søk) => søk.isError && !(søk.error instanceof InnloggingsFeilError)),

@@ -1,5 +1,5 @@
 import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { testpersoner } from "../../../playwright/opprett-ny-sak/fixtures";
 import {
     expectNoAxeViolations,
@@ -65,6 +65,14 @@ async function velgStartpart(component: Locator, ident: string, rolle?: string) 
     await søk.press("Enter");
 }
 
+async function leggTilBarn(component: Locator, page: Page, ident: string) {
+    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+    const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
+    await søk.fill(ident);
+    await søk.press("Enter");
+    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+}
+
 test("siden starter med BP- og BM-søk og Legg til nytt barn, uten startsøk eller rollevalg", async ({
     mount,
     page,
@@ -103,11 +111,7 @@ test("saken kan starte med barn og foreldrene velges fra BP- og BM-listene", asy
     const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18 } = testpersoner;
     const requests = await mockOpprettSakApi(page, { parentRelations: { [barnUnder18.ident]: [bp.ident, bm.ident] } });
     const component = await mount(STORY);
-    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
-    const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
-    await søk.fill(barnUnder18.ident);
-    await søk.press("Enter");
-    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await leggTilBarn(component, page, barnUnder18.ident);
 
     const bpValg = component.getByRole("combobox", { name: "Velg bidragspliktig" });
     const bmValg = component.getByRole("combobox", { name: "Velg bidragsmottaker" });
@@ -158,11 +162,7 @@ test("oppfostringsbidrag starter med BP-søk og barn uten eget startsøk", async
 test("valgt barn holder gruppen åpen uten valgte foreldre, også etter andre skjemavalg", async ({ mount, page }) => {
     await mockOpprettSakApi(page);
     const component = await mount(STORY);
-    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
-    const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
-    await søk.fill(testpersoner.barnUnder18.ident);
-    await søk.press("Enter");
-    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await leggTilBarn(component, page, testpersoner.barnUnder18.ident);
     const flokk = component
         .getByRole("region", { name: "Søskenflokker" })
         .getByRole("button", { name: "Foreldre ikke valgt", exact: true });
@@ -179,11 +179,7 @@ test("valgt barn holder gruppen åpen uten valgte foreldre, også etter andre sk
 test("bytte av sakstype spør før et barn lagt til uten foreldre fjernes", async ({ mount, page }) => {
     await mockOpprettSakApi(page);
     const component = await mount(STORY);
-    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
-    const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
-    await søk.fill(testpersoner.barnUnder18.ident);
-    await søk.press("Enter");
-    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await leggTilBarn(component, page, testpersoner.barnUnder18.ident);
     await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
     await component.getByRole("combobox", { name: "Velg sakstype" }).selectOption("FARSKAP");
     const dialog = page.getByRole("alertdialog", { name: "Er du sikker?" });
@@ -233,11 +229,7 @@ test("Ctrl+ø sladder navn i valg, personkort og barn", async ({ mount, page }) 
     await expect(page.locator("body")).toHaveClass(/blur-sensitive-info/);
     await expect(rollenavn).toHaveCSS("filter", "blur(5px)");
 
-    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
-    const barnSøk = page.getByRole("searchbox", { name: "Søk etter barn" });
-    await barnSøk.fill(testpersoner.barnUnder18.ident);
-    await barnSøk.press("Enter");
-    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await leggTilBarn(component, page, testpersoner.barnUnder18.ident);
     await åpneSøskenflokker(component);
     await component
         .getByRole("combobox", { name: "Velg bidragsmottaker" })
@@ -368,11 +360,7 @@ test("manuelt barn som velges bort fjernes og sendes ikke ved opprettelse", asyn
     const component = await mount(STORY);
     await velgStartpart(component, testpersoner.bidragspliktig.ident, "Bidragspliktig");
     await velgStartpart(component, testpersoner.bidragsmottaker.ident, "Bidragsmottaker");
-    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
-    const søk = page.getByRole("searchbox", { name: "Søk etter barn" });
-    await søk.fill(testpersoner.barnUnder18.ident);
-    await søk.press("Enter");
-    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await leggTilBarn(component, page, testpersoner.barnUnder18.ident);
     const barn = component.getByRole("checkbox", { name: `Velg ${testpersoner.barnUnder18.visningsnavn}` });
     await expect(barn).toBeChecked();
     await barn.click();

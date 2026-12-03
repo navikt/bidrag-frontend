@@ -2,15 +2,7 @@ import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
 
 type Barn = BarnMedAlder;
 
-export function finnLåstKurvId(barnkurver: Barnkurv[], valgteBarn: Barn[], aktivKurvId: string | null) {
-    if (!aktivKurvId || !valgteBarn.some((barn) => barn.manuellLagtTil)) return null;
-    const harValgteRegistrerteBarn = barnkurver.some(
-        (kurv) => kurv.id === aktivKurvId && harRegistrerteBarnIKurv(kurv, valgteBarn),
-    );
-    return harValgteRegistrerteBarn ? aktivKurvId : null;
-}
-
-export function harRegistrerteBarnIKurv(kurv: Barnkurv, valgteBarn: Barn[]): boolean {
+function harRegistrerteBarnIKurv(kurv: Barnkurv, valgteBarn: Barn[]): boolean {
     return kurv.barn.some((barn) =>
         valgteBarn.some((valgtBarn) => !valgtBarn.manuellLagtTil && valgtBarn.ident === barn.ident),
     );
@@ -35,7 +27,7 @@ export function begrensTilSisteIdent(valgteIdenter: string[], forrigeValg: Barn[
 }
 
 /** Barnet uten reell mottaker, for barn som velges på nytt. */
-export function utenReellMottaker(barn: Barn): Barn {
+function utenReellMottaker(barn: Barn): Barn {
     return {
         ...barn,
         reellMottakerType: undefined,

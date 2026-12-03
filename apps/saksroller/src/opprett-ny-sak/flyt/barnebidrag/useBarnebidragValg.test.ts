@@ -6,7 +6,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InnloggingsFeilError } from "../../../api/person.api";
 import type { BarnebidragSkjemaData, PartISaken } from "../../skjema/opprett-sak-schema";
-import { useBarnebidragValg } from "./useBarnebidragValg";
+import { useBarnebidragValg } from "./barnvalg/useBarnebidragValg";
 
 const mocks = vi.hoisted(() => ({
     client: null as QueryClient | null,
@@ -159,6 +159,18 @@ describe("tillegging før valgtsettet endres", () => {
             /tidligere valg er beholdt/,
         );
         expect(form.getValues()).toEqual(før);
+    });
+    it("lar uventede feil fra skjemaskriving boble opp", async () => {
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        const { form, valg } = oppsett();
+        const skrivefeil = new Error("Skjemaskriving feilet");
+        const setValue = form.setValue;
+        form.setValue = ((felt: keyof BarnebidragSkjemaData, verdi: unknown) => {
+            if (felt === "valgteBarn") throw skrivefeil;
+            Reflect.apply(setValue, form, [felt, verdi]);
+        }) as typeof form.setValue;
+
+        await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toBe(skrivefeil);
     });
     it("erstatter annen flokk og tømmer bare uforenlig forelder", async () => {
         mocks.foreldre.set(kandidat.ident, [far, annen]);

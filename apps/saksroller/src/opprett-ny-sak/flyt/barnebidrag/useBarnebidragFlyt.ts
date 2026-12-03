@@ -27,8 +27,8 @@ import { type ForeldreTilBarn, utledForelderforslag } from "./barnebidrag-foreld
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
 import { rollerEtterValg, rolleSomPart, tilPart } from "./barnebidrag-roller";
 import { nullstillUkjenteForeldreUtenBarn } from "./barnebidrag-valg";
+import { useBarnebidragValg } from "./barnvalg/useBarnebidragValg";
 import { finnTilgjengeligeForeldre, useBarnebidragRelasjonsregler } from "./useBarnebidragRelasjoner";
-import { useBarnebidragValg } from "./useBarnebidragValg";
 
 const IKKE_VALGT: ForelderPart = { ident: "", navn: "", erKjent: undefined, diskresjonskode: undefined };
 const UKJENT: ForelderPart = { ...IKKE_VALGT, erKjent: false };

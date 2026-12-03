@@ -600,6 +600,9 @@ test.describe("Start fra forelder uten registrerte barn", () => {
         await søk.fill(eldre.ident);
         await søk.press("Enter");
         await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await expect(
+            component.getByRole("checkbox", { name: `Velg ${eldre.visningsnavn}`, exact: true }),
+        ).toBeChecked();
         await velgForelder(
             component.getByRole("group", { name: "Bidragsmottaker" }),
             "bidragsmottaker",
@@ -1099,10 +1102,15 @@ test.describe("Start fra barn", () => {
             component.getByText(/identiske parter og roller|Kan ikke opprette saken\. Det finnes allerede/),
         ).toHaveCount(0);
         expect(requests.create).toBeUndefined();
-        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
+        const mottaker = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottaker).toHaveValue("ingen");
+        await mottaker.selectOption("barnet_selv");
         await expect(varsel).toHaveCount(1);
         await expect(innsendingsfeil).toHaveCount(0);
         await expect(component.getByText(/Saken vil bli sendt til enhet/)).toBeVisible();
+        await mottaker.selectOption("ingen");
+        await expect(varsel).toHaveCount(1);
+        await expect(innsendingsfeil).toHaveCount(0);
     });
 
     test("🔴 blokkerer ukjent bidragsmottaker når tilgang mangler", async ({ mount, page }) => {

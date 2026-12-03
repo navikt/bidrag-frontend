@@ -7,13 +7,7 @@ import type { ReellMottakerRegel } from "../../felles/saksregler";
 import LåstPartTag from "../parter/LåstPartTag";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
-import {
-    begrensTilSisteIdent,
-    begrensTilSisteValg,
-    beregnBarnkurvValg,
-    finnKurvbytte,
-    finnLåstKurvId,
-} from "./barnkurv-valg";
+import { begrensTilSisteIdent, begrensTilSisteValg, beregnBarnkurvValg, finnKurvbytte } from "./barnkurv-valg";
 import { BarnReellMottaker } from "./ReellMottakerInline";
 
 type Props = {
@@ -48,7 +42,6 @@ export default function BarnkurvListe({
     enSøskenflokk = false,
 }: Props) {
     const valgteBarn = form.watch("valgteBarn") || [];
-    const [aktivKurvId, settAktivKurvId] = useState<string | null>(null);
     const { låstIdent } = useOpprettSakStart();
     const [åpneKurver, settÅpneKurver] = useState<string[]>([]);
     const låstBarn = enSøskenflokk && valgteBarn.find((barn) => barn.ident === låstIdent);
@@ -56,9 +49,7 @@ export default function BarnkurvListe({
         ? (barnkurver.find(
               (kurv) => !!kurv.forelder?.ident && !!kurv.motpart && kurv.barn.some((barn) => barn.ident === låstIdent),
           )?.id ?? "låst-barn-uten-kurv")
-        : enSøskenflokk
-          ? null
-          : finnLåstKurvId(barnkurver, valgteBarn, aktivKurvId);
+        : null;
 
     const velgIKurv = (valgteIdenter: string[], kurvId: string) => {
         if (låstKurvId && låstKurvId !== kurvId) return;
@@ -71,13 +62,6 @@ export default function BarnkurvListe({
 
         const nyeValg = maksEttBarn ? begrensTilSisteValg(valg.valgteBarn, nåværendeBarn) : valg.valgteBarn;
         form.setValue("valgteBarn", nyeValg);
-        settAktivKurvId(
-            nyeValg.some(
-                (barn) => !barn.manuellLagtTil && valg.kurv.barn.some((kurvbarn) => kurvbarn.ident === barn.ident),
-            )
-                ? kurvId
-                : null,
-        );
         settÅpneKurver([kurvId]);
         const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, nyeValg);
         if (kurvbytte !== undefined) onKurvByttet?.(kurvbytte);

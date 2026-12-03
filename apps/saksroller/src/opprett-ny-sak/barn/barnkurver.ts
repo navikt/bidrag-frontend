@@ -26,7 +26,7 @@ export function grupperBarnIKurver(relasjoner: MotpartBarnRelasjon[], forelder?:
     });
 }
 
-export function slåSammenBarnkurver(barnkurver: Barnkurv[], søskenkurver: Barnkurv[], harManuelleBarn: boolean) {
+export function samleBarnPerForeldrepar(barnkurver: Barnkurv[], søskenkurver: Barnkurv[], harManuelleBarn: boolean) {
     const resultat: Barnkurv[] = [];
     const grupper = new Map<string, Barnkurv>();
     const visteBarnPerGruppe = new Map<string, Set<string>>();

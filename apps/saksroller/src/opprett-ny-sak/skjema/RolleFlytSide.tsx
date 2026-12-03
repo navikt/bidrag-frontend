@@ -30,44 +30,28 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
     const form = useFormContext();
     const { formState } = form;
     const [forsøk, setForsøk] = useState<string | null>(null);
-    const forsøkRef = useRef<string | null>(null);
     const feilRef = useRef<HTMLDivElement>(null);
     const gjeldendeValg = innsendingsvalgnøkkel(form.watch());
-    const tekniskFeil = innsending.enhetError
-        ? "Kunne ikke kontrollere enheten. Prøv igjen senere."
-        : innsending.blocked && status.infoMelding && status.infoMelding.type !== "info"
-          ? status.infoMelding.melding
-          : undefined;
-    const visEksisterende = !prioritertFeil && !tekniskFeil && status.harEksisterendeSak && !!status.eksisterendeSak;
-    const feilmelding =
-        prioritertFeil ??
-        tekniskFeil ??
-        (innsending.manglerTilgangUtenBm
-            ? "Du har ikke tilgang til å opprette sak uten bidragsmottaker. Registrer bidragsmottaker eller kontakt support."
-            : undefined) ??
-        (visEksisterende
-            ? undefined
-            : innsending.submitError
-              ? feilmeldingTekst(innsending.submitError)
-              : (formState.errors.root?.message ??
-                (innsending.blocked
-                    ? "Saken kan ikke opprettes ennå. Vent til oppslagene er ferdige, eller endre valgene."
-                    : undefined)));
+    const { visEksisterende, feilmelding } = beregnPrioritertFeil({
+        prioritertFeil,
+        status,
+        innsending,
+        rootFeil: formState.errors.root?.message,
+    });
     const visBareFeil = forsøk === gjeldendeValg && !!(feilmelding || visEksisterende);
     const visForsøk = () => {
-        const nøkkel = innsendingsvalgnøkkel(form.getValues());
-        forsøkRef.current = nøkkel;
-        setForsøk(nøkkel);
+        setForsøk(innsendingsvalgnøkkel(form.getValues()));
     };
-    useEffect(() => {
-        const abonnement = form.watch((valg) => {
-            if (forsøkRef.current !== null && innsendingsvalgnøkkel(valg) !== forsøkRef.current) {
-                forsøkRef.current = null;
-                setForsøk(null);
-            }
-        });
-        return () => abonnement.unsubscribe();
-    }, [form]);
+    useEffect(
+        function nullstillForsøkVedEndretValg() {
+            const abonnement = form.watch((valg) => {
+                const nøkkel = innsendingsvalgnøkkel(valg);
+                setForsøk((forsøk) => (forsøk !== null && nøkkel !== forsøk ? null : forsøk));
+            });
+            return () => abonnement.unsubscribe();
+        },
+        [form],
+    );
     useEffect(() => {
         if (visBareFeil && feilRef.current) {
             feilRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -120,6 +104,39 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
             </FlytSkjema>
         </InnsendingsvisningContext>
     );
+}
+
+function beregnPrioritertFeil({
+    prioritertFeil,
+    status,
+    innsending,
+    rootFeil,
+}: Pick<Props, "prioritertFeil" | "status" | "innsending"> & { rootFeil?: string }) {
+    const tekniskFeil = innsending.enhetError
+        ? "Kunne ikke kontrollere enheten. Prøv igjen senere."
+        : innsending.blocked && status.infoMelding && status.infoMelding.type !== "info"
+          ? status.infoMelding.melding
+          : undefined;
+    const visEksisterende = !prioritertFeil && !tekniskFeil && status.harEksisterendeSak && !!status.eksisterendeSak;
+    if (prioritertFeil !== null && prioritertFeil !== undefined)
+        return { visEksisterende, feilmelding: prioritertFeil };
+    if (tekniskFeil !== null && tekniskFeil !== undefined) return { visEksisterende, feilmelding: tekniskFeil };
+    if (innsending.manglerTilgangUtenBm)
+        return {
+            visEksisterende,
+            feilmelding:
+                "Du har ikke tilgang til å opprette sak uten bidragsmottaker. Registrer bidragsmottaker eller kontakt support.",
+        };
+    if (visEksisterende) return { visEksisterende, feilmelding: undefined };
+    if (innsending.submitError) return { visEksisterende, feilmelding: feilmeldingTekst(innsending.submitError) };
+    return {
+        visEksisterende,
+        feilmelding:
+            rootFeil ??
+            (innsending.blocked
+                ? "Saken kan ikke opprettes ennå. Vent til oppslagene er ferdige, eller endre valgene."
+                : undefined),
+    };
 }
 
 function useVarsleEndringer(onEndret: OpprettSakFlytValg["onEndret"]) {

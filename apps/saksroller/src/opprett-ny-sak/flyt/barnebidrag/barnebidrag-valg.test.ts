@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BarnebidragForelderRolle, BarnMedAlder, PartISaken } from "../../skjema/opprett-sak-schema";
 import {
+    beholdBarnEtterForeldrevalg,
     erHelsøsken,
     foreldreEtterBarn,
     harEnSøskenflokk,
@@ -103,6 +104,46 @@ describe("én søskenflokk og låst startperson", () => {
         expect(passerMedForeldre(["far", "mor"], roller)).toBe(true);
         expect(passerMedForeldre(["annen", "mor"], roller)).toBe(false);
         expect(passerMedForeldre([], roller)).toBe(true);
+    });
+    it("begrenser ukjent forelder til siste passende barn", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
+            { type: "BM" as const, ident: "", navn: "", erKjent: false },
+        ];
+        const valgteBarn = [barn("a"), barn("b"), barn("c")];
+        const foreldre = [["far", "mor"], ["far"], []];
+        expect(
+            beholdBarnEtterForeldrevalg(valgteBarn, foreldre, ukjent, null, false).map(({ ident }) => ident),
+        ).toEqual(["c"]);
+    });
+    it("beholder låst barn når en forelder er ukjent", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
+            { type: "BM" as const, ident: "", navn: "", erKjent: false },
+        ];
+        const valgteBarn = [barn("a"), barn("b"), barn("c")];
+        const foreldre = [["far", "mor"], ["far"], []];
+        expect(beholdBarnEtterForeldrevalg(valgteBarn, foreldre, ukjent, "b", false).map(({ ident }) => ident)).toEqual(
+            ["b"],
+        );
+    });
+    it("bruker bare BP-forelderen for oppfostringsbidrag", () => {
+        const rollerMedUkjentBM = [
+            { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
+            { type: "BM" as const, ident: "", navn: "", erKjent: false },
+        ];
+        expect(
+            beholdBarnEtterForeldrevalg(
+                [barn("a"), barn("b")],
+                [
+                    ["far", "mor"],
+                    ["far", "mor"],
+                ],
+                rollerMedUkjentBM,
+                null,
+                true,
+            ).map(({ ident }) => ident),
+        ).toEqual(["a", "b"]);
     });
     it("kontrollerer både låst ident og foreldrerolle ved innsending", () => {
         const start: PartISaken = { ident: "mor", navn: "Mor", rolle: "bidragsmottaker" };

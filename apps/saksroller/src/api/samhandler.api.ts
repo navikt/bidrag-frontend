@@ -1,8 +1,7 @@
-import { BIDRAG_PERSON_API, BIDRAG_SAMHANDLER_API, TilgangsFeilError } from "@bidrag/api";
+import { BIDRAG_PERSON_API, BIDRAG_SAMHANDLER_API } from "@bidrag/api";
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import type { SamhandlerDto } from "@bidrag/api/SamhandlerApi";
-import { IdentUtils, ObjectUtils, SecureLoggerService } from "@bidrag/common";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hentSamhandlerQuery, IdentUtils, ObjectUtils, SecureLoggerService } from "@bidrag/common";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { InnloggingsFeilError } from "./innloggingsfeil";
 
@@ -21,34 +20,6 @@ export type ISamhandlerPersonInfo = PersonDto & {
 export function useHentSamhandler(ident: string, enabled: boolean = true) {
     return useQuery({
         ...hentSamhandlerQuery(ident, enabled),
-    });
-}
-
-/** Samme nøkkel som `hentSamhandlerQuery` i apps/web, slik at cachen deles. */
-function hentSamhandlerQuery(ident: string, enabled: boolean = true) {
-    return queryOptions({
-        queryKey: ["hent_samhandler", ident],
-        queryFn: async () => {
-            try {
-                if (!IdentUtils.isSamhandlerId(ident)) {
-                    return { samhandlerId: ident } as SamhandlerDto;
-                }
-                const { data } = await BIDRAG_SAMHANDLER_API.samhandler.hentSamhandler(JSON.stringify(ident));
-                await SecureLoggerService.info(`Hentet samhandler for ident ${ident}`);
-                return data;
-            } catch (e) {
-                const status = (e as AxiosError)?.response?.status;
-                if (status === 403 || status === 401) {
-                    await SecureLoggerService.warn(`Ingen tilgang til samhandler ${ident}`);
-                    throw new TilgangsFeilError("Du har ikke tilgang til denne samhandleren");
-                }
-                throw e;
-            }
-        },
-        staleTime: Infinity,
-        enabled: enabled && !!ident,
-        retry: (failureCount, error) => !(error instanceof TilgangsFeilError) && failureCount < 1,
-        throwOnError: false,
     });
 }
 

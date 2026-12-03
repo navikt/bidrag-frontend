@@ -1,7 +1,7 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import { Alert, VStack } from "@navikt/ds-react";
 import axios, { type AxiosError } from "axios";
-import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
 import { useFormContext } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { gåTilBisys } from "../../felles/bisys-lenker";
@@ -49,24 +49,12 @@ function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redi
 
 function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, harEksisterendeSak }: Props) {
     const afterSubmitRedirect = useRef<Redirectmål>(null);
-    const [blockedError, setBlockedError] = useState<string | null>(null);
     const form = useFormContext();
     const { onAvbryt, onOpprettet } = useOpprettSakStart();
     const modal = useNyOpprettSakModal();
     const { visForsøk } = useInnsendingsvisning();
 
     useRedirectEtterOpprettelse(saksnummer, afterSubmitRedirect);
-
-    useEffect(() => {
-        if (!blocked) {
-            setBlockedError(null);
-        }
-    }, [blocked]);
-
-    useEffect(() => {
-        const abonnement = form.watch(() => setBlockedError(null));
-        return () => abonnement.unsubscribe();
-    }, [form]);
 
     const velgHandling = (event: MouseEvent<HTMLButtonElement>, handling: Redirectmål) => {
         if (isLoading || saksnummer) {
@@ -78,23 +66,19 @@ function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, har
             event.preventDefault();
             void form.trigger();
             if (harEksisterendeSak) {
-                setBlockedError(null);
                 const varsel = event.currentTarget.form?.querySelector<HTMLElement>("[data-eksisterende-sak-varsel]");
                 varsel?.scrollIntoView({ behavior: "smooth", block: "center" });
                 varsel?.focus();
-                return;
             }
-            setBlockedError("Kan ikke opprette saken ennå. Kontroller feltene og meldingene over.");
             return;
         }
         visForsøk();
-        setBlockedError(null);
         afterSubmitRedirect.current = handling;
     };
 
     useModalSubmit(modal?.setSubmit, isLoading, saksnummer, velgHandling);
 
-    return { blockedError, afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal };
+    return { afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal };
 }
 
 function useModalSubmit(
@@ -125,26 +109,29 @@ export default function SubmitButtons({
 }: Props) {
     const errorRef = useRef<HTMLDivElement>(null);
     const { visBareFeil } = useInnsendingsvisning();
-    const { blockedError, afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
+    const { afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
         blocked,
         isLoading,
         saksnummer,
         harEksisterendeSak,
     });
-    const visFeil = !visBareFeil && Boolean(error || blockedError);
+    const visFeil = !visBareFeil && Boolean(error);
 
-    useEffect(() => {
-        if (visFeil && errorRef.current) {
-            errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-            errorRef.current.focus();
-        }
-    }, [error, blockedError]);
+    useEffect(
+        function visInnsendingsfeil() {
+            if (visFeil && errorRef.current) {
+                errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+                errorRef.current.focus();
+            }
+        },
+        [visFeil, error],
+    );
 
     return (
         <VStack gap="space-8">
             {visFeil && (
                 <Alert variant="error" size="small" ref={errorRef} tabIndex={-1}>
-                    {blockedError ?? feilmeldingTekst(error)}
+                    {feilmeldingTekst(error)}
                 </Alert>
             )}
             {saksnummer ? (
