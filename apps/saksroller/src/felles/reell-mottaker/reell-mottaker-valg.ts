@@ -19,7 +19,8 @@ export function tilReellMottakerValg(verdi: ReellMottakerSkjemaverdi): ReellMott
 
 export function fraReellMottakerValg(valg: ReellMottakerValg): ReellMottakerSkjemaverdi {
     const mottakertype = valg.type === "barnet_selv" ? "PERSON" : valg.mottakertype;
-    const kanBevareUkjentVerge = valg.type === "samhandler" && valg.mottakertype === undefined;
+    const kanBevareUkjentVerge =
+        (valg.type === "person" || valg.type === "samhandler") && valg.mottakertype === undefined;
     return {
         reellMottakerType: valg.type,
         reellMottaker: valg.ident,

@@ -5,6 +5,7 @@ import { Controller, useFormContext } from "react-hook-form";
 import EksisterendeSakAlert from "../eksisterende-sak/EksisterendeSakAlert";
 import EksisterendeSakStatus, { type EksisterendeSakStatusProps } from "../eksisterende-sak/EksisterendeSakStatus";
 import EnhetOgSubmitSection, { type EnhetOgSubmitSectionProps } from "../innsending/EnhetOgSubmitSection";
+import { feilmeldingTekst } from "../innsending/SubmitButtons";
 import { useNyOpprettSakModal } from "../start/opprettSakModalContext";
 import FlytSkjema from "./FlytSkjema";
 import { InnsendingsvisningContext, innsendingsvalgnøkkel } from "./Innsendingsvisning";
@@ -47,7 +48,7 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
         (visEksisterende
             ? undefined
             : innsending.submitError
-              ? "Kunne ikke opprette saken. Prøv igjen."
+              ? feilmeldingTekst(innsending.submitError)
               : (formState.errors.root?.message ??
                 (innsending.blocked
                     ? "Saken kan ikke opprettes ennå. Vent til oppslagene er ferdige, eller endre valgene."

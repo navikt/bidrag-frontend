@@ -48,13 +48,16 @@ function sjekkFortroligAdresseForParter(bidragspliktig: Part, bidragsmottaker: P
     return [bidragspliktig, bidragsmottaker, ...barn].some((person) => harFortroligAdresse(person?.diskresjonskode));
 }
 
-// Bruker bidragsmottaker hvis kjent, ellers yngste barn
-function finnIdentForArbeidsfordeling(bidragsmottaker: Part, barn: BarnMedAlder[]): string | null {
+function finnIdentForArbeidsfordeling(
+    bidragspliktig: Part,
+    bidragsmottaker: Part,
+    barn: BarnMedAlder[],
+): string | null {
     if (bidragsmottaker?.ident?.trim()) {
         return bidragsmottaker.ident;
     }
     const [yngsteBarn] = [...barn].sort((a, b) => a.alder - b.alder);
-    return yngsteBarn?.ident ?? null;
+    return yngsteBarn?.ident ?? bidragspliktig?.ident ?? null;
 }
 
 type PersonIdent = { ident: string; rolle: "bp" | "bm" | "barn" };
@@ -147,8 +150,8 @@ export function useBestemEnhet({
         [bidragspliktig?.ident, bidragsmottaker?.ident, barn],
     );
     const identForArbeidsfordeling = useMemo(
-        () => finnIdentForArbeidsfordeling(bidragsmottaker, barn),
-        [bidragsmottaker?.ident, barn],
+        () => finnIdentForArbeidsfordeling(bidragspliktig, bidragsmottaker, barn),
+        [bidragspliktig?.ident, bidragsmottaker?.ident, barn],
     );
 
     const geografisk = useGeografiskeEnheter(

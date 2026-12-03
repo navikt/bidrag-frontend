@@ -24,6 +24,19 @@ async function velgSamhandler(component: import("@playwright/test").Locator, ind
     await søk.press("Enter");
 }
 
+test("opprettingssak uten barn kan opprettes", async ({ mount, page }) => {
+    const requests = await mockOpprettSakApi(page);
+    const component = await mount(STORY);
+    await åpneSøskenflokker(component);
+
+    await expect(component.getByText("Du har ikke valgt barn. Saken blir opprettet uten barn.")).toBeVisible();
+    await component.getByRole("button", { name: /Opprett$/ }).click();
+
+    await expect.poll(() => requests.create).toBeTruthy();
+    expect(requests.create?.roller).toHaveLength(1);
+    expect(requests.create?.roller).toEqual(expect.arrayContaining([expect.objectContaining({ type: "BP" })]));
+});
+
 for (const status of [401, 500, "timeout"] as const) {
     test(`mislykket manuelt oppslag ${status} beholder tidligere barn og RM`, async ({ mount, page }) => {
         const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: barn } = testpersoner;
@@ -184,7 +197,7 @@ test("avviser person som reell mottaker, men godtar registrert samhandler og opp
     const mottakerValg = component
         .getByRole("group", { name: `Velg barn med ${testpersoner.bidragsmottaker.visningsnavn}` })
         .getByRole("combobox", { name: "Hvem er reell mottaker?" });
-    await expect(mottakerValg).toHaveValue("samhandler");
+    await expect(mottakerValg).toHaveValue("annen");
     await expect(mottakerValg.getByRole("option", { name: "Bidragsmottaker" })).toBeDisabled();
     await expect(mottakerValg.getByRole("option", { name: /barnet selv/ })).toBeDisabled();
     const opprettKnapp = component.getByRole("button", { name: /Opprett$/ });

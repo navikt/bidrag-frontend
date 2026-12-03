@@ -8,7 +8,7 @@ import ReellMottakerSøk from "./ReellMottakerSøk.tsx";
 import { erPersonSomReellMottaker, kanBekrefteReellMottaker } from "./reell-mottaker-regler.ts";
 
 export type ReellMottakerValg = {
-    type?: "barnet_selv" | "samhandler";
+    type?: "barnet_selv" | "person" | "samhandler";
     ident?: string;
     navn?: string;
     mottakertype?: Mottakertype;
@@ -55,7 +55,7 @@ export default function ReellMottakerValgGruppe({
         setError(undefined);
         setValidering(undefined);
         const erGjenvalg =
-            valg.type === "samhandler" &&
+            (valg.type === "person" || valg.type === "samhandler") &&
             valg.ident === ident &&
             (valg.mottakertype === undefined || valg.mottakertype === mottakertype);
         const harFunnetManglendeType = valg.mottakertype === undefined && mottakertype !== undefined;
@@ -66,9 +66,19 @@ export default function ReellMottakerValgGruppe({
         if (erGjenvalg) return;
         const erBarnet = ident === barnIdent;
         const faktiskMottakertype = erBarnet ? "PERSON" : mottakertype;
-        const valgt: ReellMottakerValg = erBarnet
-            ? { type: "barnet_selv", ident: barnIdent, navn: barnNavn, mottakertype: "PERSON" }
-            : { type: "samhandler", ident, navn, mottakertype };
+        const type: ReellMottakerValg["type"] = erBarnet
+            ? "barnet_selv"
+            : faktiskMottakertype === "PERSON"
+              ? "person"
+              : faktiskMottakertype === "SAMHANDLER"
+                ? "samhandler"
+                : undefined;
+        const valgt: ReellMottakerValg = {
+            type,
+            ident,
+            navn: erBarnet ? barnNavn : navn,
+            mottakertype: faktiskMottakertype,
+        };
         if (kunSamhandlerSomReellMottaker && !kanBekrefteReellMottaker(valgt, "kun-samhandler")) {
             setValidering({
                 gjelderBarnet: erBarnet,
@@ -88,7 +98,7 @@ export default function ReellMottakerValgGruppe({
             <Select
                 size="small"
                 label="Hvem er reell mottaker?"
-                value={disabled ? "" : valg.type || "ingen"}
+                value={disabled ? "" : valg.type === "barnet_selv" ? "barnet_selv" : valg.type ? "annen" : "ingen"}
                 onChange={(event) => handleValgChange(event.target.value)}
                 error={feil}
                 disabled={disabled}
@@ -100,7 +110,7 @@ export default function ReellMottakerValgGruppe({
                 <option disabled={kunSamhandlerSomReellMottaker} value="barnet_selv" className="personnavn">
                     {barnNavn} (barnet selv)
                 </option>
-                <option value="samhandler">
+                <option value="annen">
                     {kunSamhandlerSomReellMottaker ? "Samhandler" : "Annen person eller samhandler"}
                 </option>
             </Select>
@@ -117,7 +127,7 @@ export default function ReellMottakerValgGruppe({
                 </InlineMessage>
             )}
 
-            {valg.type === "samhandler" && (
+            {(valg.type === "person" || valg.type === "samhandler") && (
                 <SamhandlerValg
                     valg={valg}
                     skjulValgt={Boolean(feil || error)}
@@ -125,7 +135,7 @@ export default function ReellMottakerValgGruppe({
                     onFjern={() => {
                         setError(undefined);
                         setValidering(undefined);
-                        onValg({ type: "samhandler" });
+                        onValg({ type: kunSamhandlerSomReellMottaker ? "samhandler" : "person" });
                     }}
                     onError={setError}
                 />
@@ -137,7 +147,7 @@ export default function ReellMottakerValgGruppe({
 }
 
 function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
-    if (disabled || valg.type !== "samhandler") return null;
+    if (disabled || (valg.type !== "person" && valg.type !== "samhandler")) return null;
     if (!erPersonSomReellMottaker(valg)) {
         return (
             <InlineMessage status="info" size="small">

@@ -23,7 +23,7 @@ const barn = { ident: BARN_IDENT, navn: "Test Barn" };
 
 describe("reell mottaker-regler", () => {
     it("gjenvalg bevarer verge, men faktisk vergeendring er et nytt valg", () => {
-        const gjeldende = { type: "samhandler" as const, ident: SAMHANDLER_FNR_IDENT, verge: true };
+        const gjeldende = { type: "person" as const, ident: SAMHANDLER_FNR_IDENT, verge: true };
         expect(erSammeReellMottakerValg({ ...gjeldende, mottakertype: "PERSON" }, gjeldende)).toBe(true);
         expect(erSammeReellMottakerValg({ ...gjeldende, verge: false }, gjeldende)).toBe(false);
     });
@@ -38,7 +38,7 @@ describe("reell mottaker-regler", () => {
     it("kjent mottakertype som endres er ikke en no-op", () => {
         expect(
             erSammeReellMottakerValg(
-                { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, mottakertype: "PERSON" },
+                { type: "person", ident: SAMHANDLER_FNR_IDENT, mottakertype: "PERSON" },
                 { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, mottakertype: "SAMHANDLER" },
             ),
         ).toBe(false);
@@ -68,14 +68,14 @@ describe("reell mottaker-regler", () => {
         expect(fraReellMottakerValg(valg).reellMottakerEntitetstype).toBe("PERSON");
         expect(
             kanBekrefteReellMottaker(
-                { type: "samhandler", ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" },
+                { type: "person", ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" },
                 "påkrevd",
             ),
         ).toBe(true);
         expect(
             validerReellMottaker(
                 {
-                    reellMottakerType: "samhandler",
+                    reellMottakerType: "person",
                     reellMottaker: SAMHANDLERLIGNENDE_IDENT,
                     reellMottakerEntitetstype: "PERSON",
                 },
@@ -141,7 +141,11 @@ describe("reell mottaker-regler", () => {
             reellMottaker: SAMHANDLER_FNR_IDENT,
             reellMottakerEntitetstype: "SAMHANDLER" as const,
         };
-        const person = { ...samhandler, reellMottakerEntitetstype: "PERSON" as const };
+        const person = {
+            ...samhandler,
+            reellMottakerType: "person" as const,
+            reellMottakerEntitetstype: "PERSON" as const,
+        };
         const ukjentType = { ...samhandler, reellMottakerEntitetstype: undefined };
 
         expect(validerReellMottaker(samhandler, "alltid")).toEqual([]);
@@ -243,7 +247,7 @@ describe("reell mottaker-regler", () => {
         ).toBe(true);
         expect(
             kanBekrefteReellMottaker(
-                { type: "samhandler", ident: SAMHANDLER_FNR_IDENT, mottakertype: "PERSON" },
+                { type: "person", ident: SAMHANDLER_FNR_IDENT, mottakertype: "PERSON" },
                 "kun-samhandler",
             ),
         ).toBe(false);
@@ -276,7 +280,7 @@ describe("initialiserValg", () => {
 describe("🔴 verge for reell mottaker", () => {
     it.each([
         {
-            valg: { type: "samhandler" as const, ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" as const },
+            valg: { type: "person" as const, ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" as const },
             forventet: true,
         },
         {
@@ -288,7 +292,7 @@ describe("🔴 verge for reell mottaker", () => {
             forventet: false,
         },
         {
-            valg: { type: "samhandler" as const, ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" as const },
+            valg: { type: "person" as const, ident: SAMHANDLERLIGNENDE_IDENT, mottakertype: "PERSON" as const },
             forventet: true,
         },
         { valg: { type: "samhandler" as const, ident: undefined }, forventet: false },
@@ -299,7 +303,11 @@ describe("🔴 verge for reell mottaker", () => {
     });
 
     it("bevarer legacy-verge ved ukjent type, men utelater verge for kjent samhandler", () => {
-        const ukjentType = fraReellMottakerValg({ type: "samhandler", ident: SAMHANDLER_FNR_IDENT, verge: true });
+        const ukjentType = fraReellMottakerValg({
+            type: "person",
+            ident: SAMHANDLER_FNR_IDENT,
+            verge: true,
+        });
         const samhandler = fraReellMottakerValg({
             type: "samhandler",
             ident: SAMHANDLER_FNR_IDENT,
@@ -315,7 +323,7 @@ describe("🔴 verge for reell mottaker", () => {
     it("bevarer verge for en autoritativ person selv med samhandlerlignende ident", () => {
         expect(
             fraReellMottakerValg({
-                type: "samhandler",
+                type: "person",
                 ident: SAMHANDLERLIGNENDE_IDENT,
                 mottakertype: "PERSON",
                 verge: true,

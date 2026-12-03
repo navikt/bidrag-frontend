@@ -29,7 +29,7 @@ describe("lagEndringsoppsummering – advarsel om ufullstendig relasjon", () => 
 
 describe("🔴 lagEndringsoppsummering – verge", () => {
     it("teller endret verge som endring av reell mottaker", () => {
-        const rm = { reellMottaker: "12345678901", reellMottakerType: "samhandler" as const, reellMottakerNavn: "Ola" };
+        const rm = { reellMottaker: "12345678901", reellMottakerType: "person" as const, reellMottakerNavn: "Ola" };
         const opprinnelige = [lagBarn({ ...rm, reellMottakerErVerge: false })];
         const nåværende = [lagBarn({ ...rm, reellMottakerErVerge: true })];
 
@@ -44,7 +44,7 @@ describe("🔴 lagEndringsoppsummering – verge", () => {
     });
 
     it.each([true, false])("bevarer fra- og til-verge uten mottakernavn når nytt vergevalg er %s", (erVerge) => {
-        const rm = { reellMottaker: genererFnr(), reellMottakerType: "samhandler" as const };
+        const rm = { reellMottaker: genererFnr(), reellMottakerType: "person" as const };
         const endringer = lagEndringsoppsummering(
             [lagBarn({ ...rm, reellMottakerErVerge: !erVerge })],
             [lagBarn({ ...rm, reellMottakerErVerge: erVerge })],

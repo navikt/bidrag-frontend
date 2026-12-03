@@ -451,7 +451,7 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await velgBidragsmottaker(dialog);
         await åpneSøskenflokker(dialog);
         const rm = dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" });
-        await rm.selectOption("samhandler");
+        await rm.selectOption("annen");
         const søk = dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(testpersoner.annenForelder.ident);
         await søk.press("Enter");
@@ -459,7 +459,7 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await rm.selectOption("barnet_selv");
         await expect(rm).toHaveValue("barnet_selv");
         await expect(dialog.getByText(testpersoner.annenForelder.visningsnavn)).toHaveCount(0);
-        await rm.selectOption("samhandler");
+        await rm.selectOption("annen");
         await expect(dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" })).toHaveValue("");
         await expect(dialog.getByText(testpersoner.annenForelder.visningsnavn)).toHaveCount(0);
         await rm.selectOption("barnet_selv");

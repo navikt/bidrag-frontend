@@ -88,12 +88,15 @@ export function useSaksrollerVisning(saksnummer: string) {
         { forelder: bm, type: "BM" as const },
     ].some(({ forelder, type }) => forelder?.fodselsnummer && erNyPerson(forelder.fodselsnummer, type));
     const relasjonskontroll = useBarnMedUfullstendigRelasjon({
-        barnIdenter: harNyForelder ? barnIdenter : barnIdenter.filter((ident) => !funnetPersonISak(ident)),
+        barnIdenter,
         bidragspliktigIdent: bp?.fodselsnummer,
         bidragsmottakerIdent: bm?.fodselsnummer,
         harSak: !!sak,
     });
-    const { barnMedUfullstendigRelasjon, barnMedAnnenForelder } = relasjonskontroll;
+    const barnMedUfullstendigRelasjon = relasjonskontroll.barnMedUfullstendigRelasjon.filter(
+        (ident) => harNyForelder || !funnetPersonISak(ident),
+    );
+    const { barnMedAnnenForelder } = relasjonskontroll;
     const relasjonsregler = useRelasjonsregler({
         ufullstendige: barnMedUfullstendigRelasjon,
         annenForelder: barnMedAnnenForelder,

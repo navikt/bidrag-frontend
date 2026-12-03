@@ -1,6 +1,6 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import { Alert, VStack } from "@navikt/ds-react";
-import type { AxiosError } from "axios";
+import axios, { type AxiosError } from "axios";
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useNavigate } from "react-router";
@@ -18,9 +18,12 @@ type Props = {
     harEksisterendeSak?: boolean;
 };
 
-function feilmeldingTekst(error: Props["error"]) {
+export function feilmeldingTekst(error: Error | null | undefined) {
     if (error instanceof TilgangsFeilError) return error.message;
-    return error?.response?.data || "Kunne ikke opprette sak";
+    if (axios.isAxiosError<string>(error) && typeof error.response?.data === "string") {
+        return error.response.data;
+    }
+    return "Kunne ikke opprette sak";
 }
 
 function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redirectmål: RefObject<Redirectmål>) {

@@ -8,7 +8,7 @@ const valg = {
         {
             ident: "barn",
             navn: "Barn",
-            reellMottakerType: "samhandler",
+            reellMottakerType: "person",
             reellMottaker: "mottaker",
             reellMottakerErVerge: false,
         },

@@ -1,4 +1,5 @@
 import type { BidragssakDto } from "@bidrag/api/SakApi";
+import { IdentUtils } from "@bidrag/common";
 import { useMemo } from "react";
 import { useHentFlerePersoninformasjonSuspense } from "../../api/person.api";
 import { useHentSakSuspense } from "../../api/sak.api";
@@ -16,7 +17,18 @@ export function useHentSakMedPersoninfo(saksnummer: string): SakMedPersoninfo {
     const { data: sak, refetch, dataUpdatedAt } = useHentSakSuspense(saksnummer);
 
     const sakIdenter = useMemo(() => {
-        return sak.roller.flatMap((r) => (r.fodselsnummer ? [r.fodselsnummer] : []));
+        return [
+            ...new Set(
+                sak.roller.flatMap((rolle) => {
+                    const identer = rolle.fodselsnummer ? [rolle.fodselsnummer] : [];
+                    const mottakerIdent = rolle.reellMottaker?.ident;
+                    if (mottakerIdent && IdentUtils.isFnr(mottakerIdent)) {
+                        identer.push(mottakerIdent);
+                    }
+                    return identer;
+                }),
+            ),
+        ];
     }, [sak]);
 
     const personQueries = useHentFlerePersoninformasjonSuspense(sakIdenter, sakIdenter.length > 0);

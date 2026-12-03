@@ -112,40 +112,23 @@ export function hentForeldreinformasjonForBarnQueryOptions(request: PersonReques
         queryFn: async () => {
             if (!request?.ident) return [];
 
-            try {
-                const { data } = await BIDRAG_PERSON_API.forelderbarnrelasjon.hentForelderBarnRelasjon1(request);
+            const relasjoner = await hentForeldrerelasjonerForBarn(request);
+            const foreldreIdenter = relasjoner.forelderBarnRelasjon
+                .filter((relasjon) => relasjon.minRolleForPerson === "BARN")
+                .map((relasjon) => relasjon.relatertPersonsIdent)
+                .filter((ident): ident is string => ident !== undefined);
 
-                const foreldreIdenter = data.forelderBarnRelasjon
-                    .filter((relasjon) => relasjon.minRolleForPerson === "BARN")
-                    .map((relasjon) => relasjon.relatertPersonsIdent)
-                    .filter((ident): ident is string => ident !== undefined);
-
-                if (foreldreIdenter.length === 0) {
-                    return [];
-                }
-
-                SecureLoggerService.info(
-                    `Hentet foreldre for barn med ident ${request.ident}. Antall foreldre: ${foreldreIdenter.length}`,
-                ).catch(console.error);
-
-                const foreldreResponses = await Promise.all(
-                    foreldreIdenter.map((ident) => BIDRAG_PERSON_API.informasjon.hentPersonPost({ ident })),
-                );
-
-                return foreldreResponses.map((response) => response.data);
-            } catch (e) {
-                const axiosError = e as AxiosError;
-                const status = axiosError?.response?.status;
-
-                if (status === 403) {
-                    await SecureLoggerService.warn(`Ingen tilgang til foreldreinfo for barn ${request.ident}`);
-                    throw new TilgangsFeilError("Du har ikke tilgang til foreldreinfo for barnet.");
-                }
-                if (status === 401) {
-                    throw new InnloggingsFeilError();
-                }
-                throw e;
+            if (foreldreIdenter.length === 0) {
+                return [];
             }
+
+            SecureLoggerService.info(
+                `Hentet foreldre for barn med ident ${request.ident}. Antall foreldre: ${foreldreIdenter.length}`,
+            ).catch(console.error);
+
+            const foreldre = await Promise.all(foreldreIdenter.map(hentForelderPerson));
+
+            return foreldre;
         },
         retry: (failureCount: number, error: Error) => {
             if (error instanceof TilgangsFeilError || error instanceof InnloggingsFeilError) {
@@ -155,6 +138,39 @@ export function hentForeldreinformasjonForBarnQueryOptions(request: PersonReques
         },
         throwOnError: false,
     };
+}
+
+async function hentForeldrerelasjonerForBarn(request: PersonRequest) {
+    try {
+        const { data } = await BIDRAG_PERSON_API.forelderbarnrelasjon.hentForelderBarnRelasjon1(request);
+        return data;
+    } catch (error) {
+        const status = (error as AxiosError).response?.status;
+        if (status === 401) {
+            throw new InnloggingsFeilError();
+        }
+        if (status === 403) {
+            await SecureLoggerService.warn(`Ingen tilgang til relasjoner for barn ${request.ident}`);
+        }
+        throw error;
+    }
+}
+
+async function hentForelderPerson(ident: string) {
+    try {
+        const { data } = await BIDRAG_PERSON_API.informasjon.hentPersonPost({ ident });
+        return data;
+    } catch (error) {
+        const status = (error as AxiosError).response?.status;
+        if (status === 403) {
+            await SecureLoggerService.warn(`Ingen tilgang til foreldreinfo for person ${ident}`);
+            throw new TilgangsFeilError("Du har ikke tilgang til foreldreinfo for barnet.");
+        }
+        if (status === 401) {
+            throw new InnloggingsFeilError();
+        }
+        throw error;
+    }
 }
 
 /** Personen opprett sak-flyten åpnes for. Deler cache med web via `hent_personinformasjon`. */

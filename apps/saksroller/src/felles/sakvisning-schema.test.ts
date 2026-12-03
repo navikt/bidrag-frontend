@@ -92,7 +92,10 @@ describe("lagSakRedigeringSchema", () => {
             reellMottaker: SAMHANDLER_FNR_IDENT,
             reellMottakerEntitetstype: "PERSON",
         });
-        const ukjent = rolle("BA", BARN, { reellMottakerType: "samhandler", reellMottaker: SAMHANDLER_FNR_IDENT });
+        const ukjent = rolle("BA", BARN, {
+            reellMottakerType: "samhandler",
+            reellMottaker: SAMHANDLER_FNR_IDENT,
+        });
 
         expect(valider("Oppfostringsbidrag", [...base, samhandler])).toEqual([]);
         forventFeilForBarn(valider("Oppfostringsbidrag", [...base, person]), 1);

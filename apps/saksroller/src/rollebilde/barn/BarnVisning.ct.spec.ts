@@ -42,7 +42,7 @@ test.describe("BarnVisning", () => {
 
         const component = await mount(STORY_UTEN_RM);
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
-        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("samhandler");
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
         const søkefelt = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søkefelt.fill(ukjentIdent);
         await søkefelt.press("Enter");
@@ -65,7 +65,7 @@ test.describe("BarnVisning", () => {
         const dialog = component.getByRole("dialog", { name: "Endre reell mottaker" });
         const mottakerValg = dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" });
         await expect(mottakerValg).toHaveValue("ingen");
-        await mottakerValg.selectOption("samhandler");
+        await mottakerValg.selectOption("annen");
         const søk = dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(mottakerIdent);
         await søk.press("Enter");
@@ -73,7 +73,7 @@ test.describe("BarnVisning", () => {
 
         await mottakerValg.selectOption("barnet_selv");
         await expect(dialog.getByText("Funnet Mottaker")).toHaveCount(0);
-        await mottakerValg.selectOption("samhandler");
+        await mottakerValg.selectOption("annen");
         await expect(dialog.getByText("Funnet Mottaker")).toHaveCount(0);
         await expect(dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" })).toHaveValue("");
     });

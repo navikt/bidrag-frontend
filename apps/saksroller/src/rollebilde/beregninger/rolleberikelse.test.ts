@@ -1,6 +1,7 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import type { RolleDto } from "@bidrag/api/SakApi";
 import { Rolletype } from "@bidrag/api/SakApi";
+import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import { describe, expect, it } from "vitest";
 import type { BarnRolle } from "../../felles/sakvisning-schema.ts";
 import { berikRoller } from "./rolleberikelse.ts";
@@ -81,6 +82,29 @@ describe("berikRoller", () => {
         const barn = berikRoller(roller, new Map()).at(0) as BarnRolle | undefined;
 
         expect(barn?.reellMottakerType).toBe(forventet);
+    });
+
+    it("beriker lagret personlig reell mottaker med type, navn og verge", () => {
+        const barnIdent = genererFnr();
+        const mottakerIdent = genererFnr();
+        const rolle = lagRolleDto({
+            fodselsnummer: barnIdent,
+            type: Rolletype.BA,
+            rolleType: Rolletype.BA,
+            reellMottaker: { ident: mottakerIdent, verge: true },
+        });
+        const personInfoMap = new Map([
+            [barnIdent, lagPersonDto({ ident: barnIdent })],
+            [mottakerIdent, lagPersonDto({ ident: mottakerIdent, visningsnavn: "Lagret verge" })],
+        ]);
+
+        const barn = berikRoller([rolle], personInfoMap).at(0) as BarnRolle | undefined;
+
+        expect(barn).toMatchObject({
+            reellMottakerType: "person",
+            reellMottakerNavn: "Lagret verge",
+            reellMottakerErVerge: true,
+        });
     });
 
     it("beriker forelder-roller (BP/BM) med navn og fødselsdato, men uten barn-spesifikke felter", () => {

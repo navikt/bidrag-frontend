@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { byggHref, finnStandardReturMål } from "./returLink.ts";
+import { byggHref, finnStandardReturMål, hentSakBrukerFraUrl } from "./returLink.ts";
 
 describe("byggHref", () => {
     it("tar med enhet fra URL-en når målet ikke har enhet i params", () => {
@@ -57,6 +57,21 @@ describe("byggHref", () => {
 });
 
 describe("finnStandardReturMål", () => {
+    it("bevarer hele kodede saksnummer og ignorerer opprett-sidene", () => {
+        expect(hentSakBrukerFraUrl("/sak/2024%2F1/behandling", new URLSearchParams())).toEqual({
+            saksnummer: "2024%2F1",
+            brukerid: undefined,
+        });
+        expect(hentSakBrukerFraUrl("/sak/ny", new URLSearchParams())).toEqual({
+            saksnummer: undefined,
+            brukerid: undefined,
+        });
+        expect(hentSakBrukerFraUrl("/sak/opprett", new URLSearchParams())).toEqual({
+            saksnummer: undefined,
+            brukerid: undefined,
+        });
+    });
+
     it("treffer sakas indeksside eksakt", () => {
         expect(finnStandardReturMål("/sak/123", { saksnummer: "123" })).toEqual({
             label: "Sak",

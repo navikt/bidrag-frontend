@@ -16,7 +16,10 @@ interface BarnVisningProps {
     rolle: BarnRolle;
     index: number;
     erNyttBarn?: boolean;
-    hentOgNullstillSamhandler: (barnIndex: number, isLeggTilBarn: boolean) => { ident: string; navn: string } | null;
+    hentOgNullstillSamhandler: (
+        barnIndex: number,
+        isLeggTilBarn: boolean,
+    ) => { ident: string; navn: string; mottakertype: "PERSON" | "SAMHANDLER" } | null;
     closeEditorSignal?: number;
     sakstype: Sakstype;
 }
@@ -51,6 +54,7 @@ export default function BarnVisning({
               valg: {
                   type:
                       opprinneligBarn.reellMottakerType === "barnet_selv" ||
+                      opprinneligBarn.reellMottakerType === "person" ||
                       opprinneligBarn.reellMottakerType === "samhandler"
                           ? opprinneligBarn.reellMottakerType
                           : undefined,

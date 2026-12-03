@@ -25,7 +25,10 @@ export function useBarnReellMottaker({
     rolle: BarnRolle;
     index: number;
     closeEditorSignal?: number;
-    hentOgNullstillSamhandler: (barnIndex: number, isLeggTilBarn: boolean) => { ident: string; navn: string } | null;
+    hentOgNullstillSamhandler: (
+        barnIndex: number,
+        isLeggTilBarn: boolean,
+    ) => { ident: string; navn: string; mottakertype: "PERSON" | "SAMHANDLER" } | null;
 }) {
     const form = useFormContext<SakRedigeringData>();
     const [visReellMottaker, setVisReellMottaker] = useState(false);
@@ -90,7 +93,7 @@ export function useBarnReellMottaker({
             const oppdaterteRoller = [...(form.getValues("roller") || [])];
             const currentRolle = oppdaterteRoller[index] as BarnRolle;
             if (
-                currentRolle.reellMottakerType === "samhandler" &&
+                (currentRolle.reellMottakerType === "person" || currentRolle.reellMottakerType === "samhandler") &&
                 currentRolle.reellMottaker === rolle.reellMottaker &&
                 !currentRolle.reellMottakerNavn
             ) {
@@ -98,7 +101,15 @@ export function useBarnReellMottaker({
                 form.setValue("roller", oppdaterteRoller, { shouldValidate: true });
             }
         }
-    }, [form, index, rolle.reellMottaker, rolle.reellMottakerNavn, rolle.reellMottakerType, samhandlerInfo]);
+    }, [
+        form,
+        index,
+        rolle.reellMottaker,
+        rolle.reellMottakerEntitetstype,
+        rolle.reellMottakerNavn,
+        rolle.reellMottakerType,
+        samhandlerInfo,
+    ]);
 
     useEffect(() => {
         if (samhandlerError) {
@@ -117,7 +128,12 @@ export function useBarnReellMottaker({
         if (visReellMottaker) {
             const nyData = hentOgNullstillSamhandler(index, false);
             if (nyData) {
-                handleEndreReellMottaker({ type: "samhandler", ident: nyData.ident, navn: nyData.navn });
+                handleEndreReellMottaker({
+                    type: nyData.mottakertype === "PERSON" ? "person" : "samhandler",
+                    ident: nyData.ident,
+                    navn: nyData.navn,
+                    mottakertype: nyData.mottakertype,
+                });
                 setVisReellMottaker(false);
             }
         }
@@ -133,7 +149,7 @@ export function useBarnReellMottaker({
         if (rolle.reellMottaker && rolle.reellMottakerType === "barnet_selv") {
             return "Barnet selv";
         }
-        if (rolle.reellMottakerType === "samhandler") {
+        if (rolle.reellMottakerType === "person" || rolle.reellMottakerType === "samhandler") {
             const navn = rolle.reellMottakerNavn ?? (samhandlerInfo ? (samhandlerInfo.navn ?? "") : undefined);
             return registrertReellMottakerInfo(rolle, navn);
         }

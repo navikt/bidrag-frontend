@@ -218,8 +218,8 @@ test.describe("Start fra forelder med barn", () => {
         await barnValg.check();
         await expect(mottakerValg).toBeEnabled();
         await expect(mottakerValg).toHaveValue("ingen");
-        await mottakerValg.selectOption("samhandler");
-        await expect(mottakerValg).toHaveValue("samhandler");
+        await mottakerValg.selectOption("annen");
+        await expect(mottakerValg).toHaveValue("annen");
 
         await barnValg.uncheck();
         await expect(mottakerValg).toBeDisabled();
@@ -236,10 +236,7 @@ test.describe("Start fra forelder med barn", () => {
             await åpneSøskenflokker(component);
             const barn = component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` });
             await barn.check();
-            await component
-                .getByRole("combobox", { name: "Hvem er reell mottaker?" })
-                .first()
-                .selectOption("samhandler");
+            await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first().selectOption("annen");
 
             const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
             await søk.fill(annenForelder.ident);
@@ -469,7 +466,15 @@ test.describe("Start fra forelder med barn", () => {
 
     test("🔴 forelder saksbehandler ikke har tilgang til må bekreftes før saken opprettes", async ({ mount, page }) => {
         const requests = await mockOpprettSakApi(page);
-        await page.route(/\/proxy\/bidrag-person\/forelderbarnrelasjon$/, (route) => route.fulfill({ status: 403 }));
+        await barnetsForeldre(page, [bm.ident, testpersoner.bidragspliktig.ident]);
+        await page.route(/\/proxy\/bidrag-person\/informasjon\/?$/, async (route) => {
+            const { ident } = route.request().postDataJSON() as { ident: string };
+            if (ident === bm.ident) {
+                await route.fulfill({ status: 403 });
+                return;
+            }
+            await route.fallback();
+        });
         const component = await mount(`${STORY}/ForelderUkjentBidragsmottaker`);
         await åpneSøskenflokker(component);
 
@@ -600,7 +605,7 @@ test.describe("Start fra forelder uten registrerte barn", () => {
             "bidragsmottaker",
             bm.visningsnavn,
         );
-        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first().selectOption("samhandler");
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first().selectOption("annen");
         const mottakersøk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await mottakersøk.fill(annenForelder.ident);
         await mottakersøk.press("Enter");

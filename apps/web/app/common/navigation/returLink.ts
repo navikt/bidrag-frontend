@@ -69,9 +69,13 @@ const bisysOppgavelisteDestinasjon = (): ReturDestinasjon => ({ sti: BISYS_OPPGA
  * Kontekst som ikke finnes i stien (f.eks. saksnummer når man står på en brukerside)
  * plukkes opp fra query-parameterne `medReturMål` la igjen.
  */
-function hentSakBrukerFraUrl(pathname: string, searchParams: URLSearchParams): ReturKontekst {
+export function hentSakBrukerFraUrl(pathname: string, searchParams: URLSearchParams): ReturKontekst {
+    const saksnummer = pathname.match(/^\/sak\/([^/]+)/)?.[1];
     return {
-        saksnummer: pathname.match(/^\/sak\/(\d+)/)?.[1] ?? searchParams.get(SAKSNR_PARAM) ?? undefined,
+        saksnummer:
+            saksnummer && saksnummer !== "ny" && saksnummer !== "opprett"
+                ? saksnummer
+                : (searchParams.get(SAKSNR_PARAM) ?? undefined),
         brukerid: pathname.match(/^\/bruker\/([^/]+)/)?.[1] ?? undefined,
     };
 }

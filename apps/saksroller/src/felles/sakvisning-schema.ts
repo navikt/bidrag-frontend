@@ -39,7 +39,7 @@ const RolleSchema = z.object({
 
 /** Reell mottaker slik den lagres i skjemaet, både i rollebildet og i opprett. `undefined` betyr ingen. */
 export const ReellMottakerFelterSchema = z.object({
-    reellMottakerType: z.enum(["barnet_selv", "samhandler"]).optional(),
+    reellMottakerType: z.enum(["barnet_selv", "person", "samhandler"]).optional(),
     reellMottaker: z.string().optional(),
     reellMottakerEntitetstype: z.enum(["PERSON", "SAMHANDLER"]).optional(),
     reellMottakerNavn: z.string().optional(),

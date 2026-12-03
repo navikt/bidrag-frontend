@@ -29,24 +29,23 @@ export function erSammeReellMottakerValg(valg: ReellMottakerValg, gjeldende: Ree
 
 /** Verge kan bare registreres når reell mottaker er en annen person enn barnet, som i Bisys. */
 export function erPersonSomReellMottaker(valg: ReellMottakerValg): boolean {
-    return valg.type === "samhandler" && Boolean(valg.ident) && valg.mottakertype === "PERSON";
+    return valg.type === "person" && Boolean(valg.ident);
 }
 
 export function kanBekrefteReellMottaker(
     valg: ReellMottakerValg,
     regel: ReellMottakerValgregel | undefined,
-    allowUnchangedLegacyType = false,
+    tillatUendretLagretMottaker = false,
 ): boolean {
     if (regel === "kun-samhandler") {
         return (
             (valg.type === "samhandler" && Boolean(valg.ident?.trim()) && valg.mottakertype === "SAMHANDLER") ||
-            (allowUnchangedLegacyType &&
-                valg.type === "samhandler" &&
-                Boolean(valg.ident?.trim()) &&
-                valg.mottakertype === undefined)
+            (tillatUendretLagretMottaker &&
+                (valg.type === "person" || valg.type === "samhandler") &&
+                Boolean(valg.ident?.trim()))
         );
     }
-    if (valg.type === "samhandler") {
+    if (valg.type === "person" || valg.type === "samhandler") {
         return Boolean(valg.ident);
     }
     const påkrevd = regel !== undefined && regel !== "valgfri";
@@ -56,7 +55,7 @@ export function kanBekrefteReellMottaker(
 export function validerReellMottaker(
     verdi: ReellMottakerSkjemaverdi,
     grunn: ReellMottakerValideringsgrunn | null,
-    allowUnchangedLegacyType = false,
+    tillatUendretLagretMottaker = false,
     barnIdent?: string,
 ): ReellMottakerFeil[] {
     const feil: ReellMottakerFeil[] = [];
@@ -71,7 +70,7 @@ export function validerReellMottaker(
             mottakertype: verdi.reellMottakerType === "barnet_selv" ? "PERSON" : verdi.reellMottakerEntitetstype,
         },
         "kun-samhandler",
-        allowUnchangedLegacyType,
+        tillatUendretLagretMottaker,
     );
 
     if (barnetErFeilaktigMerketSamhandler) {
@@ -86,7 +85,11 @@ export function validerReellMottaker(
             melding: "Når barnet selv er reell mottaker, må barnets identitet være valgt",
         });
     }
-    if (barnetsIdent && verdi.reellMottakerType === "samhandler" && reellMottakerIdent === barnetsIdent) {
+    if (
+        barnetsIdent &&
+        (verdi.reellMottakerType === "person" || verdi.reellMottakerType === "samhandler") &&
+        reellMottakerIdent === barnetsIdent
+    ) {
         feil.push({ felt: "reellMottaker", melding: "Barnet kan ikke velges som sin egen reelle mottaker" });
     }
 
@@ -105,7 +108,10 @@ export function validerReellMottaker(
         feil.push({ felt: "reellMottakerType", melding });
     }
 
-    if (verdi.reellMottakerType === "samhandler" && !verdi.reellMottaker?.trim()) {
+    if (
+        (verdi.reellMottakerType === "person" || verdi.reellMottakerType === "samhandler") &&
+        !verdi.reellMottaker?.trim()
+    ) {
         feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
     }
 
@@ -129,8 +135,8 @@ export function erSammeMottakerUtenType(
     original: ReellMottakerSammenligning,
 ): boolean {
     return (
-        current.type === "samhandler" &&
-        original.type === "samhandler" &&
+        current.type === original.type &&
+        (current.type === "person" || current.type === "samhandler") &&
         Boolean(current.ident?.trim()) &&
         current.ident === original.ident &&
         current.mottakertype === undefined &&

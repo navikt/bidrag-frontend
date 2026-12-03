@@ -193,7 +193,7 @@ test.describe("SaksrollerVisning", () => {
         await component.getByRole("button", { name: "Legg til", exact: true }).click();
         await component.getByRole("button", { name: "Endre reell mottaker" }).click();
         const dialog = component.getByRole("dialog", { name: "Endre reell mottaker" });
-        await dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("samhandler");
+        await dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
         const søk = dialog.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(mottaker.ident);
         await søk.press("Enter");
@@ -223,7 +223,7 @@ test.describe("SaksrollerVisning", () => {
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
         await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
         await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toHaveCount(0);
-        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("samhandler");
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
         await expect(component.getByText(VERGE_INFO)).toBeVisible();
         const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(mottaker.ident);
@@ -257,7 +257,7 @@ test.describe("SaksrollerVisning", () => {
         await expect(component.getByText(testpersoner.barn.visningsnavn, { exact: true })).toBeVisible();
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
         const rmValg = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
-        await rmValg.selectOption("samhandler");
+        await rmValg.selectOption("annen");
         const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(testpersoner.barn.ident);
         await søk.press("Enter");
@@ -406,6 +406,23 @@ test.describe("SaksrollerVisning", () => {
         await expect(component.getByText(/manglende eller ufullstendig relasjon/)).toHaveCount(0);
         await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
         await expect.poll(() => requests.update).toBeTruthy();
+    });
+
+    test("🔴 lagret barn med annen forelder stopper lagring ved endring av reell mottaker", async ({ mount, page }) => {
+        const { requests } = await mockSaksrollerApi(page, {
+            foreldreTilBarn: () => [testpersoner.bidragsmottaker.ident, annenForelderIdent],
+        });
+        const component = await mount(STORY);
+
+        await expect(
+            component.getByText(/har en annen forelder i Folkeregisteret.*Saken kan ikke lagres/),
+        ).toBeVisible();
+        await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+
+        expect(requests.update).toBeUndefined();
     });
 
     test("🔴 nytt barn med ufullstendig relasjon må bekreftes før lagring", async ({ mount, page }) => {
