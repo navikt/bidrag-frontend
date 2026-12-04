@@ -61,8 +61,7 @@ const bisysBrukeroversiktDestinasjon = (ident: string): ReturDestinasjon => ({
     sti: "/bisys/brukeroversikt",
     params: { ident },
 });
-const BISYS_OPPGAVELISTE_STI = "/bisys/oppgaveliste";
-const bisysOppgavelisteDestinasjon = (): ReturDestinasjon => ({ sti: BISYS_OPPGAVELISTE_STI });
+const bisysOppgavelisteDestinasjon = (): ReturDestinasjon => ({ sti: "/bisys/oppgaveliste" });
 
 /**
  * Ruteparametere leses fra stien fordi headeren ligger utenfor rutekonteksten til sidene.
@@ -275,15 +274,19 @@ function lesEksplisittReturMål(
 
 /**
  * Bygger den ferdige lenken. Bisys-parameterne må følge med tilbake for at
- * Bisys-lenken på målsiden fortsatt skal virke. Oppgavelisten skal ikke få `enhet`.
+ * Bisys-lenken på målsiden fortsatt skal virke. Mål i Bisys skal ikke få `enhet`.
  */
 export function byggHref({ sti, params }: ReturDestinasjon, searchParams: URLSearchParams): string {
     const { sessionState, enhet } = getBisysSessionParams(searchParams);
 
     const queryParams = new URLSearchParams(params);
     if (sessionState) queryParams.set("sessionState", sessionState);
-    if (enhet && sti !== BISYS_OPPGAVELISTE_STI) queryParams.set("enhet", enhet);
+    if (enhet && !erBisysSti(sti)) queryParams.set("enhet", enhet);
 
     const query = queryParams.toString();
     return query ? `${sti}?${query}` : sti;
+}
+
+function erBisysSti(sti: string): boolean {
+    return erSammeEllerUnder(sti, "/bisys");
 }

@@ -35,22 +35,24 @@ export function useBidragLenker() {
 
     function bisysLenke(endepunkt: BisysEndepunkt, parameter: BisysParameter, verdi: string) {
         const søkeparametre = new URLSearchParams(gjeldendeSøkeparametre);
-        for (const navn of ["saksnr", "ident", RETUR_PARAM, SAKSNR_PARAM]) søkeparametre.delete(navn);
+        // Bisys feiler på `enhet` i URL-en, se `BisysRedirect.ts`.
+        for (const navn of ["saksnr", "ident", "enhet", RETUR_PARAM, SAKSNR_PARAM]) søkeparametre.delete(navn);
         søkeparametre.set(parameter, verdi);
-        leggTilBisysSesjon(søkeparametre);
+        leggTilSessionState(søkeparametre);
         return lagBisysLenke(endepunkt, søkeparametre);
     }
 
     function internLenke(sti: string): BidragLenke {
         const søkeparametre = new URLSearchParams();
-        leggTilBisysSesjon(søkeparametre);
+        leggTilSessionState(søkeparametre);
+        const { enhet } = getBisysSessionParams(gjeldendeSøkeparametre);
+        if (enhet !== null) søkeparametre.set("enhet", enhet);
         return { href: `${sti}${lagSøkestreng(søkeparametre)}`, ekstern: false };
     }
 
-    function leggTilBisysSesjon(søkeparametre: URLSearchParams) {
-        const { sessionState, enhet } = getBisysSessionParams(gjeldendeSøkeparametre);
+    function leggTilSessionState(søkeparametre: URLSearchParams) {
+        const { sessionState } = getBisysSessionParams(gjeldendeSøkeparametre);
         if (sessionState !== null) søkeparametre.set("sessionState", sessionState);
-        if (enhet !== null) søkeparametre.set("enhet", enhet);
     }
 
     function bisysSakLenke(saksnummer: string) {
@@ -59,8 +61,7 @@ export function useBidragLenker() {
 
     function bisysBrukerLenke(obfuskertIdent: string) {
         const søkeparametre = new URLSearchParams();
-        const { sessionState } = getBisysSessionParams(gjeldendeSøkeparametre);
-        if (sessionState !== null) søkeparametre.set("sessionState", sessionState);
+        leggTilSessionState(søkeparametre);
         søkeparametre.set("ident", obfuskertIdent);
         return lagBisysLenke("Brukeroversikt.do", søkeparametre);
     }
