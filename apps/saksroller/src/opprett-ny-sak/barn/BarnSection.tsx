@@ -43,55 +43,17 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
     onLeggTilBarn,
 }: BarnSectionProps<T>) {
     const barnForm = form as unknown as BarnForm;
-    const { visBareFeil } = useInnsendingsvisning();
     const valgteBarn = barnForm.watch("valgteBarn");
     const søsken = useBarnkurverMedSøsken(barnkurver, valgteBarn, !!onLeggTilBarn);
     const synligeBarnkurver = søsken.barnkurver;
-    const { låstIdent, partISaken } = useOpprettSakStart();
-    const låstStartbarn =
-        !!onLeggTilBarn &&
-        !!låstIdent &&
-        (partISaken?.rolle === "barn_under_18" || partISaken?.rolle === "barn_over_18");
-    useFjernBarnUtenforKurver(barnForm, synligeBarnkurver, lasterKurver || søsken.laster, !onLeggTilBarn);
-
-    const [visSøk, setVisSøk] = useState(false);
-    const søk = useBarnSøk({
-        valider: (person) => {
-            const feil = validerNyttBarn(person, {
-                identerISaken: barnForm.getValues("valgteBarn").map((barn) => barn.ident),
-                identerIForslag: synligeBarnkurver.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)),
-            });
-            if (feil) throw new Error(feil);
-            return alderForBarn(person);
-        },
-        onLeggTil: async ({ person }, signal) => {
-            if (låstStartbarn) return;
-            if (onLeggTilBarn) {
-                if (!(await onLeggTilBarn(person, signal))) return;
-            } else {
-                leggTilBarnManuelt(person);
-            }
-            søk.lukk();
-        },
-        onLukk: () => setVisSøk(false),
+    const laster = lasterKurver || søsken.laster;
+    useFjernBarnUtenforKurver(barnForm, synligeBarnkurver, laster, !onLeggTilBarn);
+    const { låstStartbarn, søk, visSøk, åpneSøk } = useLeggTilBarn({
+        barnForm,
+        synligeBarnkurver,
+        maksEttBarn,
+        onLeggTilBarn,
     });
-
-    const leggTilBarnManuelt = (person: PersonDto) => {
-        const barnValidation = BarnMedAlderSchema.safeParse({ ...tilBarn(person), manuellLagtTil: true });
-
-        if (!barnValidation.success) {
-            throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
-        }
-
-        const valgteBarn = maksEttBarn
-            ? [barnValidation.data]
-            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
-        barnForm.setValue("valgteBarn", valgteBarn, {
-            shouldValidate: form.formState.isSubmitted,
-            shouldDirty: true,
-            shouldTouch: true,
-        });
-    };
 
     return (
         <SkjemaSeksjon
@@ -103,14 +65,10 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
                 </Tag>
             }
         >
-            {!visBareFeil && søsken.feil && (
-                <Alert variant="warning" size="small">
-                    Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
-                </Alert>
-            )}
+            <SøskenoppslagFeilet feilet={søsken.feil} />
             <BarnkurvListe
                 barnkurver={synligeBarnkurver}
-                laster={lasterKurver || søsken.laster}
+                laster={laster}
                 manuellTittel={manuellTittel}
                 form={barnForm}
                 reellMottakerRegel={reellMottakerRegel}
@@ -120,20 +78,97 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
                 enSøskenflokk={!!onLeggTilBarn}
             />
 
-            {!låstStartbarn && <LeggTilBarnSøk søk={søk} visSøk={visSøk} onÅpne={() => setVisSøk(true)} />}
+            {!låstStartbarn && <LeggTilBarnSøk søk={søk} visSøk={visSøk} onÅpne={åpneSøk} />}
 
-            {!visBareFeil &&
-                advarsler.map((melding) => (
-                    <InlineMessage key={melding} status="warning" size="small">
-                        <span className="personinfo">{melding}</span>
-                    </InlineMessage>
-                ))}
-
-            {valgteBarn.length === 0 && form.formState.errors.valgteBarn && (
-                <Alert variant="error" size="small">
-                    {String(form.formState.errors.valgteBarn.message ?? "")}
-                </Alert>
-            )}
+            <Advarsler advarsler={advarsler} />
+            <ManglerBarnFeil antallValgt={valgteBarn.length} melding={barnForm.formState.errors.valgteBarn?.message} />
         </SkjemaSeksjon>
+    );
+}
+
+function useLeggTilBarn({
+    barnForm,
+    synligeBarnkurver,
+    maksEttBarn,
+    onLeggTilBarn,
+}: {
+    barnForm: BarnForm;
+    synligeBarnkurver: Barnkurv[];
+    maksEttBarn: boolean;
+    onLeggTilBarn?: BarnSectionProps<{ valgteBarn: BarnMedAlder[] }>["onLeggTilBarn"];
+}) {
+    const { låstIdent, partISaken } = useOpprettSakStart();
+    const erBarnSomStartperson = partISaken?.rolle === "barn_under_18" || partISaken?.rolle === "barn_over_18";
+    const låstStartbarn = !!onLeggTilBarn && !!låstIdent && erBarnSomStartperson;
+    const [visSøk, setVisSøk] = useState(false);
+
+    const leggTilBarnManuelt = (person: PersonDto) => {
+        const barnValidation = BarnMedAlderSchema.safeParse({ ...tilBarn(person), manuellLagtTil: true });
+        if (!barnValidation.success) {
+            throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
+        }
+        const valgteBarn = maksEttBarn
+            ? [barnValidation.data]
+            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
+        barnForm.setValue("valgteBarn", valgteBarn, {
+            shouldValidate: barnForm.formState.isSubmitted,
+            shouldDirty: true,
+            shouldTouch: true,
+        });
+    };
+
+    const leggTil = async (person: PersonDto, signal: AbortSignal) => {
+        if (!onLeggTilBarn) {
+            leggTilBarnManuelt(person);
+            return true;
+        }
+        return onLeggTilBarn(person, signal);
+    };
+
+    const søk = useBarnSøk({
+        valider: (person) => {
+            const feil = validerNyttBarn(person, {
+                identerISaken: barnForm.getValues("valgteBarn").map((barn) => barn.ident),
+                identerIForslag: synligeBarnkurver.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)),
+            });
+            if (feil) throw new Error(feil);
+            return alderForBarn(person);
+        },
+        onLeggTil: async ({ person }, signal) => {
+            if (låstStartbarn) return;
+            if (await leggTil(person, signal)) søk.lukk();
+        },
+        onLukk: () => setVisSøk(false),
+    });
+
+    return { låstStartbarn, søk, visSøk, åpneSøk: () => setVisSøk(true) };
+}
+
+function SøskenoppslagFeilet({ feilet }: { feilet: boolean }) {
+    const { visBareFeil } = useInnsendingsvisning();
+    if (visBareFeil || !feilet) return null;
+    return (
+        <Alert variant="warning" size="small">
+            Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
+        </Alert>
+    );
+}
+
+function Advarsler({ advarsler }: { advarsler: string[] }) {
+    const { visBareFeil } = useInnsendingsvisning();
+    if (visBareFeil) return null;
+    return advarsler.map((melding) => (
+        <InlineMessage key={melding} status="warning" size="small">
+            <span className="personinfo">{melding}</span>
+        </InlineMessage>
+    ));
+}
+
+function ManglerBarnFeil({ antallValgt, melding }: { antallValgt: number; melding?: string }) {
+    if (antallValgt > 0 || melding === undefined) return null;
+    return (
+        <Alert variant="error" size="small">
+            {melding}
+        </Alert>
     );
 }

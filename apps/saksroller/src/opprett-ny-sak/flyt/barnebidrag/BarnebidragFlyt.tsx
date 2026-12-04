@@ -142,7 +142,6 @@ function BarnebidragFlytInnhold() {
         kontrollerPåNytt,
         måKontrollereInnlogging,
         kontrollerer,
-        fjernemelding,
         reellMottakerRegel,
         kort,
         onSubmit,
@@ -187,11 +186,6 @@ function BarnebidragFlytInnhold() {
                     {valgsfeil && (
                         <Alert variant="error" size="small">
                             {valgsfeil}
-                        </Alert>
-                    )}
-                    {fjernemelding && (
-                        <Alert variant="info" size="small">
-                            {fjernemelding}
                         </Alert>
                     )}
                 </>

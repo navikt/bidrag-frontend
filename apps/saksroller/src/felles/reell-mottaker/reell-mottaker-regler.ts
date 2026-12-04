@@ -54,18 +54,71 @@ export function kanBekrefteReellMottaker(
     return !påkrevd || (valg.type === "barnet_selv" && Boolean(valg.ident));
 }
 
+const PÅKREVD_MELDING: Record<ReellMottakerValideringsgrunn, string> = {
+    "myndig-barn": "Reell mottaker må registreres for barn over 18 år",
+    "ukjent-bidragsmottaker": "Reell mottaker må registreres når bidragsmottaker er ukjent",
+    alltid: "Reell mottaker må registreres for hvert barn",
+};
+
 export function validerReellMottaker(
     verdi: ReellMottakerSkjemaverdi,
     grunn: ReellMottakerValideringsgrunn | null,
     tillatUendretLagretMottaker = false,
     barnIdent?: string,
 ): ReellMottakerFeil[] {
-    const feil: ReellMottakerFeil[] = [];
-    const reellMottakerIdent = verdi.reellMottaker?.trim();
+    return [
+        ...feilForSamhandlermerking(verdi),
+        ...feilForBarnetsIdent(verdi, barnIdent),
+        ...(grunn ? feilForPåkrevdMottaker(verdi, grunn, tillatUendretLagretMottaker) : []),
+    ];
+}
+
+function feilForSamhandlermerking(verdi: ReellMottakerSkjemaverdi): ReellMottakerFeil[] {
+    if (!erBarnetFeilaktigMerketSamhandler(verdi)) return [];
+    return [{ felt: "reellMottakerEntitetstype", melding: "Barnet selv kan ikke ha mottakertype samhandler" }];
+}
+
+function erBarnetFeilaktigMerketSamhandler(verdi: ReellMottakerSkjemaverdi): boolean {
+    return verdi.reellMottakerType === "barnet_selv" && verdi.reellMottakerEntitetstype === "SAMHANDLER";
+}
+
+function feilForBarnetsIdent(verdi: ReellMottakerSkjemaverdi, barnIdent?: string): ReellMottakerFeil[] {
     const barnetsIdent = barnIdent?.trim();
-    const barnetErFeilaktigMerketSamhandler =
-        verdi.reellMottakerType === "barnet_selv" && verdi.reellMottakerEntitetstype === "SAMHANDLER";
-    const erTillattKunSamhandler = kanBekrefteReellMottaker(
+    if (!barnetsIdent) return [];
+    const reellMottakerIdent = verdi.reellMottaker?.trim();
+    if (verdi.reellMottakerType === "barnet_selv" && reellMottakerIdent !== barnetsIdent) {
+        return [
+            { felt: "reellMottaker", melding: "Når barnet selv er reell mottaker, må barnets identitet være valgt" },
+        ];
+    }
+    if (erAnnenReellMottaker(verdi.reellMottakerType) && reellMottakerIdent === barnetsIdent) {
+        return [{ felt: "reellMottaker", melding: "Barnet kan ikke velges som sin egen reelle mottaker" }];
+    }
+    return [];
+}
+
+function feilForPåkrevdMottaker(
+    verdi: ReellMottakerSkjemaverdi,
+    grunn: ReellMottakerValideringsgrunn,
+    tillatUendretLagretMottaker: boolean,
+): ReellMottakerFeil[] {
+    const feil: ReellMottakerFeil[] = [];
+    const harIdent = Boolean(verdi.reellMottaker?.trim());
+    if (!verdi.reellMottakerType) {
+        feil.push({ felt: "reellMottakerType", melding: PÅKREVD_MELDING[grunn] });
+    }
+    if (erAnnenReellMottaker(verdi.reellMottakerType) && !harIdent) {
+        feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
+    }
+    const måVæreSamhandler = grunn === "alltid" && harIdent && !erBarnetFeilaktigMerketSamhandler(verdi);
+    if (måVæreSamhandler && !erRegistrertSamhandler(verdi, tillatUendretLagretMottaker)) {
+        feil.push({ felt: "reellMottakerEntitetstype", melding: "Reell mottaker må være en registrert samhandler" });
+    }
+    return feil;
+}
+
+function erRegistrertSamhandler(verdi: ReellMottakerSkjemaverdi, tillatUendretLagretMottaker: boolean): boolean {
+    return kanBekrefteReellMottaker(
         {
             type: verdi.reellMottakerType,
             ident: verdi.reellMottaker,
@@ -74,55 +127,6 @@ export function validerReellMottaker(
         "kun-samhandler",
         tillatUendretLagretMottaker,
     );
-
-    if (barnetErFeilaktigMerketSamhandler) {
-        feil.push({
-            felt: "reellMottakerEntitetstype",
-            melding: "Barnet selv kan ikke ha mottakertype samhandler",
-        });
-    }
-    if (barnetsIdent && verdi.reellMottakerType === "barnet_selv" && reellMottakerIdent !== barnetsIdent) {
-        feil.push({
-            felt: "reellMottaker",
-            melding: "Når barnet selv er reell mottaker, må barnets identitet være valgt",
-        });
-    }
-    if (barnetsIdent && erAnnenReellMottaker(verdi.reellMottakerType) && reellMottakerIdent === barnetsIdent) {
-        feil.push({ felt: "reellMottaker", melding: "Barnet kan ikke velges som sin egen reelle mottaker" });
-    }
-
-    if (!grunn) {
-        return feil;
-    }
-
-    if (!verdi.reellMottakerType) {
-        const melding =
-            grunn === "myndig-barn"
-                ? "Reell mottaker må registreres for barn over 18 år"
-                : grunn === "ukjent-bidragsmottaker"
-                  ? "Reell mottaker må registreres når bidragsmottaker er ukjent"
-                  : "Reell mottaker må registreres for hvert barn";
-
-        feil.push({ felt: "reellMottakerType", melding });
-    }
-
-    if (erAnnenReellMottaker(verdi.reellMottakerType) && !verdi.reellMottaker?.trim()) {
-        feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
-    }
-
-    if (
-        grunn === "alltid" &&
-        verdi.reellMottaker?.trim() &&
-        !erTillattKunSamhandler &&
-        !barnetErFeilaktigMerketSamhandler
-    ) {
-        feil.push({
-            felt: "reellMottakerEntitetstype",
-            melding: "Reell mottaker må være en registrert samhandler",
-        });
-    }
-
-    return feil;
 }
 
 export function erSammeMottakerUtenType(

@@ -91,7 +91,6 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
             );
             await expect(feil).toBeFocused();
             await expect(dialog.getByRole("heading", { name: "Eksisterende sak funnet" })).toHaveCount(0);
-            await expect(dialog.getByText(/Saken vil bli sendt til enhet/)).toHaveCount(0);
             expect(requests.create).toBeUndefined();
         });
     }

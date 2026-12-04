@@ -315,12 +315,12 @@ test.describe("Start fra forelder med barn", () => {
         await åpneSøskenflokker(component);
         await andreBarnValg.check();
         await expect(førsteBarnValg).toHaveCount(0);
-        await expect(component.getByText(/Saken vil bli sendt til enhet NAV Test \(4806\)/)).toBeVisible();
         await expectNoAxeViolations(page, component);
 
         await bekreftRelasjon(component);
         await component.getByRole("button", { name: /Opprett$/ }).click();
         await expect.poll(() => requests.create).toBeTruthy();
+        expect(requests.create?.eierfogd).toBe("4806");
         const roller = requests.create?.roller as { type: string; fodselsnummer: string }[];
         expect(roller.map((r) => r.type)).toEqual(["BP", "BM", "BA"]);
         expect(roller[2]?.fodselsnummer).toBe(andreBarnIdent);
@@ -1091,13 +1091,11 @@ test.describe("Start fra barn", () => {
         await expect(varsel).toContainText(
             "Sjekken gjelder BP og BM, ikke om det valgte barnet allerede er registrert i saken.",
         );
-        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toBeVisible();
         await component.getByRole("button", { name: /Opprett$/ }).click();
         const innsendingsfeil = component.getByRole("alert").filter({ hasText: "Saken kan ikke opprettes" });
         await expect(innsendingsfeil).toHaveCount(1);
         await expect(innsendingsfeil).toBeFocused();
         await expect(varsel).toHaveCount(0);
-        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toHaveCount(0);
         await expect(
             component.getByText(/identiske parter og roller|Kan ikke opprette saken\. Det finnes allerede/),
         ).toHaveCount(0);
@@ -1107,7 +1105,6 @@ test.describe("Start fra barn", () => {
         await mottaker.selectOption("barnet_selv");
         await expect(varsel).toHaveCount(1);
         await expect(innsendingsfeil).toHaveCount(0);
-        await expect(component.getByText(/Saken vil bli sendt til enhet/)).toBeVisible();
         await mottaker.selectOption("ingen");
         await expect(varsel).toHaveCount(1);
         await expect(innsendingsfeil).toHaveCount(0);

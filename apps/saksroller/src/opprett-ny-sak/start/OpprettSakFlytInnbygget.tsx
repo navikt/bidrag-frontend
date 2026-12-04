@@ -44,21 +44,7 @@ function OpprettSakForPerson({
         [ident, rolle, initialForelder, eierfogd],
     );
     const startrolle = (person && tilPartRolle(rolle, beregnAlderForPerson(person))) ?? valgtRolle;
-    const erBarn = startrolle === "barn_under_18" || startrolle === "barn_over_18";
-    const hentForeldre = !!initialForelder && erBarn;
-    const hentMotparter = !!initialForelder && !!startrolle && !erBarn;
-    const foreldre = useQuery({
-        ...hentForeldreinformasjonForBarnQueryOptions(hentForeldre ? { ident } : null),
-        enabled: hentForeldre,
-    });
-    const familie = useHentPersonMotpartBarnRelasjon(hentMotparter ? { ident } : null);
-    const venterPåForelder = (hentForeldre && !foreldre.isFetched) || (hentMotparter && !familie.isFetched);
-    const kandidater = erBarn
-        ? foreldre.data
-        : familie.data?.personensMotpartBarnRelasjon?.flatMap((relasjon) =>
-              relasjon.motpart ? [relasjon.motpart] : [],
-          );
-    const forelder = kandidater?.find((kandidat) => kandidat.ident === initialForelder?.ident);
+    const { venterPåForelder, forelder } = useMedsendtForelder(ident, initialForelder, startrolle);
     const start = useMemo(
         () =>
             person && startrolle && !venterPåForelder
@@ -97,4 +83,28 @@ function OpprettSakForPerson({
             )}
         </VStack>
     );
+}
+
+function useMedsendtForelder(
+    ident: string,
+    initialForelder: NyOpprettSakFlytProps["initialForelder"],
+    startrolle: PartRolle | null | undefined,
+) {
+    const erBarn = startrolle === "barn_under_18" || startrolle === "barn_over_18";
+    const hentForeldre = !!initialForelder && erBarn;
+    const hentMotparter = !!initialForelder && !!startrolle && !erBarn;
+    const foreldre = useQuery({
+        ...hentForeldreinformasjonForBarnQueryOptions(hentForeldre ? { ident } : null),
+        enabled: hentForeldre,
+    });
+    const familie = useHentPersonMotpartBarnRelasjon(hentMotparter ? { ident } : null);
+    const kandidater = erBarn
+        ? foreldre.data
+        : familie.data?.personensMotpartBarnRelasjon?.flatMap((relasjon) =>
+              relasjon.motpart ? [relasjon.motpart] : [],
+          );
+    return {
+        venterPåForelder: (hentForeldre && !foreldre.isFetched) || (hentMotparter && !familie.isFetched),
+        forelder: kandidater?.find((kandidat) => kandidat.ident === initialForelder?.ident),
+    };
 }

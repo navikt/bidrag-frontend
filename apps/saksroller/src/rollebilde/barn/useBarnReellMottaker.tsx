@@ -32,7 +32,10 @@ export function useBarnReellMottaker({
     ) => { ident: string; navn: string; mottakertype: "PERSON" | "SAMHANDLER" } | null;
 }) {
     const form = useFormContext<SakRedigeringData>();
-    const [visReellMottaker, setVisReellMottaker] = useState(false);
+    const [åpnetVedSignal, setÅpnetVedSignal] = useState<number | undefined | null>(null);
+    const visReellMottaker = åpnetVedSignal === closeEditorSignal;
+    const åpneReellMottaker = () => setÅpnetVedSignal(closeEditorSignal);
+    const lukkReellMottaker = () => setÅpnetVedSignal(null);
     const skalHenteSamhandler =
         rolle.reellMottakerType === "samhandler" && rolle.reellMottaker?.trim() !== "" && !rolle.reellMottakerNavn;
     const {
@@ -122,10 +125,6 @@ export function useBarnReellMottaker({
     }, [samhandlerError]);
 
     useEffect(() => {
-        setVisReellMottaker(false);
-    }, [closeEditorSignal]);
-
-    useEffect(() => {
         if (visReellMottaker) {
             const nyData = hentOgNullstillSamhandler(index, false);
             if (nyData) {
@@ -135,7 +134,7 @@ export function useBarnReellMottaker({
                     navn: nyData.navn,
                     mottakertype: nyData.mottakertype,
                 });
-                setVisReellMottaker(false);
+                lukkReellMottaker();
             }
         }
     }, [index, visReellMottaker, hentOgNullstillSamhandler]);
@@ -162,11 +161,11 @@ export function useBarnReellMottaker({
         harReellMottaker: Boolean(rolle.reellMottaker),
         reellMottakerInfo: getReellMottakerInfo(),
         handleFjernBarn: () => fjernRolle(form, rolle.fodselsnummer),
-        handleÅpneReellMottaker: () => setVisReellMottaker(true),
-        handleLukkReellMottaker: () => setVisReellMottaker(false),
+        handleÅpneReellMottaker: åpneReellMottaker,
+        handleLukkReellMottaker: lukkReellMottaker,
         handleBekreftReellMottaker: (valg: ReellMottakerValg) => {
             handleEndreReellMottaker(valg);
-            setVisReellMottaker(false);
+            lukkReellMottaker();
         },
     };
 }

@@ -1,6 +1,6 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { hentForeldreinformasjonForBarnQueryOptions } from "../../../../api/person.api";
 import type { BarnebidragSkjemaData, Barnkurv } from "../../../skjema/opprett-sak-schema";
@@ -34,7 +34,6 @@ export function useSynkroniserBarnEtterForeldrevalg({
     const barn = form.watch("valgteBarn");
     const foreldrenøkkel = JSON.stringify(roller.map(({ type, ident, erKjent }) => [type, ident, erKjent]));
     const forrigeForeldre = useRef(foreldrenøkkel);
-    const [fjernemelding, setFjernemelding] = useState<string>();
 
     useEffect(
         function synkroniserBarnEtterForeldrevalg() {
@@ -73,7 +72,6 @@ export function useSynkroniserBarnEtterForeldrevalg({
             if (nye.some((rolle, indeks) => rolle !== nåværende[indeks])) {
                 form.setValue("roller", nye, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
             }
-            setFjernemelding(`${barn.length - beholdt.length} barn ble fjernet fordi foreldrevalget ble endret.`);
         },
         [
             form,
@@ -91,5 +89,5 @@ export function useSynkroniserBarnEtterForeldrevalg({
         ],
     );
 
-    return { forrigeForeldre, fjernemelding, setFjernemelding };
+    return { forrigeForeldre };
 }

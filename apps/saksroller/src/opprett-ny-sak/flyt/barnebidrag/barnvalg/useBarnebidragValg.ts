@@ -149,14 +149,13 @@ export function useBarnebidragValg(
     const { låstIdent, partISaken } = useOpprettSakStart();
     const [leggerTil, setLeggerTil] = useState(false);
     const [valgsfeil, setValgsfeil] = useState<string>();
-    const aktiv = useRef(true);
     const tillegging = useRef<symbol | null>(null);
     const endringsversjon = useRef(0);
     const forrigeValgnøkkel = useRef<string | null>(null);
     const innloggingsfeil = useRef(false);
     const valgNøkkel = () => innsendingsvalgnøkkel(form.getValues());
     const erGjeldendeValg = (versjon: number, nøkkel: string) =>
-        aktiv.current && versjon === endringsversjon.current && nøkkel === valgNøkkel();
+        versjon === endringsversjon.current && nøkkel === valgNøkkel();
     useEffect(
         function registrerSkjemaendringer() {
             forrigeValgnøkkel.current = innsendingsvalgnøkkel(form.getValues());
@@ -169,14 +168,8 @@ export function useBarnebidragValg(
         },
         [form],
     );
-    useEffect(function håndterHookAktivitet() {
-        aktiv.current = true;
-        return () => {
-            aktiv.current = false;
-        };
-    }, []);
 
-    const { forrigeForeldre, fjernemelding, setFjernemelding } = useSynkroniserBarnEtterForeldrevalg({
+    const { forrigeForeldre } = useSynkroniserBarnEtterForeldrevalg({
         form,
         queryClient,
         foreldreTilBarn,
@@ -194,12 +187,7 @@ export function useBarnebidragValg(
         tillegging.current = operasjon;
         const nøkkel = valgNøkkel();
         const versjon = endringsversjon.current;
-        const gjeldende = () =>
-            aktiv.current &&
-            !signal.aborted &&
-            tillegging.current === operasjon &&
-            endringsversjon.current === versjon &&
-            valgNøkkel() === nøkkel;
+        const gjeldende = () => !signal.aborted && tillegging.current === operasjon && erGjeldendeValg(versjon, nøkkel);
         const avbryt = () => {
             if (tillegging.current !== operasjon) return;
             tillegging.current = null;
@@ -209,7 +197,6 @@ export function useBarnebidragValg(
             signal.removeEventListener("abort", avbryt);
             if (tillegging.current !== operasjon) return;
             tillegging.current = null;
-            if (!aktiv.current) return;
             setLeggerTil(false);
         };
         signal.addEventListener("abort", avbryt, { once: true });
@@ -245,11 +232,6 @@ export function useBarnebidragValg(
             );
             form.setValue("roller", nyeRoller, { shouldDirty: true });
             replace([...beholdt, kandidat]);
-            setFjernemelding(
-                nåværende.length > beholdt.length
-                    ? `${nåværende.length - beholdt.length} barn ble fjernet ved bytte av søskenflokk.`
-                    : undefined,
-            );
             return true;
         } finally {
             ryddTillegging();
@@ -306,14 +288,13 @@ export function useBarnebidragValg(
         } finally {
             if (tillegging.current === operasjon) {
                 tillegging.current = null;
-                if (aktiv.current) setLeggerTil(false);
+                setLeggerTil(false);
             }
         }
     };
     return {
         leggerTil,
         valgsfeil,
-        fjernemelding,
         onLeggTilBarn,
         kontrollerValg,
         kontrollerPåNytt,

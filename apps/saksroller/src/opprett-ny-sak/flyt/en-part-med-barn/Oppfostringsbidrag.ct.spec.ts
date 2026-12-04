@@ -191,7 +191,6 @@ test("avviser person som reell mottaker, men godtar registrert samhandler og opp
         .first()
         .check();
 
-    await expect(component.getByText(/Barnet selv kan ikke velges som reell mottaker/).first()).toBeVisible();
     await expect(component.getByRole("button", { name: "Legg til reell mottaker" })).toHaveCount(0);
     await expect(component.getByText("Du må registrere reell mottaker")).toHaveCount(0);
     const mottakerValg = component

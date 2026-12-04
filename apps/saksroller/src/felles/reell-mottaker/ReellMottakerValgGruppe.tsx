@@ -42,7 +42,7 @@ export default function ReellMottakerValgGruppe({
     const påkrevd = regel !== "valgfri";
     const kunSamhandlerSomReellMottaker = regel === "kun-samhandler";
     const [error, setError] = useState<string>();
-    const [validering, setValidering] = useState<{ melding: string; gjelderBarnet: boolean }>();
+    const [validering, setValidering] = useState<string>();
 
     const handleValgChange = (value: string) => {
         if (value === (valg.type ?? "ingen")) return;
@@ -54,42 +54,15 @@ export default function ReellMottakerValgGruppe({
     const handleVelgReellMottaker = (ident: string, navn?: string, mottakertype?: Mottakertype) => {
         setError(undefined);
         setValidering(undefined);
-        const erGjenvalg =
-            erAnnenReellMottaker(valg.type) &&
-            valg.ident === ident &&
-            (valg.mottakertype === undefined || valg.mottakertype === mottakertype);
-        const harFunnetManglendeType = valg.mottakertype === undefined && mottakertype !== undefined;
-
-        if (erGjenvalg && harFunnetManglendeType) {
-            onValg({
-                ...valg,
-                type: typeFraMottakertype(mottakertype),
-                navn: navn ?? valg.navn,
-                mottakertype,
-            });
+        if (erGjenvalg(valg, ident, mottakertype)) {
+            const oppdatert = medFunnetMottakertype(valg, navn, mottakertype);
+            if (oppdatert) onValg(oppdatert);
+            return;
         }
-        if (erGjenvalg) return;
-        const erBarnet = ident === barnIdent;
-        const faktiskMottakertype = erBarnet ? "PERSON" : mottakertype;
-        const type = erBarnet ? "barnet_selv" : typeFraMottakertype(faktiskMottakertype);
-        const valgt: ReellMottakerValg = {
-            type,
-            ident,
-            navn: erBarnet ? barnNavn : navn,
-            mottakertype: faktiskMottakertype,
-        };
-        if (kunSamhandlerSomReellMottaker && !kanBekrefteReellMottaker(valgt, "kun-samhandler")) {
-            setValidering({
-                gjelderBarnet: erBarnet,
-                melding:
-                    faktiskMottakertype === "PERSON"
-                        ? "Velg mottakeren med samhandler-ID, ikke personident."
-                        : "Søketreffet mangler mottakertype. Søk opp en registrert samhandler på nytt.",
-            });
-            onValg({ type: "samhandler" });
-        } else {
-            onValg(valgt);
-        }
+        const valgt = nyttMottakervalg(ident, navn, mottakertype, { ident: barnIdent, navn: barnNavn });
+        const samhandlerfeil = kunSamhandlerSomReellMottaker ? finnSamhandlerfeil(valgt) : undefined;
+        setValidering(samhandlerfeil);
+        onValg(samhandlerfeil ? { type: "samhandler" } : valgt);
     };
 
     return (
@@ -97,7 +70,7 @@ export default function ReellMottakerValgGruppe({
             <Select
                 size="small"
                 label="Hvem er reell mottaker?"
-                value={disabled ? "" : valg.type === "barnet_selv" ? "barnet_selv" : valg.type ? "annen" : "ingen"}
+                value={selectverdi(valg, disabled)}
                 onChange={(event) => handleValgChange(event.target.value)}
                 error={feil}
                 disabled={disabled}
@@ -114,15 +87,9 @@ export default function ReellMottakerValgGruppe({
                 </option>
             </Select>
 
-            {kunSamhandlerSomReellMottaker && (
-                <InlineMessage status={validering?.gjelderBarnet ? "error" : "info"} size="small">
-                    {KUN_SAMHANDLER_MELDING}
-                </InlineMessage>
-            )}
-
             {validering && (
                 <InlineMessage status="error" size="small">
-                    {validering.melding}
+                    {validering}
                 </InlineMessage>
             )}
 
@@ -145,36 +112,57 @@ export default function ReellMottakerValgGruppe({
     );
 }
 
+function valgForMottaker(value: string, barn: { ident: string; navn: string }): ReellMottakerValg {
+    if (value === "ingen") return {};
+    if (value === "barnet_selv") return { type: "barnet_selv", ...barn, mottakertype: "PERSON" };
+    return { type: "samhandler" };
+}
+
+function erGjenvalg(valg: ReellMottakerValg, ident: string, mottakertype: Mottakertype | undefined): boolean {
+    return (
+        erAnnenReellMottaker(valg.type) &&
+        valg.ident === ident &&
+        (valg.mottakertype === undefined || valg.mottakertype === mottakertype)
+    );
+}
+
+function medFunnetMottakertype(
+    valg: ReellMottakerValg,
+    navn: string | undefined,
+    mottakertype: Mottakertype | undefined,
+): ReellMottakerValg | undefined {
+    if (valg.mottakertype !== undefined || mottakertype === undefined) return undefined;
+    return { ...valg, type: typeFraMottakertype(mottakertype), navn: navn ?? valg.navn, mottakertype };
+}
+
+function nyttMottakervalg(
+    ident: string,
+    navn: string | undefined,
+    mottakertype: Mottakertype | undefined,
+    barn: { ident: string; navn: string },
+): ReellMottakerValg {
+    if (ident === barn.ident) return { type: "barnet_selv", ident, navn: barn.navn, mottakertype: "PERSON" };
+    return { type: typeFraMottakertype(mottakertype), ident, navn, mottakertype };
+}
+
 function typeFraMottakertype(mottakertype: Mottakertype | undefined): ReellMottakerValg["type"] {
     if (mottakertype === "PERSON") return "person";
     if (mottakertype === "SAMHANDLER") return "samhandler";
     return undefined;
 }
 
-function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
-    if (disabled || !erAnnenReellMottaker(valg.type)) return null;
-    if (!erPersonSomReellMottaker(valg)) {
-        return (
-            <InlineMessage status="info" size="small">
-                Verge kan registreres når reell mottaker er en person.
-            </InlineMessage>
-        );
-    }
-    return (
-        <Switch
-            size="small"
-            checked={valg.verge ?? false}
-            onChange={(event) => onValg({ ...valg, verge: event.target.checked })}
-        >
-            Reell mottaker er verge for <span className="personnavn">{barnNavn}</span>
-        </Switch>
-    );
+function finnSamhandlerfeil(valgt: ReellMottakerValg): string | undefined {
+    if (kanBekrefteReellMottaker(valgt, "kun-samhandler")) return undefined;
+    if (valgt.type === "barnet_selv") return KUN_SAMHANDLER_MELDING;
+    return valgt.mottakertype === "PERSON"
+        ? "Velg mottakeren med samhandler-ID, ikke personident."
+        : "Søketreffet mangler mottakertype. Søk opp en registrert samhandler på nytt.";
 }
 
-function valgForMottaker(value: string, barn: { ident: string; navn: string }): ReellMottakerValg {
-    if (value === "ingen") return {};
-    if (value === "barnet_selv") return { type: "barnet_selv", ...barn, mottakertype: "PERSON" };
-    return { type: "samhandler" };
+function selectverdi(valg: ReellMottakerValg, disabled: boolean): string {
+    if (disabled) return "";
+    if (valg.type === "barnet_selv") return "barnet_selv";
+    return valg.type ? "annen" : "ingen";
 }
 
 function SamhandlerValg({
@@ -210,5 +198,18 @@ function SamhandlerValg({
                 />
             )}
         </>
+    );
+}
+
+function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
+    if (disabled || !erPersonSomReellMottaker(valg)) return null;
+    return (
+        <Switch
+            size="small"
+            checked={valg.verge ?? false}
+            onChange={(event) => onValg({ ...valg, verge: event.target.checked })}
+        >
+            Reell mottaker er verge for <span className="personnavn">{barnNavn}</span>
+        </Switch>
     );
 }

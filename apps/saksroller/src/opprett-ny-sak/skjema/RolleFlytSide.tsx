@@ -1,6 +1,6 @@
 import { MaskerSensitivInfo } from "@bidrag/common";
 import { Alert, VStack } from "@navikt/ds-react";
-import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import EksisterendeSakAlert from "../eksisterende-sak/EksisterendeSakAlert";
 import EksisterendeSakStatus, { type EksisterendeSakStatusProps } from "../eksisterende-sak/EksisterendeSakStatus";
@@ -22,42 +22,15 @@ type Props = {
     prioritertFeil?: string;
 };
 
+type PrioritertFeil = ReturnType<typeof beregnPrioritertFeil>;
+
 export default function RolleFlytSide({ onSubmit, status, children, meldinger, innsending, prioritertFeil }: Props) {
-    const visStatus = status.infoMelding || status.isLoading || (status.harEksisterendeSak && status.eksisterendeSak);
     const formId = useId();
     const modal = useNyOpprettSakModal();
     const { kategori, onEndret } = useOpprettSakStart();
-    const form = useFormContext();
-    const { formState } = form;
-    const [forsøk, setForsøk] = useState<string | null>(null);
-    const feilRef = useRef<HTMLDivElement>(null);
-    const gjeldendeValg = innsendingsvalgnøkkel(form.watch());
-    const { visEksisterende, feilmelding } = beregnPrioritertFeil({
-        prioritertFeil,
-        status,
-        innsending,
-        rootFeil: formState.errors.root?.message,
-    });
-    const visBareFeil = forsøk === gjeldendeValg && !!(feilmelding || visEksisterende);
-    const visForsøk = () => {
-        setForsøk(innsendingsvalgnøkkel(form.getValues()));
-    };
-    useEffect(
-        function nullstillForsøkVedEndretValg() {
-            const abonnement = form.watch((valg) => {
-                const nøkkel = innsendingsvalgnøkkel(valg);
-                setForsøk((forsøk) => (forsøk !== null && nøkkel !== forsøk ? null : forsøk));
-            });
-            return () => abonnement.unsubscribe();
-        },
-        [form],
-    );
-    useEffect(() => {
-        if (visBareFeil && feilRef.current) {
-            feilRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-            feilRef.current.focus();
-        }
-    }, [visBareFeil, feilmelding]);
+    const rootFeil = useFormContext().formState.errors.root?.message;
+    const feil = beregnPrioritertFeil({ prioritertFeil, status, innsending, rootFeil });
+    const { visBareFeil, visForsøk, feilRef } = useInnsendingsforsøk(feil);
     useVarsleEndringer(onEndret);
 
     return (
@@ -75,28 +48,9 @@ export default function RolleFlytSide({ onSubmit, status, children, meldinger, i
                     {children}
                     <VStack gap="space-12">
                         {visBareFeil ? (
-                            visEksisterende && status.eksisterendeSak ? (
-                                <EksisterendeSakAlert
-                                    eksisterendeSak={status.eksisterendeSak}
-                                    partISakenNavn={status.partISakenNavn}
-                                    motpartNavn={status.motpartNavn}
-                                    etterForsøk
-                                />
-                            ) : (
-                                <Alert variant="error" size="small" role="alert" ref={feilRef} tabIndex={-1}>
-                                    <MaskerSensitivInfo>{feilmelding}</MaskerSensitivInfo>
-                                </Alert>
-                            )
+                            <FeilEtterForsøk status={status} feil={feil} feilRef={feilRef} />
                         ) : (
-                            <>
-                                {visStatus && <EksisterendeSakStatus {...status} />}
-                                {meldinger}
-                                {formState.errors.root?.message && (
-                                    <Alert variant="error" size="small">
-                                        {formState.errors.root.message}
-                                    </Alert>
-                                )}
-                            </>
+                            <Statusmeldinger status={status} meldinger={meldinger} rootFeil={rootFeil} />
                         )}
                         <EnhetOgSubmitSection {...innsending} />
                     </VStack>
@@ -139,6 +93,33 @@ function beregnPrioritertFeil({
     };
 }
 
+function useInnsendingsforsøk({ visEksisterende, feilmelding }: PrioritertFeil) {
+    const form = useFormContext();
+    const [forsøk, setForsøk] = useState<string | null>(null);
+    const feilRef = useRef<HTMLDivElement>(null);
+    const visBareFeil = forsøk === innsendingsvalgnøkkel(form.watch()) && !!(feilmelding || visEksisterende);
+    const visForsøk = () => {
+        setForsøk(innsendingsvalgnøkkel(form.getValues()));
+    };
+    useEffect(
+        function nullstillForsøkVedEndretValg() {
+            const abonnement = form.watch((valg) => {
+                const nøkkel = innsendingsvalgnøkkel(valg);
+                setForsøk((forsøk) => (forsøk !== null && nøkkel !== forsøk ? null : forsøk));
+            });
+            return () => abonnement.unsubscribe();
+        },
+        [form],
+    );
+    useEffect(() => {
+        if (visBareFeil && feilRef.current) {
+            feilRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+            feilRef.current.focus();
+        }
+    }, [visBareFeil, feilmelding]);
+    return { visBareFeil, visForsøk, feilRef };
+}
+
 function useVarsleEndringer(onEndret: OpprettSakFlytValg["onEndret"]) {
     const form = useFormContext<{ roller: ForelderPart[]; valgteBarn?: BarnMedAlder[] }>();
     const roller = form.watch("roller");
@@ -163,5 +144,54 @@ function KategoriVelger() {
             name="kategori"
             render={({ field }) => <SakskategoriVelger value={field.value} onChange={field.onChange} />}
         />
+    );
+}
+
+function FeilEtterForsøk({
+    status,
+    feil,
+    feilRef,
+}: {
+    status: EksisterendeSakStatusProps;
+    feil: PrioritertFeil;
+    feilRef: RefObject<HTMLDivElement | null>;
+}) {
+    if (feil.visEksisterende && status.eksisterendeSak) {
+        return (
+            <EksisterendeSakAlert
+                eksisterendeSak={status.eksisterendeSak}
+                partISakenNavn={status.partISakenNavn}
+                motpartNavn={status.motpartNavn}
+                etterForsøk
+            />
+        );
+    }
+    return (
+        <Alert variant="error" size="small" role="alert" ref={feilRef} tabIndex={-1}>
+            <MaskerSensitivInfo>{feil.feilmelding}</MaskerSensitivInfo>
+        </Alert>
+    );
+}
+
+function Statusmeldinger({
+    status,
+    meldinger,
+    rootFeil,
+}: {
+    status: EksisterendeSakStatusProps;
+    meldinger?: ReactNode;
+    rootFeil?: string;
+}) {
+    const visStatus = status.infoMelding || status.isLoading || (status.harEksisterendeSak && status.eksisterendeSak);
+    return (
+        <>
+            {visStatus && <EksisterendeSakStatus {...status} />}
+            {meldinger}
+            {rootFeil && (
+                <Alert variant="error" size="small">
+                    {rootFeil}
+                </Alert>
+            )}
+        </>
     );
 }

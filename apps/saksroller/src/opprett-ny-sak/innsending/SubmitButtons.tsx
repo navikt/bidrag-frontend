@@ -1,7 +1,7 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import { Alert, VStack } from "@navikt/ds-react";
 import axios, { type AxiosError } from "axios";
-import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { useFormContext } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { gåTilBisys } from "../../felles/bisys-lenker";
@@ -29,14 +29,9 @@ export function feilmeldingTekst(error: Error | null | undefined) {
 function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redirectmål: RefObject<Redirectmål>) {
     const navigate = useNavigate();
     const { onOpprettet } = useOpprettSakStart();
-    const onOpprettetRef = useRef(onOpprettet);
-    onOpprettetRef.current = onOpprettet;
-
-    useEffect(() => {
-        if (!saksnummer) return;
-
-        if (onOpprettetRef.current) {
-            onOpprettetRef.current(saksnummer);
+    const gåVidere = useEffectEvent((saksnummer: string) => {
+        if (onOpprettet) {
+            onOpprettet(saksnummer);
         } else if (redirectmål.current === "sak") {
             gåTilBisys("sak", saksnummer);
         } else if (redirectmål.current === "soknad") {
@@ -44,7 +39,11 @@ function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redi
         } else {
             void navigate(`/sak/${encodeURIComponent(saksnummer)}/saksroller`, { replace: true });
         }
-    }, [saksnummer, navigate, redirectmål]);
+    });
+
+    useEffect(() => {
+        if (saksnummer) gåVidere(saksnummer);
+    }, [saksnummer]);
 }
 
 function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, harEksisterendeSak }: Props) {

@@ -41,12 +41,10 @@ export default function EnhetOgSubmitSection({
     return (
         <VStack gap="space-12">
             {!visBareFeil && manglerTilgangUtenBm && <KanIkkeOppretteSakAlert />}
-            {!visBareFeil && (
-                <EnhetInfoAlert enhet={enhet} enhetNavn={enhetNavn} isLoading={isLoadingEnhet} error={enhetError} />
-            )}
+            {!visBareFeil && <EnhetInfoAlert isLoading={isLoadingEnhet} error={enhetError} />}
             {!visBareFeil && avvikerFraEierfogd && (
                 <InlineMessage status="warning" size="small">
-                    Arbeidsfordelingen gir en annen enhet enn {eierfogd}. Saken sendes til enheten over.
+                    Arbeidsfordelingen gir en annen enhet enn {eierfogd}. Saken sendes til {enhetNavn} ({enhet}).
                 </InlineMessage>
             )}
 

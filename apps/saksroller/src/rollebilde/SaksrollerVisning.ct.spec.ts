@@ -17,7 +17,6 @@ const eldreReellMottaker = {
     fødselsdato: "1980-01-01",
 };
 const annenForelderIdent = genererFnr();
-const VERGE_INFO = "Verge kan registreres når reell mottaker er en person.";
 
 function lagOppfostringsbidragSak() {
     return lagSak({
@@ -224,12 +223,11 @@ test.describe("SaksrollerVisning", () => {
         await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
         await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toHaveCount(0);
         await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
-        await expect(component.getByText(VERGE_INFO)).toBeVisible();
+        await expect(component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ })).toHaveCount(0);
         const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
         await søk.fill(mottaker.ident);
         await søk.press("Enter");
         await expect(component.getByText(mottaker.visningsnavn)).toBeVisible();
-        await expect(component.getByText(VERGE_INFO)).toHaveCount(0);
         await component.getByRole("checkbox", { name: /^Reell mottaker er verge for/ }).check();
         await component.getByRole("button", { name: "Legg til", exact: true }).click();
         await expect(component.getByText(/\(verge\)/).first()).toBeVisible();
