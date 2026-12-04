@@ -1,7 +1,12 @@
-import { BIDRAG_PERSON_API } from "@bidrag/api";
+import { BIDRAG_PERSON_API, TilgangsFeilError } from "@bidrag/api";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { erSammePerson, KanoniskPersonidentitet, KanoniskPersonidentitetError } from "./KanoniskPersonidentitet";
+import {
+    erSammePerson,
+    KanoniskPersonidentitet,
+    KanoniskPersonidentitetError,
+    kanoniskPersonidentitetQuery,
+} from "./KanoniskPersonidentitet";
 
 vi.mock("@bidrag/api", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@bidrag/api")>()),
@@ -60,6 +65,29 @@ describe("KanoniskPersonidentitet.builder", () => {
 
         expect(identitet.gjeldende).toBe(fnr);
         expect(hentePersonidenter).toHaveBeenCalledTimes(2);
+    });
+
+    it("gir en feil med tekst til saksbehandleren når bidrag-person feiler", async () => {
+        hentePersonidenter.mockRejectedValueOnce(new Error("bidrag-person svarer ikke"));
+
+        const feil = await nyQueryClient()
+            .fetchQuery(kanoniskPersonidentitetQuery(fnr))
+            .catch((error: unknown) => error);
+
+        expect(feil).toBeInstanceOf(KanoniskPersonidentitetError);
+        expect((feil as Error).message).toBe(
+            "Kunne ikke hente identene til personen fra bidrag-person. Prøv igjen senere.",
+        );
+    });
+
+    it("sender en tilgangsfeil videre som den er", async () => {
+        hentePersonidenter.mockRejectedValueOnce(new TilgangsFeilError("Du har ikke tilgang"));
+
+        const feil = await nyQueryClient()
+            .fetchQuery(kanoniskPersonidentitetQuery(fnr))
+            .catch((error: unknown) => error);
+
+        expect(feil).toBeInstanceOf(TilgangsFeilError);
     });
 
     it("slår ikke opp en samhandler-ID i bidrag-person", async () => {

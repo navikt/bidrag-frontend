@@ -1,3 +1,4 @@
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { SaksrollerVisning } from "@bidrag/saksroller";
 import { BodyLong, Loader, VStack } from "@navikt/ds-react";
 import { useFlag } from "@unleash/proxy-client-react";
@@ -28,7 +29,9 @@ export default function SaksrollerPage({ params }: Route.ComponentProps) {
                     </VStack>
                 }
             >
-                <SaksrollerVisning saksnummer={saksnummer} />
+                <IdentitetFeilgrense>
+                    <SaksrollerVisning saksnummer={saksnummer} />
+                </IdentitetFeilgrense>
             </Suspense>
         </>
     );

@@ -1,4 +1,4 @@
-import { erSammePerson, RolleTypeAbbreviation, SakHeader } from "@bidrag/common";
+import { erSammePerson, IdentitetFeilgrense, RolleTypeAbbreviation, SakHeader } from "@bidrag/common";
 import { Skeleton } from "@navikt/ds-react";
 import { Suspense } from "react";
 import {
@@ -11,9 +11,11 @@ import { useSession } from "../context/SessionContext";
 
 export default function ForsendelseSakHeader() {
     return (
-        <Suspense fallback={<SakLoadingIndicator />}>
-            <ForsendelseSakHeaderContent />
-        </Suspense>
+        <IdentitetFeilgrense>
+            <Suspense fallback={<SakLoadingIndicator />}>
+                <ForsendelseSakHeaderContent />
+            </Suspense>
+        </IdentitetFeilgrense>
     );
 }
 

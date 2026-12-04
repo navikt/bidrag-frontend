@@ -1,4 +1,4 @@
-import { BIDRAG_PERSON_API } from "@bidrag/api";
+import { BIDRAG_PERSON_API, TilgangsFeilError } from "@bidrag/api";
 import type { PersonidentDto } from "@bidrag/api/PersonApi";
 import { type QueryClient, queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { withQueryErrorHandlingV2 } from "../query";
@@ -38,6 +38,10 @@ export class KanoniskPersonidentitet {
     }
 }
 
+const FEIL_I_BIDRAG_PERSON = "Kunne ikke hente identene til personen fra bidrag-person. Prøv igjen senere.";
+const IDENT_UKJENT_I_PDL = "PDL kjenner ikke identen, så identene til personen kan ikke hentes.";
+
+/** Feil når identene til en person ikke kan hentes. Meldingen kan vises til saksbehandleren. */
 export class KanoniskPersonidentitetError extends Error {
     constructor(message: string, cause?: unknown) {
         super(message, { cause });
@@ -83,11 +87,13 @@ export function kanoniskPersonidentitetQuery(ident?: string | null) {
                     return data;
                 },
                 { notFoundValue: [] },
-            );
+            ).catch((error: unknown) => {
+                // En tilgangsfeil håndteres som andre tilgangsfeil i appene, og pakkes derfor ikke inn.
+                if (error instanceof TilgangsFeilError) throw error;
+                throw new KanoniskPersonidentitetError(FEIL_I_BIDRAG_PERSON, error);
+            });
             if (personidenter.length === 0) {
-                throw new KanoniskPersonidentitetError(
-                    "PDL kjenner ikke identen, så identene til personen kan ikke hentes",
-                );
+                throw new KanoniskPersonidentitetError(IDENT_UKJENT_I_PDL);
             }
             return tilIdentitet(ident, personidenter);
         },

@@ -1,5 +1,5 @@
 import type { Bidragssak } from "@bidrag/api/BidragReskontroApi";
-import { PersonNavn } from "@bidrag/common";
+import { IdentitetFeilgrense, PersonNavn } from "@bidrag/common";
 import { BodyLong, Heading, VStack } from "@navikt/ds-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { hentInnkrevingssakPaPerson } from "~/api/query/reskontro.query.ts";
@@ -44,7 +44,7 @@ export default function SumPrSakPage({ params }: Route.ComponentProps) {
             <Heading size={"medium"}>
                 Sum pr sak for <PersonNavn ident={fnr} />
             </Heading>
-            {renderSaker()}
+            <IdentitetFeilgrense>{renderSaker()}</IdentitetFeilgrense>
         </VStack>
     );
 }
