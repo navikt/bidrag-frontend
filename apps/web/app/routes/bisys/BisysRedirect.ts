@@ -25,6 +25,9 @@ export async function loader({ params, request }: { params: { target: string }; 
 
     const url = new URL(request.url);
     const destination = new URL(BISYS_PATHS[target], env.BISYS_URL);
+    // Bisys holder enhet i sesjonen. Struts binder `enhet` til et `EnhetDO`-felt (f.eks. i
+    // Brukeroversikt, og i VelgEnhet etter ny innlogging) og gir "Teknisk feil" for alle verdier.
+    url.searchParams.delete("enhet");
     destination.search = url.searchParams.toString();
 
     return redirect(destination.toString());
