@@ -13,6 +13,20 @@ type MockOptions = {
     personOverrides?: Record<string, Record<string, unknown>>;
 };
 
+/** Åpner søskenflokkene før en test velger barn eller redigerer reell mottaker. */
+export async function åpneSøskenflokker(component: Locator) {
+    const søskenflokker = component.getByRole("region", { name: "Søskenflokker" });
+    const lukkedeFlokker = søskenflokker.getByRole("button", { expanded: false });
+    const henterBarn = component.getByText("Henter barn...", { exact: true });
+    await expect(søskenflokker).toBeAttached();
+    await expect(henterBarn).toHaveCount(0);
+    for (const flokk of (await lukkedeFlokker.all()).reverse()) {
+        await flokk.click();
+    }
+    await expect(lukkedeFlokker).toHaveCount(0);
+    await component.page().mouse.move(0, 0);
+}
+
 export async function mockOpprettSakApi(page: Page, options: MockOptions = {}) {
     const requests: { create?: Record<string, unknown>; unit: Record<string, unknown>[] } = { unit: [] };
     await mockPersonOgRelasjoner(page, {
@@ -61,9 +75,11 @@ export async function expectNoAxeViolations(
     component: Locator,
     { tillattBrudd = [] }: { tillattBrudd?: GodtattBrudd[] } = {},
 ) {
-    const rootId = await component.getAttribute("id");
+    const dialog = page.getByRole("dialog");
+    const analyseområde = (await dialog.count()) === 1 ? dialog : component;
+    const rootId = await analyseområde.getAttribute("id");
     const result = await new AxeBuilder({ page })
-        .include(`#${rootId ?? "root"}`)
+        .include(rootId ? `#${rootId}` : (await dialog.count()) === 1 ? "dialog, [role='dialog']" : "#root")
         .withTags(["wcag2a", "wcag2aa"])
         .analyze();
 

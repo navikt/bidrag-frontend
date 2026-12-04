@@ -1,10 +1,11 @@
 import { TilgangsFeilError } from "@bidrag/api";
 import { Alert, VStack } from "@navikt/ds-react";
-import type { AxiosError } from "axios";
-import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
+import axios, { type AxiosError } from "axios";
+import { type MouseEvent, type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { useFormContext } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { gåTilBisys } from "../../felles/bisys-lenker";
+import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { useNyOpprettSakModal } from "../start/opprettSakModalContext";
 import OpprettSakSideknapper, { type Redirectmål } from "./OpprettSakSideknapper";
@@ -17,22 +18,20 @@ type Props = {
     harEksisterendeSak?: boolean;
 };
 
-function feilmeldingTekst(error: Props["error"]) {
+export function feilmeldingTekst(error: Error | null | undefined) {
     if (error instanceof TilgangsFeilError) return error.message;
-    return error?.response?.data || "Kunne ikke opprette sak";
+    if (axios.isAxiosError<string>(error) && typeof error.response?.data === "string") {
+        return error.response.data;
+    }
+    return "Kunne ikke opprette sak";
 }
 
 function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redirectmål: RefObject<Redirectmål>) {
     const navigate = useNavigate();
     const { onOpprettet } = useOpprettSakStart();
-    const onOpprettetRef = useRef(onOpprettet);
-    onOpprettetRef.current = onOpprettet;
-
-    useEffect(() => {
-        if (!saksnummer) return;
-
-        if (onOpprettetRef.current) {
-            onOpprettetRef.current(saksnummer);
+    const gåVidere = useEffectEvent((saksnummer: string) => {
+        if (onOpprettet) {
+            onOpprettet(saksnummer);
         } else if (redirectmål.current === "sak") {
             gåTilBisys("sak", saksnummer);
         } else if (redirectmål.current === "soknad") {
@@ -40,28 +39,21 @@ function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redi
         } else {
             void navigate(`/sak/${encodeURIComponent(saksnummer)}/saksroller`, { replace: true });
         }
-    }, [saksnummer, navigate, redirectmål]);
+    });
+
+    useEffect(() => {
+        if (saksnummer) gåVidere(saksnummer);
+    }, [saksnummer]);
 }
 
 function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, harEksisterendeSak }: Props) {
     const afterSubmitRedirect = useRef<Redirectmål>(null);
-    const [blockedError, setBlockedError] = useState<string | null>(null);
     const form = useFormContext();
     const { onAvbryt, onOpprettet } = useOpprettSakStart();
     const modal = useNyOpprettSakModal();
+    const { visForsøk } = useInnsendingsvisning();
 
     useRedirectEtterOpprettelse(saksnummer, afterSubmitRedirect);
-
-    useEffect(() => {
-        if (!blocked) {
-            setBlockedError(null);
-        }
-    }, [blocked]);
-
-    useEffect(() => {
-        const abonnement = form.watch(() => setBlockedError(null));
-        return () => abonnement.unsubscribe();
-    }, [form]);
 
     const velgHandling = (event: MouseEvent<HTMLButtonElement>, handling: Redirectmål) => {
         if (isLoading || saksnummer) {
@@ -69,22 +61,23 @@ function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, har
             return;
         }
         if (blocked) {
+            visForsøk();
             event.preventDefault();
             void form.trigger();
-            setBlockedError(
-                harEksisterendeSak
-                    ? "Kan ikke opprette saken. Det finnes allerede en sak mellom disse partene med samme roller. Åpne saken i varselet over, eller endre en av partene."
-                    : "Kan ikke opprette saken ennå. Kontroller feltene og meldingene over.",
-            );
+            if (harEksisterendeSak) {
+                const varsel = event.currentTarget.form?.querySelector<HTMLElement>("[data-eksisterende-sak-varsel]");
+                varsel?.scrollIntoView({ behavior: "smooth", block: "center" });
+                varsel?.focus();
+            }
             return;
         }
-        setBlockedError(null);
+        visForsøk();
         afterSubmitRedirect.current = handling;
     };
 
     useModalSubmit(modal?.setSubmit, isLoading, saksnummer, velgHandling);
 
-    return { blockedError, afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal };
+    return { afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal };
 }
 
 function useModalSubmit(
@@ -114,26 +107,30 @@ export default function SubmitButtons({
     harEksisterendeSak,
 }: Props) {
     const errorRef = useRef<HTMLDivElement>(null);
-    const { blockedError, afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
+    const { visBareFeil } = useInnsendingsvisning();
+    const { afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
         blocked,
         isLoading,
         saksnummer,
         harEksisterendeSak,
     });
-    const visFeil = Boolean(error || blockedError);
+    const visFeil = !visBareFeil && Boolean(error);
 
-    useEffect(() => {
-        if (visFeil && errorRef.current) {
-            errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-            errorRef.current.focus();
-        }
-    }, [error, blockedError]);
+    useEffect(
+        function visInnsendingsfeil() {
+            if (visFeil && errorRef.current) {
+                errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+                errorRef.current.focus();
+            }
+        },
+        [visFeil, error],
+    );
 
     return (
         <VStack gap="space-8">
             {visFeil && (
                 <Alert variant="error" size="small" ref={errorRef} tabIndex={-1}>
-                    {blockedError ?? feilmeldingTekst(error)}
+                    {feilmeldingTekst(error)}
                 </Alert>
             )}
             {saksnummer ? (
