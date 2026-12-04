@@ -43,7 +43,7 @@ function OpprettSakForPerson({
         () => ({ ident, rolle, initialForelder, eierfogd }),
         [ident, rolle, initialForelder, eierfogd],
     );
-    const startrolle = (person && tilPartRolle(rolle, beregnAlderForPerson(person))) ?? valgtRolle;
+    const startrolle = (person ? tilPartRolle(rolle, beregnAlderForPerson(person)) : null) ?? valgtRolle;
     const { venterPåForelder, forelder } = useMedsendtForelder(ident, initialForelder, startrolle);
     const start = useMemo(
         () =>
