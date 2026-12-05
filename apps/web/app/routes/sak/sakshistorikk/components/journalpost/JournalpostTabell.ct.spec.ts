@@ -209,6 +209,8 @@ test.describe("JournalpostTabell", () => {
         await mockSak(page);
         for (const story of [STORY_BLANDET, STORY_LANG_BESKRIVELSE]) {
             const component = await mount(story);
+            // Tabellen vises først når identene til personene er hentet.
+            await expect(component.getByRole("columnheader", { name: "Enhet" })).toBeVisible();
             const overskrifter = await component.locator("thead th").allTextContents();
             const enhet = overskrifter.indexOf("Enhet");
             expect(enhet).toBeGreaterThan(0);

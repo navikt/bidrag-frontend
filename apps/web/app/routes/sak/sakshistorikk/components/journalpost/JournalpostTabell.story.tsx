@@ -4,6 +4,7 @@ import { BidragCommonsProviderMock } from "@bidrag/common/playwright/testing/Bid
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
+import { Suspense, useState } from "react";
 import { MemoryRouter } from "react-router";
 import JournalpostTabell from "./JournalpostTabell";
 
@@ -102,14 +103,17 @@ const farskapUtelukkedeJournalposter: JournalpostDto[] = [
 ];
 
 function StoryWrapper({ children }: PropsWithChildren) {
-    const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
-    });
+    // Samme klient ved hver rendring, ellers starter et Suspense-oppslag på nytt i det uendelige.
+    const [queryClient] = useState(
+        () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }),
+    );
 
     return (
         <MemoryRouter>
             <QueryClientProvider client={queryClient}>
-                <BidragCommonsProviderMock>{children}</BidragCommonsProviderMock>
+                <BidragCommonsProviderMock>
+                    <Suspense fallback={null}>{children}</Suspense>
+                </BidragCommonsProviderMock>
             </QueryClientProvider>
         </MemoryRouter>
     );
