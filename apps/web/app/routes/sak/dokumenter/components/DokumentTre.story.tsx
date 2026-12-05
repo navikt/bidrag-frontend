@@ -1,10 +1,7 @@
 import type { JournalpostDto } from "@bidrag/api/BidragDokumentApi";
 import { DokumentStatusDto, JournalpostStatus } from "@bidrag/api/BidragDokumentApi";
-import { BidragCommonsProviderMock } from "@bidrag/common/playwright/testing/BidragCommonsProviderMock.tsx";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Suspense, useState } from "react";
-import { MemoryRouter } from "react-router";
+import { StoryRamme } from "@bidrag/common/playwright/testing/StoryRamme.tsx";
 import { DokumentTre } from "./DokumentTre";
 import { useDokumentState } from "./hooks/useDokumentState";
 
@@ -61,21 +58,8 @@ function ListeMedValg() {
     );
 }
 
-export const ListeMedVedlegg = () => {
-    // Samme klient ved hver rendring, ellers starter et Suspense-oppslag på nytt i det uendelige.
-    const [queryClient] = useState(
-        () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }),
-    );
-
-    return (
-        <MemoryRouter>
-            <QueryClientProvider client={queryClient}>
-                <BidragCommonsProviderMock>
-                    <Suspense fallback={null}>
-                        <ListeMedValg />
-                    </Suspense>
-                </BidragCommonsProviderMock>
-            </QueryClientProvider>
-        </MemoryRouter>
-    );
-};
+export const ListeMedVedlegg = () => (
+    <StoryRamme>
+        <ListeMedValg />
+    </StoryRamme>
+);

@@ -1,5 +1,5 @@
 import type { MottakerAdresseTo } from "@bidrag/api/BidragForsendelseApi";
-import { erSammePerson, IdentitetFeilgrense, IdentUtils, ObjectUtils } from "@bidrag/common";
+import { IdentitetFeilgrense, IdentUtils, ObjectUtils } from "@bidrag/common";
 import { PencilIcon as Edit, MagnifyingGlassIcon, PersonIcon, PersonPencilIcon } from "@navikt/aksel-icons";
 import { Alert, Button, Heading, Loader, Panel, Tabs, TextField } from "@navikt/ds-react";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import MottakerInfo from "../../docs/Mottaker.mdx";
 import { useHentRoller, useKanoniskPersonidentitetUtenSuspense } from "../../hooks/useForsendelseApi";
 import { useHentSamhandlerEllerPersonForIdent } from "../../hooks/usePersonApi";
 import { hasOnlyNullValues } from "../../utils/ObjectUtils";
+import { finnRolleForPerson } from "./finnRolleForPerson";
 import {
     type MottakerFormProps,
     type OpprettForsendelseFormProps,
@@ -40,7 +41,7 @@ function MottakerSelectInnhold() {
     const gjelderIdent: string = useWatch<OpprettForsendelseFormProps>({ name: "gjelderIdent" }) as string;
     // Saken kan ha rollen lagret på en tidligere ident for samme person.
     const gjelderIdentitet = useKanoniskPersonidentitetUtenSuspense(gjelderIdent);
-    const gjelder = roller.find((rolle) => erSammePerson(gjelderIdentitet, rolle.ident));
+    const gjelder = finnRolleForPerson(roller, gjelderIdentitet);
     const [selectedRadioOption, setSelectedRadioOption] = useState<RADIO_OPTIONS>("SAMME_SOM_GJELDER");
     const selectedTabOption = useRef<RADIO_OPTIONS>(selectedRadioOption);
 
@@ -167,7 +168,7 @@ function MottakerNavnOgAdresse() {
     // Personoppslaget gir gjeldende ident, mens saken kan ha rollen lagret på en tidligere ident.
     const mottakerIdentitet = useKanoniskPersonidentitetUtenSuspense(data?.ident);
     function hentRolle() {
-        return roller.find((rolle) => erSammePerson(mottakerIdentitet, rolle.ident))?.rolleType;
+        return finnRolleForPerson(roller, mottakerIdentitet)?.rolleType;
     }
 
     useEffect(() => {

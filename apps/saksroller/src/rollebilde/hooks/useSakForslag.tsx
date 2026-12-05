@@ -43,9 +43,13 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
         Boolean(sak && kjentForelder),
     );
 
-    function prosesserMotpartRelasjon() {
+    function manglerGrunnlagForForslag() {
         // Uten identene kan et barn som allerede er i saken på en tidligere ident, bli foreslått som nytt.
-        if (!sak || !motpartRelasjon || !kjentForelder || lasterIdenter) {
+        return !sak || !motpartRelasjon || !kjentForelder || lasterIdenter;
+    }
+
+    function prosesserMotpartRelasjon() {
+        if (manglerGrunnlagForForslag() || !motpartRelasjon) {
             setMuligeAndreForeldre([]);
             setMuligeBarnPerMotpart(new Map());
             return;

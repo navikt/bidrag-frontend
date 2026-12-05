@@ -2,7 +2,7 @@ import type { RolleDto } from "@bidrag/api/SakApi";
 import { erSammePerson, kanoniskPersonidentitetQuery } from "@bidrag/common";
 import { useQuery } from "@tanstack/react-query";
 
-export function hentIdentFraRolle(rolle: RolleDto): string | undefined {
+function hentIdentFraRolle(rolle: RolleDto): string | undefined {
     if ("fodselsnummer" in rolle && typeof rolle.fodselsnummer === "string") return rolle.fodselsnummer;
     if ("aktorId" in rolle && typeof rolle.aktorId === "string") return rolle.aktorId;
     if ("ident" in rolle && typeof rolle.ident === "string") return rolle.ident;

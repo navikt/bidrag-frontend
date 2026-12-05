@@ -1,11 +1,7 @@
 import type { JournalpostDto } from "@bidrag/api/BidragDokumentApi";
 import { DokumentStatusDto, JournalpostStatus, Kanal } from "@bidrag/api/BidragDokumentApi";
-import { BidragCommonsProviderMock } from "@bidrag/common/playwright/testing/BidragCommonsProviderMock.tsx";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { PropsWithChildren } from "react";
-import { Suspense, useState } from "react";
-import { MemoryRouter } from "react-router";
+import { StoryRamme } from "@bidrag/common/playwright/testing/StoryRamme.tsx";
 import JournalpostTabell from "./JournalpostTabell";
 
 const saksnummer = "2024/1234";
@@ -102,23 +98,6 @@ const farskapUtelukkedeJournalposter: JournalpostDto[] = [
     }),
 ];
 
-function StoryWrapper({ children }: PropsWithChildren) {
-    // Samme klient ved hver rendring, ellers starter et Suspense-oppslag på nytt i det uendelige.
-    const [queryClient] = useState(
-        () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }),
-    );
-
-    return (
-        <MemoryRouter>
-            <QueryClientProvider client={queryClient}>
-                <BidragCommonsProviderMock>
-                    <Suspense fallback={null}>{children}</Suspense>
-                </BidragCommonsProviderMock>
-            </QueryClientProvider>
-        </MemoryRouter>
-    );
-}
-
 function Scenario({
     data = journalposter,
     farskapData = [],
@@ -127,13 +106,13 @@ function Scenario({
     farskapData?: JournalpostDto[];
 }) {
     return (
-        <StoryWrapper>
+        <StoryRamme>
             <JournalpostTabell
                 saksnummer={saksnummer}
                 journalposter={data}
                 farskapUtelukkedeJournalposter={farskapData}
             />
-        </StoryWrapper>
+        </StoryRamme>
     );
 }
 
