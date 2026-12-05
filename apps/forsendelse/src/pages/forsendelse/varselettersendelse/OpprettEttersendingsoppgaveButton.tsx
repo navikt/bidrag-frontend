@@ -1,4 +1,4 @@
-import { dateToDDMMYYYYString, kanoniskPersonidentitetQuery } from "@bidrag/common";
+import { dateToDDMMYYYYString, IdentitetFeilgrense, kanoniskPersonidentitetQuery } from "@bidrag/common";
 import {
     PlusCircleIcon as AddCircle,
     FloppydiskIcon,
@@ -53,12 +53,21 @@ export const ettersendingsformPrefiks = "ettersendingsoppgave";
 const navAnnenSkjema = "VANL";
 
 export default function OpprettEttersendelseOppgaveButton() {
+    return (
+        <IdentitetFeilgrense>
+            <OpprettEttersendelseOppgaveInnhold />
+        </IdentitetFeilgrense>
+    );
+}
+
+function OpprettEttersendelseOppgaveInnhold() {
     const [isOpen, setIsOpen] = useState(false);
     const forsendelse = useHentForsendelseQuery();
     const mottakerIdent = forsendelse.mottaker?.ident;
     const gjelder = useQuery({
         ...kanoniskPersonidentitetQuery(forsendelse.gjelderIdent),
         enabled: !!forsendelse.gjelderIdent && !!mottakerIdent && forsendelse.gjelderIdent !== mottakerIdent,
+        throwOnError: true,
     });
 
     if (!mottakerErGjelder(forsendelse.gjelderIdent, mottakerIdent, gjelder.data)) return;
