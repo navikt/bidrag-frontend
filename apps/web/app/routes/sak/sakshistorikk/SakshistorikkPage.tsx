@@ -1,3 +1,4 @@
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { Alert, Box, Loader, VStack } from "@navikt/ds-react";
 import type { ReactNode } from "react";
 import { useFinnHendelserForSak, useHentFarskapUtelukkedeJournalposter, useHentJournalposter } from "~/api/useApi.ts";
@@ -58,11 +59,13 @@ function JournalpostSeksjon({ saksnummer }: { saksnummer: string }) {
     }
 
     return (
-        <JournalpostTabell
-            saksnummer={saksnummer}
-            journalposter={journalposter ?? []}
-            farskapUtelukkedeJournalposter={farskapUtelukkedeJournalposter ?? []}
-        />
+        <IdentitetFeilgrense>
+            <JournalpostTabell
+                saksnummer={saksnummer}
+                journalposter={journalposter ?? []}
+                farskapUtelukkedeJournalposter={farskapUtelukkedeJournalposter ?? []}
+            />
+        </IdentitetFeilgrense>
     );
 }
 

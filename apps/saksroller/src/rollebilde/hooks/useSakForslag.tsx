@@ -5,6 +5,7 @@ import { Rolletype } from "@bidrag/api/SakApi";
 import { SecureLoggerService } from "@bidrag/common";
 import { useEffect, useState } from "react";
 import { useHentPersonMotpartBarnRelasjon } from "../../api/person.api";
+import { useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
 import { beregnSakForslag } from "../beregninger/sak-forslag.ts";
 
 type SakForslag = {
@@ -26,6 +27,11 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
     const barnIdenterKey = barnIdenter.join(",");
 
     const kjentForelder = bp || bm;
+    const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus([
+        ...barnIdenter,
+        bp?.fodselsnummer,
+        bm?.fodselsnummer,
+    ]);
     const ukjentForelder = bp ? !bm : !bp;
 
     const {
@@ -37,8 +43,13 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
         Boolean(sak && kjentForelder),
     );
 
+    function manglerGrunnlagForForslag() {
+        // Uten identene kan et barn som allerede er i saken på en tidligere ident, bli foreslått som nytt.
+        return !sak || !motpartRelasjon || !kjentForelder || lasterIdenter;
+    }
+
     function prosesserMotpartRelasjon() {
-        if (!sak || !motpartRelasjon || !kjentForelder) {
+        if (manglerGrunnlagForForslag() || !motpartRelasjon) {
             setMuligeAndreForeldre([]);
             setMuligeBarnPerMotpart(new Map());
             return;
@@ -52,6 +63,7 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
                     barnIdenter,
                     ukjentForelder,
                     andreForelderIdent: kjentForelder === bp ? bm?.fodselsnummer : bp?.fodselsnummer,
+                    sammePerson,
                 });
 
             setMuligeAndreForeldre(nyeMuligeAndreForeldre);
@@ -74,12 +86,14 @@ export function useSakForslag({ sak }: { sak: BidragssakDto | undefined }): SakF
         barnIdenterKey,
         bp?.fodselsnummer,
         bm?.fodselsnummer,
+        sammePerson,
+        lasterIdenter,
     ]);
 
     return {
         muligeBarnPerMotpart,
         muligeAndreForeldre,
-        isLoading,
+        isLoading: isLoading || lasterIdenter,
         feil: feil || (error ? "Kunne ikke hente data" : null),
     };
 }

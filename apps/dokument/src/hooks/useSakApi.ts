@@ -1,5 +1,6 @@
 import type { EnhetDto } from "@bidrag/api/OrganisasjonApi";
 import { type BidragssakDto, Rolletype } from "@bidrag/api/SakApi";
+import { KanoniskPersonidentitet } from "@bidrag/common";
 import { type QueryClient, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { SAK_API } from "../api/api";
@@ -78,11 +79,15 @@ export const SakQueryFunctions = {
 export const useHentSakerPerson = () => {
     const gjelder = useHentGjelder();
     const queryClient = useQueryClient();
-    const { data: saker, isLoading } = useQuery({
+    const {
+        data: saker,
+        isLoading,
+        isError,
+    } = useQuery({
         ...SakQueryFunctions.hentSakerForPerson(gjelder, queryClient),
     });
 
-    return { saker, isLoading };
+    return { saker, isLoading, isError };
 };
 export const useHentSakerForJournalpost = () => {
     const journalpost = useHentJournalpost();
@@ -241,8 +246,16 @@ async function hentSakerForJournalpost(
     const sortedSaker = SakMapper.sortBySaksnummer(saker);
 
     const enhetsInfo = await hentSakerEnhetsInfo(saker, queryClient);
+    const personIdenter = await hentAlleIdenter(person?.ident, queryClient);
 
-    return SakMapper.mapSakerForPerson(sortedSaker, person, enhetsInfo, journalpost.sakstilknytninger);
+    return SakMapper.mapSakerForPerson(sortedSaker, person, enhetsInfo, journalpost.sakstilknytninger, personIdenter);
+}
+
+/** Alle identer til personen, også historiske, slik at rollen finnes uansett hvilken ident saken er koblet mot. */
+async function hentAlleIdenter(ident: string, queryClient: QueryClient): Promise<string[]> {
+    if (isEmpty(ident)) return [];
+    const identitet = await KanoniskPersonidentitet.builder(queryClient).ident(ident).build();
+    return [...identitet.alle];
 }
 async function hentSakerEnhetsInfo(saker: Sak[], queryClient: QueryClient): Promise<EnhetDto[]> {
     const eierfogdList = Array.from(
@@ -284,8 +297,9 @@ async function mapSakerForPerson(person: Person, queryClient: QueryClient) {
     const sakerPerson = await hentSakerForPerson(person.ident, queryClient);
     const sortedSaker = SakMapper.sortBySaksnummer(sakerPerson);
     const enhetsInfo = await hentSakerEnhetsInfo(sakerPerson, queryClient);
+    const personIdenter = await hentAlleIdenter(person.ident, queryClient);
 
-    return SakMapper.mapSakerForPerson(sortedSaker, person, enhetsInfo);
+    return SakMapper.mapSakerForPerson(sortedSaker, person, enhetsInfo, [], personIdenter);
 }
 function updateRollerRMWithPerson(roller: InternalRolleDto[], queryClient?: QueryClient) {
     return Promise.all([

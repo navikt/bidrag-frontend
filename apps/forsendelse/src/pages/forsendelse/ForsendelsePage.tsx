@@ -1,5 +1,6 @@
 import "./ForsendelsePage.css";
 
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { Alert, BodyShort, Heading, HGrid, Loader, Page, VStack } from "@navikt/ds-react";
 import { useIsMutating } from "@tanstack/react-query";
 import { type PropsWithChildren, Suspense, useEffect } from "react";
@@ -59,8 +60,10 @@ function ForsendelseView() {
                     <ForsendelseTittel />
                     <div className={"w-max"}>
                         <VStack gap={{ xs: "space-16", md: "space-16", lg: "space-12" }}>
-                            <Gjelder />
-                            <Mottaker />
+                            <IdentitetFeilgrense>
+                                <Gjelder />
+                                <Mottaker />
+                            </IdentitetFeilgrense>
                         </VStack>
                         <VStack gap={{ xs: "space-16", md: "space-16", lg: "space-8" }}>
                             <ForsendelseDetaljer />
@@ -82,7 +85,9 @@ function ForsendelseView() {
                         </div>
 
                         <DokumenterTable />
-                        <OpprettEttersendelseOppgaveButton />
+                        <IdentitetFeilgrense>
+                            <OpprettEttersendelseOppgaveButton />
+                        </IdentitetFeilgrense>
                     </div>
                     <div className={"mt-10"}>
                         <ValidationErrorSummary />

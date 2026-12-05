@@ -242,4 +242,26 @@ describe("beregnEksisterendeSakSjekk", () => {
 
         expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
     });
+
+    it("finner sak der bidragspliktig er lagret på en tidligere ident", () => {
+        const tidligereIdent = "41111111111";
+        const sak = lagSak("2400001", [
+            lagRolle(tidligereIdent, Rolletype.BP),
+            lagRolle(bidragsmottakerIdent, Rolletype.BM),
+            lagRolle(barnIdent, Rolletype.BA),
+        ]);
+
+        const resultat = beregnEksisterendeSakSjekk({
+            partISaken,
+            motpart,
+            skalHente: true,
+            isLoading: false,
+            error: null,
+            sakForPartISaken: [sak],
+            sammePerson: (lagret, annen) =>
+                lagret === annen || (lagret === tidligereIdent && annen === bidragspliktigIdent),
+        });
+
+        expect(resultat.eksisterendeSak).toBe(sak);
+    });
 });

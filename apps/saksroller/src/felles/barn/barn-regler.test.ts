@@ -29,4 +29,14 @@ describe("validerNyttBarn", () => {
             /kan ikke legges til\. Maks alder er 24 år\.$/,
         );
     });
+
+    it("avviser barn som er i saken med en tidligere ident", () => {
+        const tidligereIdent = "52041512345";
+        expect(
+            validerNyttBarn(barn, {
+                identerISaken: [tidligereIdent],
+                sammePerson: (lagret, annen) => lagret === tidligereIdent && annen === barn.ident,
+            }),
+        ).toBe("Test Barn (12041512345) er allerede lagt til i saken");
+    });
 });
