@@ -65,6 +65,10 @@ interface BarnDetaljerOpprettFFProps {
 const getDefaultRevurderingsdatoNesteMaaned = (søktFomDato: Date | string) =>
     addMonthsIgnoreDay(maxOfDate(søktFomDato, new Date()), 1);
 
+// Måneden etter neste måned må kunne velges, fordi revurderingen skal gjelde fra måneden etter siste forfall etter at partene er varslet
+const getSenesteRevurderingsdato = (søktFomDato: Date | string) =>
+    addMonthsIgnoreDay(getDefaultRevurderingsdatoNesteMaaned(søktFomDato), 1);
+
 const erDefaultRevurderingsdato = (søktFomDato: Date | string, dato?: Date) => {
     if (!dato) {
         return true;
@@ -106,7 +110,7 @@ function BarnRevurderingsMonthPicker({
                 onChange={handleMonthChange}
                 defaultSelected={aktivDato}
                 fromDate={dateOrNull(søktFomDato) ?? undefined}
-                toDate={addMonthsIgnoreDay(maxOfDate(søktFomDato, new Date()), 1)}
+                toDate={getSenesteRevurderingsdato(søktFomDato)}
                 inputFormat="dd.MM.yyyy"
                 size="small"
             />
@@ -321,7 +325,7 @@ function EndreRevurderingsdatoMonthPicker({
                     onChange={handleMonthChange}
                     defaultSelected={aktivDato}
                     fromDate={dateOrNull(søktFomDato) ?? undefined}
-                    toDate={addMonthsIgnoreDay(maxOfDate(søktFomDato, new Date()), 1)}
+                    toDate={getSenesteRevurderingsdato(søktFomDato)}
                     inputFormat="dd.MM.yyyy"
                     size="small"
                     disabled={disabled}
