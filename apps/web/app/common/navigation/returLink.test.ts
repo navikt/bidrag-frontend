@@ -23,14 +23,6 @@ describe("byggHref", () => {
         expect(href).toBe("/sak/123?sessionState=abc");
     });
 
-    it("legger ikke til enhet på oppgavelisten, selv når URL-en har den", () => {
-        const href = byggHref(
-            { sti: "/bisys/oppgaveliste", params: undefined },
-            new URLSearchParams("enhet=4806&sessionState=abc"),
-        );
-        expect(href).toBe("/bisys/oppgaveliste?sessionState=abc");
-    });
-
     it("legger ikke til enhet på oppgavelisten, selv når den finnes i sesjonslagringen", () => {
         const lagring = new Map([["bisys.enhet", "4806"]]);
         vi.stubGlobal("window", {
@@ -46,6 +38,14 @@ describe("byggHref", () => {
             vi.unstubAllGlobals();
         }
     });
+
+    it("returveien fra sum per sak gir brukeroversikten i Bisys uten enhet", () => {
+        const mål = finnStandardReturMål("/bruker/obfuskert-person/sumprsak", { brukerid: "obfuskert-person" });
+        expect(mål && byggHref(mål, new URLSearchParams("enhet=4806&sessionState=abc"))).toBe(
+            "/bisys/brukeroversikt?ident=obfuskert-person&sessionState=abc",
+        );
+    });
+
     it("returveien fra journalsiden gir oppgavelisten uten enhet, selv når URL-en har den", () => {
         for (const path of ["/journal/456", "/journalpost/456"]) {
             const mål = finnStandardReturMål(path, {});
