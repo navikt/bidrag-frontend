@@ -16,7 +16,7 @@ export function useHentSakMedPersoninfo(saksnummer: string): SakMedPersoninfo {
     const { data: sak, refetch, dataUpdatedAt } = useHentSakSuspense(saksnummer);
 
     const sakIdenter = useMemo(() => {
-        return sak.roller.flatMap((r) => (r.fodselsnummer ? [r.fodselsnummer] : []));
+        return sak.roller.flatMap((rolle) => (rolle.fodselsnummer ? [rolle.fodselsnummer] : []));
     }, [sak]);
 
     const personQueries = useHentFlerePersoninformasjonSuspense(sakIdenter, sakIdenter.length > 0);
