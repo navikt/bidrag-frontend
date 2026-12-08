@@ -147,7 +147,7 @@ export const OverstyrFatteVedtakRevurderingSwitch = ({
                     <BodyShort size="small">{renderInfoText()}</BodyShort>
                 </InfoCard.Content>
             </InfoCard>
-            <Box background="neutral-soft" padding="space-8" className="mb-4 mt-4">
+            <Box background="neutral-soft" padding="space-8" borderRadius="8" className="mb-4 mt-4">
                 <Switch checked={overstyrtFatteVedtak} readOnly={erLesemodus} onChange={handleToggle} size="small">
                     {skalFatteVedtakForRevurderingsbarn
                         ? "Overstyr beregningen: Jeg vil ikke fatte vedtak for revurderingsbarna"
