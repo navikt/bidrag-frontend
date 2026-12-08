@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 type SamhandlerData = {
     ident: string;
     navn: string;
+    mottakertype: "PERSON" | "SAMHANDLER";
 } | null;
 
 type SamhandlerContext = {
@@ -35,6 +36,7 @@ export function useSakvisningSamhandlerHandling() {
         setSamhandlerData({
             ident: reellMottaker?.samhandlerId ?? reellMottaker?.offentligId ?? "",
             navn: reellMottaker?.navn ?? "",
+            mottakertype: reellMottaker?.samhandlerId ? "SAMHANDLER" : "PERSON",
         });
     }, []);
 

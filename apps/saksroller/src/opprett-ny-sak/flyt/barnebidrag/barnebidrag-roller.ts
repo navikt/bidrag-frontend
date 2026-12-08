@@ -25,18 +25,16 @@ export function rollerEtterValg(
     roller: BarnebidragForelderRolle[],
     rolle: ForelderPartRolle,
     person: PersonDto,
-    forslag: PersonDto[],
 ): BarnebidragForelderRolle[] {
     const type = rolle === "bidragspliktig" ? "BP" : "BM";
     const motsattType = type === "BP" ? "BM" : "BP";
     const valgt = roller.find((r) => r.type === type);
+    if (valgt?.erKjent === true && valgt.ident === person.ident) return roller;
     const andre = roller.find((r) => r.type === motsattType);
     const andreEtterValg = andre?.ident === person.ident ? valgt : andre;
-    const gjenstående = forslag.filter((f) => f.ident !== person.ident);
-    const fyllUt = andreEtterValg?.erKjent === undefined && gjenstående.length === 1;
     const oppdaterte = new Map<string, Partial<ForelderPart>>([
         [type, tilPart(person)],
-        [motsattType, fyllUt ? tilPart(gjenstående[0] as PersonDto) : utenType(andreEtterValg)],
+        [motsattType, utenType(andreEtterValg)],
     ]);
     return roller.map((rolle) => ({ ...rolle, ...oppdaterte.get(rolle.type) }));
 }
