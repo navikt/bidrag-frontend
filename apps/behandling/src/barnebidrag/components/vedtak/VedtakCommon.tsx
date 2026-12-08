@@ -9,8 +9,8 @@ import {
     Vedtakstype,
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { dateToDDMMYYYYString, deductDays, PersonNavnIdent, RolleTag, RolleTypeAbbreviation } from "@bidrag/common";
-import { ExternalLinkIcon } from "@navikt/aksel-icons";
-import { Alert, BodyShort, Button, Checkbox, Heading, HStack, Link, Modal, Switch, Table } from "@navikt/ds-react";
+import { ExternalLinkIcon, InformationSquareIcon } from "@navikt/aksel-icons";
+import {BodyLong, BodyShort, Button, Checkbox, Heading, HStack, InfoCard, Link, LocalAlert, Modal, Switch, Table, VStack} from "@navikt/ds-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { VedtakstidspunktDisplay } from "../../../common/components/VedtakstidspunktDisplay";
@@ -250,11 +250,15 @@ export const GammelVersjonAvBeregningVarsel = () => {
     const { bidragBeregningV2, isAdminEnabled } = useFeatureToogle();
     if (!lesemodus && isAdminEnabled && !bidragBeregningV2 && beregning.resultat?.resultatBarn?.length === 1) {
         return (
-            <Alert variant="info" size="small">
-                <Heading size="xsmall">Eldre versjon av beregning</Heading>
-                Eldre versjon av beregningen er brukt. Beregningen tar ikke hensyn til forholdsmessig fordeling når
-                flere barn er med i beregningen.
-            </Alert>
+            <InfoCard data-color="info" size="small">
+                <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
+                    <InfoCard.Title as="h3">Eldre versjon av beregning</InfoCard.Title>
+                </InfoCard.Header>
+                <InfoCard.Content>
+                    Eldre versjon av beregningen er brukt. Beregningen tar ikke hensyn til forholdsmessig fordeling når
+                    flere barn er med i beregningen.
+                </InfoCard.Content>
+            </InfoCard>
         );
     }
 };
@@ -263,12 +267,12 @@ export const KanFatteVedtakVarsel = () => {
     const kanFatteVedtakBegrunnelse = beregning?.resultat?.kanFatteVedtakBegrunnelse;
     if (kanFatteVedtakBegrunnelse === undefined) return null;
     return (
-        <Alert variant="warning" size="small">
-            <Heading size="xsmall">Kan ikke fatte vedtak</Heading>
-            <BodyShort size="small" className="w-max">
-                {kanFatteVedtakBegrunnelse}
-            </BodyShort>
-        </Alert>
+        <LocalAlert status="warning" size="small">
+            <LocalAlert.Header>
+                <LocalAlert.Title as="h3">Kan ikke fatte vedtak</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>{kanFatteVedtakBegrunnelse}</LocalAlert.Content>
+        </LocalAlert>
     );
 };
 
@@ -277,11 +281,15 @@ export const ForholdsmessigFordelingVarsel = () => {
     const { bidragBeregningV2, bidragFlereBarn } = useFeatureToogle();
     if (bidragFlereBarn && !bidragBeregningV2 && beregning.resultat?.resultatBarn?.length > 1) {
         return (
-            <Alert variant="info" size="small">
-                <Heading size="xsmall">Ufullstendig beregning</Heading>
-                Eldre versjon av beregningen er brukt. Beregningen tar ikke hensyn til forholdsmessig fordeling når
-                flere barn er med i beregningen.
-            </Alert>
+            <InfoCard data-color="info" size="small">
+                <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
+                    <InfoCard.Title as="h3">Ufullstendig beregning</InfoCard.Title>
+                </InfoCard.Header>
+                <InfoCard.Content>
+                    Eldre versjon av beregningen er brukt. Beregningen tar ikke hensyn til forholdsmessig fordeling når
+                    flere barn er med i beregningen.
+                </InfoCard.Content>
+            </InfoCard>
         );
     }
     if (!bidragBeregningV2 || !bidragFlereBarn) return null;
@@ -294,17 +302,41 @@ export const ForholdsmessigFordelingVarsel = () => {
     const enPeriodeHarSlåttUtTilFFPgaRedusertEvne = beregning?.resultat?.perioderSlåttUtTilFF?.some(
         (b) => !b.erEvneJustertNedTil25ProsentAvInntekt,
     );
-    if (!minstEnPeriodeHarSlåttUtTilFF) return null;
+    if (
+        !minstEnPeriodeHarSlåttUtTilFF ||
+        !(enPeriodeHarSlåttUtTilFFPga25Prosent || enPeriodeHarSlåttUtTilFFPgaRedusertEvne)
+    ) {
+        return null;
+    }
+
     return (
-        <Alert variant="info" size="small">
-            <Heading size="xsmall">Forholdsmessig fordeling</Heading>
-            <BodyShort size="small" className="w-max">
-                {enPeriodeHarSlåttUtTilFFPga25Prosent
-                    ? "BPs totale andel av U overstiger 25% av inntekten. Bidraget er derfor forholdsmessig fordelt i minst en av periodene"
-                    : enPeriodeHarSlåttUtTilFFPgaRedusertEvne &&
-                      "BP har ikke full bidragsevne. Bidraget er derfor forholdsmessig fordelt i minst en av periodene"}
-            </BodyShort>
-        </Alert>
+        <InfoCard data-color="info" size="small">
+            <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
+                <InfoCard.Title as="h3">Forholdsmessig fordeling er utløst i en av periodene</InfoCard.Title>
+            </InfoCard.Header>
+            <InfoCard.Content>
+                <VStack gap="space-24">
+                    <BodyLong size="small">
+                        {enPeriodeHarSlåttUtTilFFPga25Prosent
+                            ? "BPs totale andel av U overstiger 25 % av inntekten. Bidraget er derfor forholdsmessig fordelt i minst en av periodene. "
+                            : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk. "}
+                        Vurder om bidragspliktiges andel av underholdskostnaden (U) gir grunnlag for å fatte vedtak for
+                        revurderingsbarn.
+                    </BodyLong>
+                    <BodyLong size="small">
+                        <strong>
+                            Sjekk «siste periode med beregnet bidrag for søknadsbarn», og kontroller at vi har hjemmel
+                            til å endre bidraget for revurderingsbarna på vedtakstidspunktet.
+                        </strong>
+                    </BodyLong>
+                    <BodyLong size="small">
+                        For at det skal bli FF må BPs totale andel av U (nytt beregnet bidrag for søknadsbarn (A) og det
+                        som løper for revurderingsbarn + samværsfradrag) være høyere enn bidragsevnen i siste periode
+                        for søknadsbarnet.
+                    </BodyLong>
+                </VStack>
+            </InfoCard.Content>
+        </InfoCard>
     );
 };
 
@@ -316,12 +348,16 @@ export const SaksreskontroPåminnelseVarsel = () => {
     if (forholdsmessigFordeling == null || !harFlereSaksnummer) return null;
 
     return (
-        <Alert variant="info" size="small">
-            <Heading size="xsmall">Lagre saksreskontro</Heading>
-            <BodyShort size="small" className="w-max">
-                {"Husk å lagre saksreskontro og beløpshistorikk før vedtak fattes."}
-            </BodyShort>
-        </Alert>
+        <InfoCard data-color="info" size="small">
+            <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
+                <InfoCard.Title as="h3">Lagre saksreskontro</InfoCard.Title>
+            </InfoCard.Header>
+            <InfoCard.Content>
+                <BodyShort size="small" className="w-max">
+                    {"Husk å lagre saksreskontro og beløpshistorikk før vedtak fattes."}
+                </BodyShort>
+            </InfoCard.Content>
+        </InfoCard>
     );
 };
 export const VedtakResultatBarn = ({ barn }: { barn: ResultatRolle }) => (
@@ -512,11 +548,15 @@ export const OpprettParagraf35cCheckbox = ({
 export const VedtakUgyldigBeregning = ({ resultat }: { resultat?: UgyldigBeregningDto }) => {
     if (!resultat) return null;
     return (
-        <Alert variant="warning" size="small" className="mb-2">
-            <Heading size="small">{resultat.tittel}</Heading>
-            <BodyShort size="small">Kan ikke fatte vedtak</BodyShort>
-            <BodyShort size="small">{resultat.begrunnelse}</BodyShort>
-        </Alert>
+        <LocalAlert status="warning" size="small" className="mb-2">
+            <LocalAlert.Header>
+                <LocalAlert.Title as="h3">{resultat.tittel}</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>
+                <BodyShort size="small">Kan ikke fatte vedtak</BodyShort>
+                <BodyShort size="small">{resultat.begrunnelse}</BodyShort>
+            </LocalAlert.Content>
+        </LocalAlert>
     );
 };
 export const VelgManuellVedtakModal = ({
@@ -649,8 +689,7 @@ export const VedtakTableBody = ({
         );
         if (perioderMedSammeVedtak.length < 2) return true;
         const førstePeriode = findPeriodWithLowestFom(perioderMedSammeVedtak);
-        if (førstePeriode.periode.fom === periode.periode.fom) return true;
-        return false;
+        return førstePeriode.periode.fom === periode.periode.fom;
     }
 
     function renderTable(periode: ResultatBarnebidragsberegningPeriodeDto) {
