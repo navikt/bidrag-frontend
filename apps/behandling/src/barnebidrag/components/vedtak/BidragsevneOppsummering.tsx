@@ -13,9 +13,11 @@ import { CalculatorIcon } from "@navikt/aksel-icons";
 import { InfoCard, List } from "@navikt/ds-react";
 import { formatterBeløpForBeregning } from "../../../utils/number-utils";
 
+type Barn = Pick<ResultatRolle, "erRevurderingsbarn" | "ident">;
+
 type Fordeling = Pick<ForholdsmessigFordelingBidragTilFordeling, "sumBidragTilFordeling"> & {
     bidragTilFordelingAlle: (Pick<ForholdsmessigFordelingBidragTilFordelingBarn, "erSøknadsbarn"> & {
-        barn: Pick<ResultatRolle, "erRevurderingsbarn">;
+        barn: Barn;
         beregnetBidrag?: Pick<
             BeregnetBidragBarnDto,
             "løpendeBeløp" | "samværsfradrag" | "valutakode" | "valutakurs"
@@ -35,7 +37,7 @@ type Periode = Pick<ResultatBarnebidragsberegningPeriodeDto, "periode" | "erOpph
     } | null;
 };
 
-type ResultatBarn = { barn: Pick<ResultatRolle, "erRevurderingsbarn">; perioder: Periode[] };
+type ResultatBarn = { barn: Barn; perioder: Periode[] };
 
 export function BidragsevneOppsummering({ resultatBarn }: { resultatBarn: ResultatBarn[] }) {
     const oppsummering = hentOppsummering(resultatBarn);
@@ -75,14 +77,16 @@ function hentOppsummering(resultatBarn: ResultatBarn[]) {
     const åpneRevurderingsperioder = revurderingsbarn
         .flatMap(({ perioder }) => perioder)
         .filter(({ periode, erOpphør }) => periode.til == null && !erOpphør);
+    const hentSumMedHistoriskeBidrag = (periode: Periode) =>
+        hentSumLøpendeBidragForRevurderingsbarn(periode, revurderingsbarn);
 
     // Revurderingsbarn kan mangle egne resultatperioder selv om deres løpende bidrag er med i siste søknadsperiode.
     return (
-        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, hentSumLøpendeBidragForRevurderingsbarn) ??
+        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, hentSumMedHistoriskeBidrag) ??
         hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, ({ periode }) =>
             hentSumFraRevurderingsperioder(revurderingsbarn, periode.fom),
         ) ??
-        hentOppsummeringForNyestePeriode(søknadsperioder, hentSumLøpendeBidragForRevurderingsbarn, "til")
+        hentOppsummeringForNyestePeriode(søknadsperioder, hentSumMedHistoriskeBidrag, "til")
     );
 }
 
@@ -126,7 +130,10 @@ function hentSumAndelAvU({ beregningsdetaljer }: Periode) {
         : beregningFordelingAvBidrag.sumBidragTilFordeling;
 }
 
-function hentSumLøpendeBidragForRevurderingsbarn({ beregningsdetaljer }: Periode) {
+function hentSumLøpendeBidragForRevurderingsbarn(
+    { beregningsdetaljer, periode }: Periode,
+    revurderingsbarn: ResultatBarn[],
+) {
     const fordeling = beregningsdetaljer?.forholdsmessigFordeling;
     const grunnlag = fordeling?.beregningFordelingAvBidragSjekkEvnesprekk ?? fordeling?.beregningFordelingAvBidrag;
     const løpendeBidrag = grunnlag?.bidragTilFordelingAlle.filter(
@@ -135,26 +142,36 @@ function hentSumLøpendeBidragForRevurderingsbarn({ beregningsdetaljer }: Period
     if (!løpendeBidrag?.length) return null;
 
     let sum = 0;
-    for (const { beregnetBidrag } of løpendeBidrag) {
-        if (!beregnetBidrag) return null;
+    const barnMedHistoriskeBidrag = new Set<string>();
+    for (const { barn, beregnetBidrag } of løpendeBidrag) {
+        if (barn.ident == null || !beregnetBidrag) return null;
         const { løpendeBeløp, samværsfradrag, valutakode, valutakurs } = beregnetBidrag;
         if (valutakode !== Valutakode.NOK && !(valutakurs > 0)) return null;
 
         // Kursen er fra bidragets valuta til NOK. Samværsfradraget er allerede i NOK.
         sum += (valutakode === Valutakode.NOK ? løpendeBeløp : løpendeBeløp * valutakurs) + samværsfradrag;
+        barnMedHistoriskeBidrag.add(barn.ident);
     }
-    return sum;
+
+    const sumFraResten = hentSumFraRevurderingsperioder(revurderingsbarn, periode.fom, barnMedHistoriskeBidrag);
+    return sumFraResten == null ? null : sum + sumFraResten;
 }
 
-function hentSumFraRevurderingsperioder(revurderingsbarn: ResultatBarn[], måned: string) {
+function hentSumFraRevurderingsperioder(
+    revurderingsbarn: ResultatBarn[],
+    måned: string,
+    barnMedHistoriskeBidrag?: ReadonlySet<string>,
+) {
     let sum = 0;
-    for (const { perioder } of revurderingsbarn) {
+    for (const { barn, perioder } of revurderingsbarn) {
+        if (barn.ident != null && barnMedHistoriskeBidrag?.has(barn.ident)) continue;
         if (perioder.length === 0) return null;
 
         const aktivPeriode = perioder.find(
             ({ periode }) => periode.fom <= måned && (periode.til == null || måned < periode.til),
         );
         if (!aktivPeriode || aktivPeriode.erOpphør) continue;
+        if (barnMedHistoriskeBidrag && barn.ident == null) return null;
 
         const { beregningsdetaljer, samværsfradrag } = aktivPeriode;
         const løpendeBidrag =

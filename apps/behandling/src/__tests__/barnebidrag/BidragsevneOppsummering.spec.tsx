@@ -23,13 +23,13 @@ const periode = (fom: string, beregningsdetaljer: Detaljer, til?: string): Perio
     beregningsdetaljer,
 });
 
-const barn = (perioder: Periode[], erRevurderingsbarn = false): ResultatBarn => ({
-    barn: { erRevurderingsbarn },
+const barn = (perioder: Periode[], erRevurderingsbarn = false, ident = "r1"): ResultatBarn => ({
+    barn: { erRevurderingsbarn, ident },
     perioder,
 });
 
-const løpendeRevurderingsbidrag = (løpendeBeløp: number, samværsfradrag: number): Fordelingsbarn => ({
-    barn: { erRevurderingsbarn: true },
+const løpendeRevurderingsbidrag = (løpendeBeløp: number, samværsfradrag: number, ident = "r1"): Fordelingsbarn => ({
+    barn: { erRevurderingsbarn: true, ident },
     erSøknadsbarn: false,
     beregnetBidrag: { løpendeBeløp, samværsfradrag, valutakode: Valutakode.NOK, valutakurs: 1 },
 });
@@ -105,7 +105,7 @@ describe("BidragsevneOppsummering", () => {
                     bidragTilFordelingAlle: [
                         løpendeRevurderingsbidrag(2000, 500),
                         {
-                            ...løpendeRevurderingsbidrag(0, 0),
+                            ...løpendeRevurderingsbidrag(0, 0, "r2"),
                             beregnetBidrag: {
                                 løpendeBeløp: 85,
                                 samværsfradrag: 150,
@@ -120,12 +120,36 @@ describe("BidragsevneOppsummering", () => {
         });
         const html = render([
             barn([periode("2026-07", detaljer(6000), "2026-10")]),
-            barn([revurdering], true),
+            barn([revurdering], true, "r2"),
             barn([revurdering], true),
         ]);
 
         expect(html).toContain("underholdskostnaden (U) er 3 500 kr.");
         expect(html).toContain("BPs bidragsevne er 11 000 kr.");
+    });
+
+    it("supplerer historiske R-bidrag med løpende beløp fra perioden til et nyberegnet R-barn", () => {
+        const nyberegnetPeriode = {
+            ...periode("2026-11", {
+                ...detaljer(9999, 11000),
+                endringUnderGrense: { løpendeBidragBeløp: 1500 },
+                forholdsmessigFordeling: {
+                    beregningFordelingAvBidrag: {
+                        sumBidragTilFordeling: 9999,
+                        bidragTilFordelingAlle: [
+                            løpendeRevurderingsbidrag(2000, 500),
+                            { ...løpendeRevurderingsbidrag(7000, 0, "r2"), erSøknadsbarn: true },
+                        ],
+                    },
+                },
+            }),
+            samværsfradrag: 300,
+        };
+
+        expect(render([barn([], true), barn([nyberegnetPeriode], true, "r2")])).toContain(
+            "underholdskostnaden (U) er 4 300 kr.",
+        );
+        expect(render([barn([], true), barn([nyberegnetPeriode], true, "r2"), barn([], true, "r3")])).toBe("");
     });
 
     it("bruker løpende bidrag fra R-periodene når siste periode ikke har historiske fordelingsrader", () => {
