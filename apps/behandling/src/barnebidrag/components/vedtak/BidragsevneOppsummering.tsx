@@ -1,26 +1,36 @@
-import type {
-    DelberegningBidragsevneDto,
-    ForholdsmessigFordelingBidragTilFordeling,
-    ForholdsmessigFordelingBidragTilFordelingBarn,
-    ResultatBarnebidragsberegningPeriodeDto,
-    ResultatRolle,
+import {
+    type BeregnetBidragBarnDto,
+    type DelberegningBidragsevneDto,
+    type DelberegningEndringSjekkGrensePeriode,
+    type ForholdsmessigFordelingBidragTilFordeling,
+    type ForholdsmessigFordelingBidragTilFordelingBarn,
+    type ResultatBarnebidragsberegningPeriodeDto,
+    type ResultatRolle,
+    type SluttberegningBarnebidrag2,
+    Valutakode,
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { CalculatorIcon } from "@navikt/aksel-icons";
 import { InfoCard, List } from "@navikt/ds-react";
 import { formatterBeløpForBeregning } from "../../../utils/number-utils";
 
-type Fordelingstotal = Pick<ForholdsmessigFordelingBidragTilFordeling, "sumBidragTilFordeling">;
+type Fordeling = Pick<ForholdsmessigFordelingBidragTilFordeling, "sumBidragTilFordeling"> & {
+    bidragTilFordelingAlle: (Pick<ForholdsmessigFordelingBidragTilFordelingBarn, "erSøknadsbarn"> & {
+        barn: Pick<ResultatRolle, "erRevurderingsbarn">;
+        beregnetBidrag?: Pick<
+            BeregnetBidragBarnDto,
+            "løpendeBeløp" | "samværsfradrag" | "valutakode" | "valutakurs"
+        > | null;
+    })[];
+};
 
-type Periode = Pick<ResultatBarnebidragsberegningPeriodeDto, "periode" | "løperBidrag" | "erOpphør"> & {
+type Periode = Pick<ResultatBarnebidragsberegningPeriodeDto, "periode" | "erOpphør" | "samværsfradrag"> & {
     beregningsdetaljer?: {
         delberegningBidragsevne?: Pick<DelberegningBidragsevneDto, "bidragsevne" | "sumInntekt25Prosent"> | null;
+        endringUnderGrense?: Pick<DelberegningEndringSjekkGrensePeriode, "løpendeBidragBeløp"> | null;
+        sluttberegning?: Pick<SluttberegningBarnebidrag2, "løpendeBidrag"> | null;
         forholdsmessigFordeling?: {
-            beregningFordelingAvBidragSjekkEvnesprekk?: Fordelingstotal | null;
-            beregningFordelingAvBidrag: Fordelingstotal & {
-                bidragTilFordelingAlle: (Pick<ForholdsmessigFordelingBidragTilFordelingBarn, "erSøknadsbarn"> & {
-                    barn: Pick<ResultatRolle, "erRevurderingsbarn">;
-                })[];
-            };
+            beregningFordelingAvBidragSjekkEvnesprekk?: Fordeling | null;
+            beregningFordelingAvBidrag: Fordeling;
         } | null;
     } | null;
 };
@@ -52,33 +62,59 @@ export function BidragsevneOppsummering({ resultatBarn }: { resultatBarn: Result
 }
 
 function hentOppsummering(resultatBarn: ResultatBarn[]) {
-    // Totalen for siste løpende søknadsperiode dekker alle løpende søknadsbarn.
-    const løpendePerioder = resultatBarn
+    const søknadsperioder = resultatBarn
         .filter(({ barn }) => !barn.erRevurderingsbarn)
         .flatMap(({ perioder }) => perioder)
-        .filter(({ periode, løperBidrag, erOpphør }) => periode.til == null && løperBidrag && !erOpphør)
-        .sort((a, b) => b.periode.fom.localeCompare(a.periode.fom));
-    // Eldre perioder kan ha andre beløp og er ikke et alternativ hvis tall mangler.
-    const nyesteMåned = løpendePerioder[0]?.periode.fom;
-    const nyestePeriode = løpendePerioder.find(
-        ({ periode, beregningsdetaljer }) => periode.fom === nyesteMåned && beregningsdetaljer?.delberegningBidragsevne,
+        .filter(({ erOpphør }) => !erOpphør);
+    const åpneSøknadsperioder = søknadsperioder.filter(({ periode }) => periode.til == null);
+    if (åpneSøknadsperioder.length > 0) {
+        return hentOppsummeringForNyestePeriode(åpneSøknadsperioder, hentSumAndelAvU);
+    }
+
+    const revurderingsbarn = resultatBarn.filter(({ barn }) => barn.erRevurderingsbarn);
+    const åpneRevurderingsperioder = revurderingsbarn
+        .flatMap(({ perioder }) => perioder)
+        .filter(({ periode, erOpphør }) => periode.til == null && !erOpphør);
+
+    // Revurderingsbarn kan mangle egne resultatperioder selv om deres løpende bidrag er med i siste søknadsperiode.
+    return (
+        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, hentSumLøpendeBidragForRevurderingsbarn) ??
+        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, ({ periode }) =>
+            hentSumFraRevurderingsperioder(revurderingsbarn, periode.fom),
+        ) ??
+        hentOppsummeringForNyestePeriode(søknadsperioder, hentSumLøpendeBidragForRevurderingsbarn, "til")
     );
-    if (!nyestePeriode) return null;
+}
 
-    const evne = nyestePeriode.beregningsdetaljer?.delberegningBidragsevne;
-    const sumAndelAvU = hentSumAndelAvU(nyestePeriode);
-    if (!evne || sumAndelAvU == null) return null;
+function hentOppsummeringForNyestePeriode(
+    perioder: Periode[],
+    hentSum: (periode: Periode) => number | null,
+    månedsfelt: "fom" | "til" = "fom",
+) {
+    const sorterMåned = ({ periode }: Periode) => periode[månedsfelt] ?? "";
+    const sortertePerioder = perioder.toSorted((a, b) => sorterMåned(b).localeCompare(sorterMåned(a)));
+    const nyesteMåned = sortertePerioder[0] && sorterMåned(sortertePerioder[0]);
+    for (const periode of sortertePerioder) {
+        if (sorterMåned(periode) !== nyesteMåned) break;
 
-    return {
-        sumAndelAvU,
-        bidragsevne: Math.min(evne.bidragsevne, evne.sumInntekt25Prosent),
-    };
+        const evne = periode.beregningsdetaljer?.delberegningBidragsevne;
+        if (!evne) continue;
+
+        const sumAndelAvU = hentSum(periode);
+        if (sumAndelAvU == null) continue;
+
+        return {
+            sumAndelAvU,
+            bidragsevne: Math.min(evne.bidragsevne, evne.sumInntekt25Prosent),
+        };
+    }
+
+    return null;
 }
 
 function hentSumAndelAvU({ beregningsdetaljer }: Periode) {
     const fordeling = beregningsdetaljer?.forholdsmessigFordeling;
     if (!fordeling) return null;
-    // Evnesprekksjekken bygger på løpende bidrag for revurderingsbarn, ikke nyberegnede beløp.
     const sumVedEvnesprekk = fordeling.beregningFordelingAvBidragSjekkEvnesprekk?.sumBidragTilFordeling;
     if (sumVedEvnesprekk != null) return sumVedEvnesprekk;
 
@@ -88,4 +124,45 @@ function hentSumAndelAvU({ beregningsdetaljer }: Periode) {
     )
         ? null
         : beregningFordelingAvBidrag.sumBidragTilFordeling;
+}
+
+function hentSumLøpendeBidragForRevurderingsbarn({ beregningsdetaljer }: Periode) {
+    const fordeling = beregningsdetaljer?.forholdsmessigFordeling;
+    const grunnlag = fordeling?.beregningFordelingAvBidragSjekkEvnesprekk ?? fordeling?.beregningFordelingAvBidrag;
+    const løpendeBidrag = grunnlag?.bidragTilFordelingAlle.filter(
+        ({ barn, erSøknadsbarn }) => barn.erRevurderingsbarn && !erSøknadsbarn,
+    );
+    if (!løpendeBidrag?.length) return null;
+
+    let sum = 0;
+    for (const { beregnetBidrag } of løpendeBidrag) {
+        if (!beregnetBidrag) return null;
+        const { løpendeBeløp, samværsfradrag, valutakode, valutakurs } = beregnetBidrag;
+        if (valutakode !== Valutakode.NOK && !(valutakurs > 0)) return null;
+
+        // Løpende beløp er i original valuta, mens samværsfradraget allerede er omregnet til NOK.
+        sum += (valutakode === Valutakode.NOK ? løpendeBeløp : løpendeBeløp / valutakurs) + samværsfradrag;
+    }
+    return sum;
+}
+
+function hentSumFraRevurderingsperioder(revurderingsbarn: ResultatBarn[], måned: string) {
+    let sum = 0;
+    for (const { perioder } of revurderingsbarn) {
+        if (perioder.length === 0) return null;
+
+        const aktivPeriode = perioder.find(
+            ({ periode }) => periode.fom <= måned && (periode.til == null || måned < periode.til),
+        );
+        if (!aktivPeriode || aktivPeriode.erOpphør) continue;
+
+        const { beregningsdetaljer, samværsfradrag } = aktivPeriode;
+        const løpendeBidrag =
+            beregningsdetaljer?.endringUnderGrense?.løpendeBidragBeløp ??
+            beregningsdetaljer?.sluttberegning?.løpendeBidrag;
+        if (løpendeBidrag == null) return null;
+
+        sum += løpendeBidrag + samværsfradrag;
+    }
+    return sum;
 }

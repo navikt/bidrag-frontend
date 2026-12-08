@@ -29,7 +29,6 @@ import {
     GammelVersjonAvBeregningVarsel,
     GrunnlagFraVedtakButton,
     NesteIndeksår,
-    SaksreskontroPåminnelseVarsel,
     VedtakProvider,
     VedtakResultatBarn,
     VedtakTableBody,
@@ -51,6 +50,7 @@ const Vedtak = () => {
     const beregning = useGetBeregningBidrag(false).data;
     const isBeregningError = queryClient.getQueryState(QueryKeys.beregnBarnebidrag(false))?.status === "error";
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
+    const resultatBarn = beregning?.resultat?.resultatBarn;
     const [fatteVedtakRevurderingsbarn, setFatteVedtakRevurderingsbarn] = useState<FatteVedtakRevurderingsbarn>();
     const [erRevurderingsbarnOverstyringUgyldig, setErRevurderingsbarnOverstyringUgyldig] = useState(false);
 
@@ -99,12 +99,10 @@ const Vedtak = () => {
                 <VedtakUgyldigBeregning resultat={beregning?.resultat?.ugyldigBeregning} />
                 <VedtakResultat />
                 <GebyrOppsummering />
-                <SaksreskontroPåminnelseVarsel />
-                {/* Forrige resultat kan ligge i cachen under ny beregning eller etter en feil. */}
-                {!isFetching && !isBeregningError && !beregning?.feil && beregning?.resultat?.resultatBarn && (
-                    <BidragsevneOppsummering resultatBarn={beregning.resultat.resultatBarn} />
-                )}
             </div>
+            {!isFetching && !isBeregningError && !beregning?.feil && resultatBarn && (
+                <BidragsevneOppsummering resultatBarn={resultatBarn} />
+            )}
 
             {kanViseFatteVedtakKnapp && !isFetching && (
                 <OverstyrFatteVedtakRevurderingSwitch

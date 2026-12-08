@@ -354,26 +354,6 @@ export const ForholdsmessigFordelingVarsel = () => {
     );
 };
 
-export const SaksreskontroPåminnelseVarsel = () => {
-    const { forholdsmessigFordeling, roller } = useGetBehandlingV2();
-    const harFlereSaksnummer = Array.from(new Set(roller.map((rolle) => rolle.saksnummer))).length > 1;
-
-    // Vises bare for FF med flere saker
-    if (forholdsmessigFordeling == null || !harFlereSaksnummer) return null;
-
-    return (
-        <InfoCard data-color="info" size="small">
-            <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
-                <InfoCard.Title as="h3">Lagre saksreskontro</InfoCard.Title>
-            </InfoCard.Header>
-            <InfoCard.Content>
-                <BodyShort size="small" className="w-max">
-                    {"Husk å lagre saksreskontro og beløpshistorikk før vedtak fattes."}
-                </BodyShort>
-            </InfoCard.Content>
-        </InfoCard>
-    );
-};
 export const VedtakResultatBarn = ({ barn }: { barn: ResultatRolle }) => (
     <div className="my-4 flex items-center gap-x-2">
         <RolleTag
