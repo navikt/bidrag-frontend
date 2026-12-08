@@ -10,7 +10,21 @@ import {
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { dateToDDMMYYYYString, deductDays, PersonNavnIdent, RolleTag, RolleTypeAbbreviation } from "@bidrag/common";
 import { ExternalLinkIcon, InformationSquareIcon } from "@navikt/aksel-icons";
-import {BodyLong, BodyShort, Button, Checkbox, Heading, HStack, InfoCard, Link, LocalAlert, Modal, Switch, Table, VStack} from "@navikt/ds-react";
+import {
+    BodyLong,
+    BodyShort,
+    Button,
+    Checkbox,
+    Heading,
+    HStack,
+    InfoCard,
+    Link,
+    LocalAlert,
+    Modal,
+    Switch,
+    Table,
+    VStack,
+} from "@navikt/ds-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { VedtakstidspunktDisplay } from "../../../common/components/VedtakstidspunktDisplay";
