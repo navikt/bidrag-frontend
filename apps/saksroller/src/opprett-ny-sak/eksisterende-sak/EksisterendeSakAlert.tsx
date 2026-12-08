@@ -8,9 +8,15 @@ type Props = {
     eksisterendeSak: BidragssakDto;
     partISakenNavn: string;
     motpartNavn?: string;
+    etterForsøk?: boolean;
 };
 
-export default function EksisterendeSakAlert({ eksisterendeSak, partISakenNavn, motpartNavn }: Props) {
+export default function EksisterendeSakAlert({
+    eksisterendeSak,
+    partISakenNavn,
+    motpartNavn,
+    etterForsøk = false,
+}: Props) {
     const alertRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -21,14 +27,15 @@ export default function EksisterendeSakAlert({ eksisterendeSak, partISakenNavn, 
     }, []);
 
     return (
-        <Alert variant="error" size="small" ref={alertRef} tabIndex={-1}>
+        <Alert variant="error" size="small" role="alert" ref={alertRef} tabIndex={-1} data-eksisterende-sak-varsel>
             <Heading level="3" size="xsmall" spacing>
-                Eksisterende sak funnet
+                {etterForsøk ? "Saken kan ikke opprettes" : "Eksisterende sak funnet"}
             </Heading>
             <BodyShort size="small" spacing>
                 Det finnes allerede en sak (saksnr:{" "}
                 <Link
                     data-color="accent"
+                    aria-label={`Åpne sak ${eksisterendeSak.saksnummer} i Bisys`}
                     href="#"
                     onClick={(e) => {
                         e.preventDefault();
@@ -38,9 +45,14 @@ export default function EksisterendeSakAlert({ eksisterendeSak, partISakenNavn, 
                     <span className="saksnr">{eksisterendeSak.saksnummer}</span> <ExternalLinkIcon aria-hidden />
                 </Link>
                 ) mellom <strong className="personnavn">{partISakenNavn}</strong> og{" "}
-                <strong className="personnavn">{motpartNavn || "ukjent motpart"}</strong> med samme roller. Du kan ikke
-                opprette en ny sak med identiske parter og roller.
+                <strong className="personnavn">{motpartNavn || "ukjent motpart"}</strong>. Du kan ikke opprette en ny
+                sak med de samme personene som BP og BM. Åpne den eksisterende saken for å kontrollere rollene.
             </BodyShort>
+            {eksisterendeSak.roller.some((rolle) => rolle.type === "BA") && (
+                <BodyShort size="small">
+                    Sjekken gjelder BP og BM, ikke om det valgte barnet allerede er registrert i saken.
+                </BodyShort>
+            )}
         </Alert>
     );
 }

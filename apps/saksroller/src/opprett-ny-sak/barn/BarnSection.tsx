@@ -1,21 +1,30 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import { Alert, Tag } from "@navikt/ds-react";
+import { Alert, InlineMessage, Tag } from "@navikt/ds-react";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { alderForBarn, tilBarn, validerNyttBarn } from "../../felles/barn/barn-regler";
 import { LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
+import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
+import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { type Barnkurv, type BarnMedAlder, BarnMedAlderSchema } from "../skjema/opprett-sak-schema";
 import SkjemaSeksjon from "../skjema/SkjemaSeksjon";
 import BarnkurvListe from "./BarnkurvListe";
+import { useBarnkurverMedSøsken } from "./useBarnkurverMedSøsken";
+import { useFjernBarnUtenforKurver } from "./useFjernBarnUtenforKurver";
 
 interface BarnSectionProps<T extends { valgteBarn: BarnMedAlder[] }> {
     form: UseFormReturn<T>;
     barnkurver?: Barnkurv[];
+    manuellTittel?: string;
     reellMottakerRegel: ReellMottakerRegel;
     onKurvByttet?: (kurv: Barnkurv | null) => void;
+    onBarnValgEndret?: (kurver: Barnkurv[]) => void;
     beskrivelse?: string;
     maksEttBarn?: boolean;
+    lasterKurver?: boolean;
+    advarsler?: string[];
+    onLeggTilBarn?: (person: PersonDto, signal: AbortSignal) => Promise<boolean>;
 }
 
 type BarnForm = UseFormReturn<{ valgteBarn: BarnMedAlder[] }>;
@@ -23,47 +32,28 @@ type BarnForm = UseFormReturn<{ valgteBarn: BarnMedAlder[] }>;
 export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
     form,
     barnkurver = [],
+    manuellTittel,
     reellMottakerRegel,
     onKurvByttet,
+    onBarnValgEndret,
     beskrivelse,
     maksEttBarn = false,
+    lasterKurver = false,
+    advarsler = [],
+    onLeggTilBarn,
 }: BarnSectionProps<T>) {
     const barnForm = form as unknown as BarnForm;
     const valgteBarn = barnForm.watch("valgteBarn");
-
-    const [visSøk, setVisSøk] = useState(false);
-    const søk = useBarnSøk({
-        valider: (person) => {
-            const feil = validerNyttBarn(person, {
-                identerISaken: barnForm.getValues("valgteBarn").map((barn) => barn.ident),
-                identerIForslag: barnkurver.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)),
-            });
-            if (feil) throw new Error(feil);
-            return alderForBarn(person);
-        },
-        onLeggTil: ({ person }) => {
-            leggTilBarnManuelt(person);
-            søk.lukk();
-        },
-        onLukk: () => setVisSøk(false),
+    const søsken = useBarnkurverMedSøsken(barnkurver, valgteBarn, !!onLeggTilBarn);
+    const synligeBarnkurver = søsken.barnkurver;
+    const laster = lasterKurver || søsken.laster;
+    useFjernBarnUtenforKurver(barnForm, synligeBarnkurver, laster, !onLeggTilBarn);
+    const { låstStartbarn, søk, visSøk, åpneSøk } = useLeggTilBarn({
+        barnForm,
+        synligeBarnkurver,
+        maksEttBarn,
+        onLeggTilBarn,
     });
-
-    const leggTilBarnManuelt = (person: PersonDto) => {
-        const barnValidation = BarnMedAlderSchema.safeParse({ ...tilBarn(person), manuellLagtTil: true });
-
-        if (!barnValidation.success) {
-            throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
-        }
-
-        const valgteBarn = maksEttBarn
-            ? [barnValidation.data]
-            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
-        barnForm.setValue("valgteBarn", valgteBarn, {
-            shouldValidate: form.formState.isSubmitted,
-            shouldDirty: true,
-            shouldTouch: true,
-        });
-    };
 
     return (
         <SkjemaSeksjon
@@ -75,21 +65,110 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
                 </Tag>
             }
         >
+            <SøskenoppslagFeilet feilet={søsken.feil} />
             <BarnkurvListe
-                barnkurver={barnkurver}
+                barnkurver={synligeBarnkurver}
+                laster={laster}
+                manuellTittel={manuellTittel}
                 form={barnForm}
                 reellMottakerRegel={reellMottakerRegel}
                 onKurvByttet={onKurvByttet}
+                onBarnValgEndret={onBarnValgEndret}
                 maksEttBarn={maksEttBarn}
+                enSøskenflokk={!!onLeggTilBarn}
             />
 
-            <LeggTilBarnSøk søk={søk} visSøk={visSøk} onÅpne={() => setVisSøk(true)} />
+            {!låstStartbarn && <LeggTilBarnSøk søk={søk} visSøk={visSøk} onÅpne={åpneSøk} />}
 
-            {valgteBarn.length === 0 && form.formState.errors.valgteBarn && (
-                <Alert variant="error" size="small">
-                    {String(form.formState.errors.valgteBarn.message ?? "")}
-                </Alert>
-            )}
+            <Advarsler advarsler={advarsler} />
+            <ManglerBarnFeil antallValgt={valgteBarn.length} melding={barnForm.formState.errors.valgteBarn?.message} />
         </SkjemaSeksjon>
+    );
+}
+
+function useLeggTilBarn({
+    barnForm,
+    synligeBarnkurver,
+    maksEttBarn,
+    onLeggTilBarn,
+}: {
+    barnForm: BarnForm;
+    synligeBarnkurver: Barnkurv[];
+    maksEttBarn: boolean;
+    onLeggTilBarn?: BarnSectionProps<{ valgteBarn: BarnMedAlder[] }>["onLeggTilBarn"];
+}) {
+    const { låstIdent, partISaken } = useOpprettSakStart();
+    const erBarnSomStartperson = partISaken?.rolle === "barn_under_18" || partISaken?.rolle === "barn_over_18";
+    const låstStartbarn = !!onLeggTilBarn && !!låstIdent && erBarnSomStartperson;
+    const [visSøk, setVisSøk] = useState(false);
+
+    const leggTilBarnManuelt = (person: PersonDto) => {
+        const barnValidation = BarnMedAlderSchema.safeParse({ ...tilBarn(person), manuellLagtTil: true });
+        if (!barnValidation.success) {
+            throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
+        }
+        const valgteBarn = maksEttBarn
+            ? [barnValidation.data]
+            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
+        barnForm.setValue("valgteBarn", valgteBarn, {
+            shouldValidate: barnForm.formState.isSubmitted,
+            shouldDirty: true,
+            shouldTouch: true,
+        });
+    };
+
+    const leggTil = async (person: PersonDto, signal: AbortSignal) => {
+        if (!onLeggTilBarn) {
+            leggTilBarnManuelt(person);
+            return true;
+        }
+        return onLeggTilBarn(person, signal);
+    };
+
+    const søk = useBarnSøk({
+        valider: (person) => {
+            const feil = validerNyttBarn(person, {
+                identerISaken: barnForm.getValues("valgteBarn").map((barn) => barn.ident),
+                identerIForslag: synligeBarnkurver.flatMap((kurv) => kurv.barn.map((barn) => barn.ident)),
+            });
+            if (feil) throw new Error(feil);
+            return alderForBarn(person);
+        },
+        onLeggTil: async ({ person }, signal) => {
+            if (låstStartbarn) return;
+            if (await leggTil(person, signal)) søk.lukk();
+        },
+        onLukk: () => setVisSøk(false),
+    });
+
+    return { låstStartbarn, søk, visSøk, åpneSøk: () => setVisSøk(true) };
+}
+
+function SøskenoppslagFeilet({ feilet }: { feilet: boolean }) {
+    const { visBareFeil } = useInnsendingsvisning();
+    if (visBareFeil || !feilet) return null;
+    return (
+        <Alert variant="warning" size="small">
+            Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
+        </Alert>
+    );
+}
+
+function Advarsler({ advarsler }: { advarsler: string[] }) {
+    const { visBareFeil } = useInnsendingsvisning();
+    if (visBareFeil) return null;
+    return advarsler.map((melding) => (
+        <InlineMessage key={melding} status="warning" size="small">
+            <span className="personinfo">{melding}</span>
+        </InlineMessage>
+    ));
+}
+
+function ManglerBarnFeil({ antallValgt, melding }: { antallValgt: number; melding?: string }) {
+    if (antallValgt > 0 || melding === undefined) return null;
+    return (
+        <Alert variant="error" size="small">
+            {melding}
+        </Alert>
     );
 }

@@ -1,7 +1,7 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import { describe, expect, it } from "vitest";
 import type { Rolle } from "../../felles/sakvisning-schema";
-import { finnDuplikatForelderFeil } from "./forelder-regler";
+import { erNyForeldrerolle, finnDuplikatForelderFeil, fjernForeldrerolle } from "./forelder-regler";
 
 const person: PersonDto = {
     ident: "11111111111",
@@ -17,6 +17,17 @@ const rolle = (type: "BP" | "BM", fodselsnummer: string): Rolle => ({
 });
 
 describe("finnDuplikatForelderFeil", () => {
+    it("en lagret RM som blir BP er en ny foreldrerolle", () => {
+        expect(erNyForeldrerolle([{ type: "RM", fodselsnummer: person.ident }], "BP", person.ident)).toBe(true);
+        expect(erNyForeldrerolle([{ type: "BP", fodselsnummer: person.ident }], "BP", person.ident)).toBe(false);
+    });
+    it("fjerner bare foreldrerollen og beholder RM med samme ident", () => {
+        const roller = [
+            { type: "BP", fodselsnummer: person.ident },
+            { type: "RM", fodselsnummer: person.ident },
+        ];
+        expect(fjernForeldrerolle(roller, "BP", person.ident)).toEqual([roller[1]]);
+    });
     it.each([
         {
             tilfelle: "samme person i begge foreldreroller",

@@ -1,10 +1,11 @@
-import { XMarkIcon } from "@navikt/aksel-icons";
-import { Box, Button, ErrorMessage, HStack, Tag, VStack } from "@navikt/ds-react";
-import { useFormContext } from "react-hook-form";
+import { TrashIcon } from "@navikt/aksel-icons";
+import { Box, Button, ErrorMessage, Tag, VStack } from "@navikt/ds-react";
+import { type DeepPartial, useFormContext } from "react-hook-form";
 import { BarnKortInnhold } from "../../felles/person/BarnKort.tsx";
 import { KortRamme } from "../../felles/person/PersonRolleKort.tsx";
+import type { ReellMottakerValg } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import { tilReellMottakerValg } from "../../felles/reell-mottaker/reell-mottaker-valg.ts";
-import { reellMottakerRegel, reellMottakerValgregel, type Sakstype } from "../../felles/saksregler.ts";
+import { reellMottakerRegel, type Sakstype } from "../../felles/saksregler.ts";
 import type { BarnRolle, SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import RollehistorikkVisning from "../RollehistorikkVisning.tsx";
 import ReellMottakerRad from "./ReellMottakerRad.tsx";
@@ -14,17 +15,22 @@ import { useBarnReellMottaker } from "./useBarnReellMottaker.tsx";
 interface BarnVisningProps {
     rolle: BarnRolle;
     index: number;
-    bidragsmottakerIdent: string | undefined;
     erNyttBarn?: boolean;
-    hentOgNullstillSamhandler: (barnIndex: number, isLeggTilBarn: boolean) => { ident: string; navn: string } | null;
+    hentOgNullstillSamhandler: (
+        barnIndex: number,
+        isLeggTilBarn: boolean,
+    ) => { ident: string; navn: string; mottakertype: "PERSON" | "SAMHANDLER" } | null;
     closeEditorSignal?: number;
     sakstype: Sakstype;
 }
 
+type OpprinneligRolle = DeepPartial<SakRedigeringData>["roller"];
+
+const REELL_MOTTAKER_TYPER: ReadonlyArray<ReellMottakerValg["type"]> = ["barnet_selv", "annen", "person", "samhandler"];
+
 export default function BarnVisning({
     rolle,
     index,
-    bidragsmottakerIdent,
     erNyttBarn,
     hentOgNullstillSamhandler,
     closeEditorSignal,
@@ -41,6 +47,9 @@ export default function BarnVisning({
         handleBekreftReellMottaker,
     } = useBarnReellMottaker({ rolle, index, closeEditorSignal, hentOgNullstillSamhandler });
     const reellMottakerFeil = form.formState.errors.roller?.[index]?.reellMottaker?.message;
+    const opprinneligValg = erNyttBarn
+        ? undefined
+        : finnOpprinneligValg(form.formState.defaultValues?.roller, rolle.fodselsnummer);
 
     return (
         <KortRamme>
@@ -54,18 +63,26 @@ export default function BarnVisning({
                         erMyndig: rolle.erMyndig,
                         diskresjonskode: rolle.diskresjonskode,
                     }}
-                    headingActions={erNyttBarn && <NyttBarnHandlinger onFjern={handleFjernBarn} />}
+                    tags={
+                        erNyttBarn && (
+                            <Tag variant="strong" data-color="meta-purple" size="xsmall">
+                                Ny
+                            </Tag>
+                        )
+                    }
+                    headingActions={erNyttBarn && <FjernBarnHandling onFjern={handleFjernBarn} />}
                 >
                     {!visReellMottaker && (
-                        <ReellMottakerRad
-                            harReellMottaker={harReellMottaker}
-                            reellMottakerInfo={reellMottakerInfo}
-                            onEndre={handleÅpneReellMottaker}
-                            onLeggTil={handleÅpneReellMottaker}
-                        />
+                        <>
+                            <ReellMottakerRad
+                                harReellMottaker={harReellMottaker}
+                                reellMottakerInfo={reellMottakerInfo}
+                                onEndre={handleÅpneReellMottaker}
+                                onLeggTil={handleÅpneReellMottaker}
+                            />
+                            <ReellMottakerFeil melding={reellMottakerFeil} />
+                        </>
                     )}
-
-                    {!visReellMottaker && <ReellMottakerFeil melding={reellMottakerFeil} />}
                 </BarnKortInnhold>
 
                 {visReellMottaker && (
@@ -73,14 +90,10 @@ export default function BarnVisning({
                         barnNavn={rolle.navn || "Barnet"}
                         barnIdent={rolle.fodselsnummer}
                         verdi={tilReellMottakerValg(rolle)}
+                        opprinneligValg={opprinneligValg}
                         onAvbryt={handleLukkReellMottaker}
                         onBekreft={handleBekreftReellMottaker}
-                        regel={
-                            reellMottakerValgregel(
-                                reellMottakerRegel(sakstype, !bidragsmottakerIdent),
-                                rolle.erMyndig ?? false,
-                            ) ?? "valgfri"
-                        }
+                        regel={reellMottakerRegel(sakstype)(rolle.erMyndig ?? false) ?? "valgfri"}
                     />
                 )}
                 <RollehistorikkVisning
@@ -93,16 +106,38 @@ export default function BarnVisning({
     );
 }
 
-function NyttBarnHandlinger({ onFjern }: { onFjern: () => void }) {
+function finnOpprinneligValg(
+    roller: OpprinneligRolle,
+    fodselsnummer: string | undefined,
+): { barnIdent: string; valg: ReellMottakerValg } | undefined {
+    const barn = roller?.find((original) => original?.type === "BA" && original.fodselsnummer === fodselsnummer);
+    if (!barn) return undefined;
+    return {
+        barnIdent: barn.fodselsnummer ?? "",
+        valg: {
+            type: tilReellMottakerType(barn.reellMottakerType),
+            ident: barn.reellMottaker ?? barn.reellMottager,
+            navn: barn.reellMottakerNavn,
+            mottakertype: barn.reellMottakerEntitetstype,
+            verge: barn.reellMottakerErVerge,
+        },
+    };
+}
+
+function tilReellMottakerType(type: string | undefined): ReellMottakerValg["type"] {
+    return REELL_MOTTAKER_TYPER.find((gyldig) => gyldig === type);
+}
+
+function FjernBarnHandling({ onFjern }: { onFjern: () => void }) {
     return (
-        <HStack gap="space-12" align="center" flexShrink="0" marginInline="auto space-0">
-            <Tag variant="alt1" size="xsmall">
-                Nytt barn
-            </Tag>
-            <Button type="button" variant="tertiary" size="small" icon={<XMarkIcon aria-hidden />} onClick={onFjern}>
-                Fjern
-            </Button>
-        </HStack>
+        <Button
+            type="button"
+            variant="tertiary"
+            size="small"
+            icon={<TrashIcon aria-hidden />}
+            aria-label="Fjern barn"
+            onClick={onFjern}
+        />
     );
 }
 

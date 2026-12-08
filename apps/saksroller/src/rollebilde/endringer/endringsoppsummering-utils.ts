@@ -24,6 +24,8 @@ export type Endringsrad =
           tilReellMottaker: string;
           fraReellMottakerNavn?: string;
           tilReellMottakerNavn?: string;
+          fraReellMottakerErVerge: boolean;
+          tilReellMottakerErVerge: boolean;
           harUfullstendigRelasjon: boolean;
       };
 
@@ -33,6 +35,7 @@ type NormalisertRolle = {
     fodselsnummer: string;
     reellMottaker: string;
     reellMottakerNavn?: string;
+    reellMottakerErVerge: boolean;
 };
 
 function lagRolleSignatur(rolle: SakRedigeringData["roller"][number]): string {
@@ -57,6 +60,7 @@ function normaliserRoller(roller: SakRedigeringData["roller"]): NormalisertRolle
             fodselsnummer,
             reellMottaker: (rolle as BarnRolle).reellMottaker || "",
             reellMottakerNavn: (rolle as BarnRolle).reellMottakerNavn,
+            reellMottakerErVerge: (rolle as BarnRolle).reellMottakerErVerge ?? false,
         };
     });
 }
@@ -101,7 +105,13 @@ export function lagEndringsoppsummering(
         .filter((rolle) => opprinneligeMap.has(rolle.key) && rolle.rolleType === "BA")
         .flatMap((rolle) => {
             const opprinneligRolle = opprinneligeMap.get(rolle.key);
-            if (!opprinneligRolle || opprinneligRolle.reellMottaker === rolle.reellMottaker) return [];
+            if (
+                !opprinneligRolle ||
+                (opprinneligRolle.reellMottaker === rolle.reellMottaker &&
+                    opprinneligRolle.reellMottakerErVerge === rolle.reellMottakerErVerge)
+            ) {
+                return [];
+            }
 
             return [
                 {
@@ -113,6 +123,8 @@ export function lagEndringsoppsummering(
                     tilReellMottaker: rolle.reellMottaker.trim() || "ingen",
                     fraReellMottakerNavn: opprinneligRolle.reellMottakerNavn,
                     tilReellMottakerNavn: rolle.reellMottakerNavn,
+                    fraReellMottakerErVerge: opprinneligRolle.reellMottakerErVerge,
+                    tilReellMottakerErVerge: rolle.reellMottakerErVerge,
                     harUfullstendigRelasjon: harUfullstendigRelasjon(rolle.fodselsnummer),
                 } satisfies Endringsrad,
             ];

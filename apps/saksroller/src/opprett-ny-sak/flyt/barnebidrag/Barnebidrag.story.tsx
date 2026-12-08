@@ -1,13 +1,26 @@
-import { barnkurver, testpersoner, ukjentBarnkurv } from "../../../../playwright/opprett-ny-sak/fixtures";
+import type { MotpartBarnRelasjon, PersonDto } from "@bidrag/api/PersonApi";
+import {
+    barnkurver,
+    kjentOgUkjentBarnkurv,
+    testpersoner,
+    ukjentBarnkurv,
+} from "../../../../playwright/opprett-ny-sak/fixtures";
 import { OpprettSakSkjemaStory } from "../../../../playwright/opprett-ny-sak/OpprettSak.story";
+import { ANNEN_FORELDER_FLAGG } from "../../../felles/relasjon/useRelasjonsregler";
 
-export const ForelderMedBarn = () => (
+export const ForelderMedBarn = ({
+    person = testpersoner.bidragspliktig,
+    relasjoner = barnkurver,
+}: {
+    person?: PersonDto;
+    relasjoner?: MotpartBarnRelasjon[];
+} = {}) => (
     <OpprettSakSkjemaStory
         scenario={{
             sakstype: "BARNEBIDRAG",
-            person: testpersoner.bidragspliktig,
+            person,
             rolle: "bidragspliktig",
-            relasjoner: barnkurver,
+            relasjoner,
         }}
     />
 );
@@ -23,11 +36,34 @@ export const ForelderUkjentBidragsmottaker = () => (
     />
 );
 
-export const ForelderUtenBarn = () => (
+export const ForelderUkjentBidragsmottakerAnnenForelderTillatt = () => (
     <OpprettSakSkjemaStory
         scenario={{
             sakstype: "BARNEBIDRAG",
             person: testpersoner.bidragspliktig,
+            rolle: "bidragspliktig",
+            relasjoner: ukjentBarnkurv,
+        }}
+        flagg={[ANNEN_FORELDER_FLAGG]}
+    />
+);
+
+export const ForelderMedKjentOgUkjentMotpart = () => (
+    <OpprettSakSkjemaStory
+        scenario={{
+            sakstype: "BARNEBIDRAG",
+            person: testpersoner.bidragspliktig,
+            rolle: "bidragspliktig",
+            relasjoner: kjentOgUkjentBarnkurv,
+        }}
+    />
+);
+
+export const ForelderUtenBarn = ({ person = testpersoner.bidragspliktig }: { person?: PersonDto } = {}) => (
+    <OpprettSakSkjemaStory
+        scenario={{
+            sakstype: "BARNEBIDRAG",
+            person,
             rolle: "bidragspliktig",
             relasjoner: [],
         }}
