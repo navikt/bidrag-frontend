@@ -38,6 +38,8 @@ import {
     VedtakTableHeader,
 } from "./VedtakCommon";
 
+const refreshBeregningMutationKey = ["refresh_beregning_revurderingsbarn"];
+
 const VedtakEndelig = () => {
     const { behandlingId, activeStep, lesemodus } = useBehandlingProvider();
     const { erVedtakFattet, kanBehandlesINyLøsning } = useGetBehandlingV2();
@@ -47,13 +49,14 @@ const VedtakEndelig = () => {
     const [fatteVedtakRevurderingsbarn, setFatteVedtakRevurderingsbarn] = useState<FatteVedtakRevurderingsbarn>();
     const [erRevurderingsbarnOverstyringUgyldig, setErRevurderingsbarnOverstyringUgyldig] = useState(false);
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
+    const isRefreshingBeregning = useIsMutating({ mutationKey: refreshBeregningMutationKey }) > 0;
     const resultatBarn = beregning?.resultat?.resultatBarn;
 
     const kanViseFatteVedtakKnapp =
         !beregning?.feil && beregning?.resultat && beregning.resultat.kanFatteVedtak && !beregning?.ugyldigBeregning;
 
     const refreshBeregningVedOverstyring = useMutation({
-        mutationKey: ["refresh_beregning_revurderingsbarn"],
+        mutationKey: refreshBeregningMutationKey,
         mutationFn: async (skalFatteVedtakForRevurderingsbarn: boolean) => {
             const response = await BEHANDLING_API_V1.api.beregnBarnebidrag(Number(behandlingId), {
                 endeligBeregning: true,
@@ -108,7 +111,7 @@ const VedtakEndelig = () => {
                 <VedtakUgyldigBeregning resultat={beregning?.resultat?.ugyldigBeregning} />
                 <VedtakResultat />
             </div>
-            {!isFetching && !isBeregningError && !beregning?.feil && resultatBarn && (
+            {!isFetching && !isRefreshingBeregning && !isBeregningError && !beregning?.feil && resultatBarn && (
                 <BidragsevneOppsummering resultatBarn={resultatBarn} />
             )}
             {kanViseFatteVedtakKnapp && !isFetching && (
@@ -254,7 +257,7 @@ function BeregningTabellBarn({
     bleManueltOverstyrtTilÅIkkeFatteVedtak: boolean;
 }) {
     const { isFetching, isLoading, data: beregning } = useGetBeregningBidrag(true);
-    const isRefreshingBeregning = useIsMutating({ mutationKey: ["refresh_beregning_revurderingsbarn"] }) > 0;
+    const isRefreshingBeregning = useIsMutating({ mutationKey: refreshBeregningMutationKey }) > 0;
 
     const { roller } = useGetBehandlingV2();
     if ((isFetching && !isLoading) || isRefreshingBeregning) {
