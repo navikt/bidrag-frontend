@@ -110,7 +110,7 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
                                     label: "BPs evne som kan fordeles",
                                     textRight: false,
                                     labelBold: true,
-                                    value: `${formatterBeløpForBeregning(delberegningBidragsevne.bidragsevne)} - ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumPrioriterteBidragTilFordeling)}`,
+                                    value: `${formatterBeløpForBeregning(Math.min(delberegningBidragsevne.bidragsevne, delberegningBidragsevne.sumInntekt25Prosent))} - ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumPrioriterteBidragTilFordeling)}`,
                                     result: `${formatterBeløpForBeregning(forholdsmessigFordeling.evneJustertForPrioriterteBidrag)}`,
                                 },
                             ].filter((d) => d)}
@@ -291,7 +291,7 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
                                     label: "BPs evne som kan fordeles",
                                     textRight: false,
                                     labelBold: true,
-                                    value: `${formatterBeløpForBeregning(delberegningBidragsevne.bidragsevne)} - ${formatterBeløpForBeregning(sumFordeling.sumPrioriterteBidragTilFordeling)}`,
+                                    value: `${formatterBeløpForBeregning(Math.min(delberegningBidragsevne.bidragsevne, delberegningBidragsevne.sumInntekt25Prosent))} - ${formatterBeløpForBeregning(sumFordeling.sumPrioriterteBidragTilFordeling)}`,
                                     result: `${formatterBeløpForBeregning(forholdsmessigFordeling.evneJustertForPrioriterteBidrag)}`,
                                 },
                             ].filter((d) => d)}
@@ -335,7 +335,7 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
                         label: "BPs evne som kan fordeles",
                         textRight: false,
                         labelBold: true,
-                        value: `${formatterBeløpForBeregning(delberegningBidragsevne.bidragsevne)} - ${formatterBeløpForBeregning(sumFordeling.sumPrioriterteBidragTilFordeling)}`,
+                        value: `${formatterBeløpForBeregning(Math.min(delberegningBidragsevne.bidragsevne, delberegningBidragsevne.sumInntekt25Prosent))} - ${formatterBeløpForBeregning(sumFordeling.sumPrioriterteBidragTilFordeling)}`,
                         result: `${formatterBeløpForBeregning(forholdsmessigFordeling.evneJustertForPrioriterteBidrag)}`,
                     },
                     {
