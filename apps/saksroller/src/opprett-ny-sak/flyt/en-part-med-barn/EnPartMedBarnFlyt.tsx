@@ -1,6 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, InlineMessage } from "@navikt/ds-react";
-import { FormProvider, useForm } from "react-hook-form";
+import { Alert, Button, InlineMessage } from "@navikt/ds-react";
+import { FormProvider, type UseFormReturn, useForm } from "react-hook-form";
+import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
+import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
 import { reellMottakerRegel, type Sakstype } from "../../../felles/saksregler";
 import type { Diskresjonskode } from "../../../felles/sakvisning-schema";
 import BarnSection from "../../barn/BarnSection";
@@ -13,13 +15,17 @@ import {
     FarskapsSkjemaSchema,
     type FarskapsSkjemaSchemaData,
     type ForelderPartRolle,
+    finnOpprettSakAdvarsler,
     OppfostringsbidragSkjemaSchema,
     type PartISaken,
 } from "../../skjema/opprett-sak-schema";
 import RolleFlytSide from "../../skjema/RolleFlytSide";
 import { useEnPartMedBarnFlyt } from "./useEnPartMedBarnFlyt";
+import { useOppfostringsbidragKontroll } from "./useOppfostringsbidragKontroll";
 
 type Flyttype = "FARSKAP" | "OPPFOSTRINGSBIDRAG";
+
+type Oppfostringskontroll = ReturnType<typeof useOppfostringsbidragKontroll>;
 
 const konfig: Record<
     Flyttype,
@@ -52,14 +58,14 @@ const konfig: Record<
 export default function EnPartMedBarnFlyt() {
     const { sakstype, partISaken } = useOpprettSakStart();
 
-    if (!partISaken || (sakstype !== "FARSKAP" && sakstype !== "OPPFOSTRINGSBIDRAG")) {
+    if (sakstype !== "FARSKAP" && sakstype !== "OPPFOSTRINGSBIDRAG") {
         return null;
     }
 
     return <EnPartMedBarnSkjema type={sakstype} partISaken={partISaken} />;
 }
 
-function EnPartMedBarnSkjema({ type, partISaken }: { type: Flyttype; partISaken: PartISaken }) {
+function EnPartMedBarnSkjema({ type, partISaken }: { type: Flyttype; partISaken?: PartISaken }) {
     const { arbeidsfordeling, rolle, schema } = konfig[type];
     const form = useForm<FarskapsSkjemaSchemaData>({
         resolver: zodResolver(schema),
@@ -74,46 +80,44 @@ function EnPartMedBarnSkjema({ type, partISaken }: { type: Flyttype; partISaken:
 
     return (
         <FormProvider {...form}>
-            <EnPartMedBarnInnhold type={type} />
+            {type === "OPPFOSTRINGSBIDRAG" ? <OppfostringsbidragInnhold /> : <EnPartMedBarnInnhold type={type} />}
         </FormProvider>
     );
 }
 
-function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
+function lagStartroller(partISaken: PartISaken | undefined, kjentRolle: ForelderPartRolle): EnPartMedBarnRolle[] {
+    const kjentType = kjentRolle === "bidragspliktig" ? "BP" : "BM";
+    const ukjentType = kjentType === "BP" ? "BM" : "BP";
+    return [
+        { ident: "", navn: "", ...partISaken, type: kjentType, erKjent: true },
+        { ident: "", navn: "", type: ukjentType, erKjent: false },
+    ];
+}
+
+function OppfostringsbidragInnhold() {
+    const kontroll = useOppfostringsbidragKontroll();
+    return <EnPartMedBarnInnhold type="OPPFOSTRINGSBIDRAG" kontroll={kontroll} />;
+}
+
+function EnPartMedBarnInnhold({ type, kontroll }: { type: Flyttype; kontroll?: Oppfostringskontroll }) {
     const { arbeidsfordeling, sakstype, beskrivelse, rolle } = konfig[type];
     const { form, barnkurver, valgteBarn, onSubmit, innsending, status, lasterKurver, kurvfeil } = useEnPartMedBarnFlyt(
-        { arbeidsfordeling, rolle },
+        { arbeidsfordeling, rolle, validering: kontroll },
     );
-    const partISaken = form
-        .watch("roller")
-        .find((part) => part.type === (rolle === "bidragspliktig" ? "BP" : "BM")) ?? {
-        ident: "",
-        navn: "",
-        erKjent: undefined,
-    };
-    const rolleIndex = form
-        .getValues("roller")
-        .findIndex((part) => part.type === (rolle === "bidragspliktig" ? "BP" : "BM"));
+    const { partISaken, rolleIndex, settPart } = useKjentPart(form, rolle);
     const { låstIdent } = useOpprettSakStart();
-    const settPart = (part: { ident: string; navn: string; diskresjonskode?: Diskresjonskode }) =>
-        form.setValue(
-            "roller",
-            form
-                .getValues("roller")
-                .map((eksisterende) =>
-                    eksisterende.type === (rolle === "bidragspliktig" ? "BP" : "BM")
-                        ? { ...eksisterende, ...part, erKjent: part.ident ? true : undefined }
-                        : eksisterende,
-                ),
-            { shouldDirty: true, shouldValidate: form.formState.isSubmitted },
-        );
-    const erOppfostring = type === "OPPFOSTRINGSBIDRAG";
 
     return (
         <RolleFlytSide
             onSubmit={onSubmit}
             status={{ ...status, partISakenNavn: status.partISakenNavn ?? "", lastetekst: "Henter barn..." }}
-            meldinger={<Meldinger kurvfeil={kurvfeil} erOppfostring={erOppfostring} valgteBarn={valgteBarn} />}
+            prioritertFeil={prioritertFeilForKontroll(kontroll)}
+            meldinger={
+                <>
+                    <Kurvfeil kurvfeil={kurvfeil} />
+                    {kontroll && <Kontrollmeldinger kontroll={kontroll} />}
+                </>
+            }
             innsending={innsending}
         >
             <ParterSeksjon
@@ -136,54 +140,90 @@ function EnPartMedBarnInnhold({ type }: { type: Flyttype }) {
                     },
                 ]}
             />
+            {kontroll?.valg.måKontrollereInnlogging && (
+                <Button
+                    type="button"
+                    size="small"
+                    variant="secondary"
+                    loading={kontroll.valg.leggerTil}
+                    onClick={kontroll.valg.kontrollerPåNytt}
+                >
+                    Kontroller på nytt
+                </Button>
+            )}
             {lasterKurver ? (
                 <LasterSkeleton tekst="Laster data..." />
             ) : (
                 <BarnSection
                     form={form}
                     barnkurver={barnkurver}
-                    reellMottakerRegel={reellMottakerRegel(sakstype, false)}
+                    lasterKurver={lasterKurver}
+                    reellMottakerRegel={reellMottakerRegel(sakstype)}
                     beskrivelse={beskrivelse}
                     maksEttBarn={type === "FARSKAP"}
+                    onLeggTilBarn={type === "OPPFOSTRINGSBIDRAG" ? kontroll?.valg.onLeggTilBarn : undefined}
+                    advarsler={finnOpprettSakAdvarsler({ roller: form.watch("roller"), valgteBarn }, sakstype)}
                 />
             )}
         </RolleFlytSide>
     );
 }
 
-function lagStartroller(partISaken: PartISaken, kjentRolle: ForelderPartRolle): EnPartMedBarnRolle[] {
-    const kjentType = kjentRolle === "bidragspliktig" ? "BP" : "BM";
-    const ukjentType = kjentType === "BP" ? "BM" : "BP";
-    return [
-        { ...partISaken, type: kjentType, erKjent: true },
-        { ident: "", navn: "", type: ukjentType, erKjent: false },
-    ];
+function useKjentPart(form: UseFormReturn<FarskapsSkjemaSchemaData>, rolle: ForelderPartRolle) {
+    const type = rolle === "bidragspliktig" ? "BP" : "BM";
+    const partISaken = form.watch("roller").find((part) => part.type === type) ?? {
+        ident: "",
+        navn: "",
+        erKjent: undefined,
+    };
+    const rolleIndex = form.getValues("roller").findIndex((part) => part.type === type);
+    const settPart = (part: { ident: string; navn: string; diskresjonskode?: Diskresjonskode }) => {
+        const erKjent = part.ident ? true : undefined;
+        const roller = form.getValues("roller");
+        const erUendret = roller.some(
+            (valgt) => valgt.type === type && valgt.ident === part.ident && valgt.erKjent === erKjent,
+        );
+        if (erUendret) return;
+        form.setValue(
+            "roller",
+            roller.map((eksisterende) =>
+                eksisterende.type === type ? { ...eksisterende, ...part, erKjent } : eksisterende,
+            ),
+            { shouldDirty: true, shouldValidate: form.formState.isSubmitted },
+        );
+    };
+    return { partISaken, rolleIndex, settPart };
 }
 
-function Meldinger({
-    kurvfeil,
-    erOppfostring,
-    valgteBarn,
-}: {
-    kurvfeil: boolean;
-    erOppfostring: boolean;
-    valgteBarn: { reellMottakerType?: string }[];
-}) {
+function prioritertFeilForKontroll(kontroll: Oppfostringskontroll | undefined): string | undefined {
+    if (kontroll?.relasjonsregler.harInnloggingsfeil || kontroll?.valg.måKontrollereInnlogging)
+        return new InnloggingsFeilError().message;
+    if (kontroll?.relasjonsregler.harOppslagsfeil) return "Kunne ikke kontrollere relasjonene. Prøv igjen senere.";
+    return undefined;
+}
+
+function Kurvfeil({ kurvfeil }: { kurvfeil: boolean }) {
+    if (!kurvfeil) return null;
+    return (
+        <InlineMessage status="warning" size="small">
+            Kunne ikke hente forslag til barn. Du kan søke opp barn manuelt.
+        </InlineMessage>
+    );
+}
+
+function Kontrollmeldinger({ kontroll }: { kontroll: Oppfostringskontroll }) {
     return (
         <>
-            {kurvfeil && (
-                <InlineMessage status="warning" size="small">
-                    Kunne ikke hente forslag til barn. Du kan søke opp barn manuelt.
-                </InlineMessage>
-            )}
-            {erOppfostring && valgteBarn.length > 0 && (
-                <Alert variant="info" size="small">
-                    Reell mottaker må velges for hvert barn før saken kan opprettes.
-                </Alert>
-            )}
-            {erOppfostring && valgteBarn.some((b) => b.reellMottakerType === "barnet_selv") && (
-                <Alert variant="warning" size="small">
-                    Barnet selv kan ikke være reell mottaker i oppfostringsbidrag. Velg samhandler som kommune.
+            <Relasjonsmeldinger
+                regler={kontroll.relasjonsregler}
+                ufullstendigeNavn={kontroll.ufullstendigRelasjon.map(({ navn }) => navn)}
+                annenForelderNavn={kontroll.annenForelder.map(({ navn }) => navn)}
+                skjultForelderNavn={kontroll.skjultForelder.map(({ navn }) => navn)}
+                handling="opprettes"
+            />
+            {kontroll.valg.valgsfeil && (
+                <Alert variant="error" size="small">
+                    {kontroll.valg.valgsfeil}
                 </Alert>
             )}
         </>

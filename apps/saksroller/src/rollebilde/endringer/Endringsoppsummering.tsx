@@ -45,7 +45,12 @@ function grupperEtterPerson(endringer: Endringsrad[]): Persongruppe[] {
     return Array.from(grupper.values()).sort((a, b) => a.personKey.localeCompare(b.personKey));
 }
 
-function renderReellMottaker(identBarn: string, mottakerIdent: string, mottakerNavn?: string) {
+function renderReellMottaker(
+    identBarn: string,
+    mottakerIdent: string,
+    mottakerNavn: string | undefined,
+    erVerge: boolean,
+) {
     const trimmetMottakerIdent = mottakerIdent.trim();
 
     if (trimmetMottakerIdent === "" || trimmetMottakerIdent === "ingen") {
@@ -56,12 +61,21 @@ function renderReellMottaker(identBarn: string, mottakerIdent: string, mottakerN
         return "Barnet selv";
     }
 
-    if (mottakerNavn && mottakerNavn.trim() !== "") {
-        return <PersonInfo navn={mottakerNavn} ident={trimmetMottakerIdent} visKopieringsknapp={false} />;
-    }
-
-    if (erPersonIdent(trimmetMottakerIdent)) {
-        return <PersonInfo ident={trimmetMottakerIdent} visKopieringsknapp={false} />;
+    if (mottakerNavn?.trim() || erPersonIdent(trimmetMottakerIdent)) {
+        return (
+            <PersonInfo
+                navn={mottakerNavn}
+                ident={trimmetMottakerIdent}
+                visKopieringsknapp={false}
+                tags={
+                    erVerge && (
+                        <BodyShort size="small" textColor="subtle">
+                            (verge)
+                        </BodyShort>
+                    )
+                }
+            />
+        );
     }
 
     return trimmetMottakerIdent;
@@ -85,11 +99,21 @@ function ReellMottakerDetaljer({ endring }: { endring: Extract<Endringsrad, { ty
         <>
             <ReellMottakerRad
                 etikett="Fra:"
-                verdi={renderReellMottaker(endring.ident, endring.fraReellMottaker, endring.fraReellMottakerNavn)}
+                verdi={renderReellMottaker(
+                    endring.ident,
+                    endring.fraReellMottaker,
+                    endring.fraReellMottakerNavn,
+                    endring.fraReellMottakerErVerge,
+                )}
             />
             <ReellMottakerRad
                 etikett="Til:"
-                verdi={renderReellMottaker(endring.ident, endring.tilReellMottaker, endring.tilReellMottakerNavn)}
+                verdi={renderReellMottaker(
+                    endring.ident,
+                    endring.tilReellMottaker,
+                    endring.tilReellMottakerNavn,
+                    endring.tilReellMottakerErVerge,
+                )}
             />
         </>
     );
