@@ -200,6 +200,25 @@ describe("BidragsevneOppsummering", () => {
         expect(html).toContain("BPs bidragsevne er 9 000 kr.");
     });
 
+    it("bruker ikke en avsluttet søknadsperiode når den åpne R-perioden mangler beløpsgrunnlag", () => {
+        const avsluttetSøknadsperiode = periode(
+            "2026-07",
+            {
+                ...detaljer(4100, 9000),
+                forholdsmessigFordeling: {
+                    beregningFordelingAvBidrag: {
+                        sumBidragTilFordeling: 4100,
+                        bidragTilFordelingAlle: [løpendeRevurderingsbidrag(4100, 0)],
+                    },
+                },
+            },
+            "2026-10",
+        );
+        const åpenRevurderingsperiode = periode("2026-11", detaljer(5000, 11000));
+
+        expect(render([barn([avsluttetSøknadsperiode]), barn([åpenRevurderingsperiode], true)])).toBe("");
+    });
+
     it("viser ikke boksen uten åpen søknadsperiode eller grunnlag for løpende R-bidrag", () => {
         const åpenPeriode = periode("2026-10", detaljer(5015));
         expect(

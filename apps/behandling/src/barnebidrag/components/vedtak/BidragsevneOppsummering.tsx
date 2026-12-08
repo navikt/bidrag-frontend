@@ -80,14 +80,17 @@ function hentOppsummering(resultatBarn: ResultatBarn[]) {
     const hentSumMedHistoriskeBidrag = (periode: Periode) =>
         hentSumLøpendeBidragForRevurderingsbarn(periode, revurderingsbarn);
 
+    if (åpneRevurderingsperioder.length > 0) {
+        return (
+            hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, hentSumMedHistoriskeBidrag) ??
+            hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, ({ periode }) =>
+                hentSumFraRevurderingsperioder(revurderingsbarn, periode.fom),
+            )
+        );
+    }
+
     // Revurderingsbarn kan mangle egne resultatperioder selv om deres løpende bidrag er med i siste søknadsperiode.
-    return (
-        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, hentSumMedHistoriskeBidrag) ??
-        hentOppsummeringForNyestePeriode(åpneRevurderingsperioder, ({ periode }) =>
-            hentSumFraRevurderingsperioder(revurderingsbarn, periode.fom),
-        ) ??
-        hentOppsummeringForNyestePeriode(søknadsperioder, hentSumMedHistoriskeBidrag, "til")
-    );
+    return hentOppsummeringForNyestePeriode(søknadsperioder, hentSumMedHistoriskeBidrag, "til");
 }
 
 function hentOppsummeringForNyestePeriode(
