@@ -140,8 +140,8 @@ function hentSumLøpendeBidragForRevurderingsbarn({ beregningsdetaljer }: Period
         const { løpendeBeløp, samværsfradrag, valutakode, valutakurs } = beregnetBidrag;
         if (valutakode !== Valutakode.NOK && !(valutakurs > 0)) return null;
 
-        // Løpende beløp er i original valuta, mens samværsfradraget allerede er omregnet til NOK.
-        sum += (valutakode === Valutakode.NOK ? løpendeBeløp : løpendeBeløp / valutakurs) + samværsfradrag;
+        // Kursen er fra bidragets valuta til NOK. Samværsfradraget er allerede i NOK.
+        sum += (valutakode === Valutakode.NOK ? løpendeBeløp : løpendeBeløp * valutakurs) + samværsfradrag;
     }
     return sum;
 }

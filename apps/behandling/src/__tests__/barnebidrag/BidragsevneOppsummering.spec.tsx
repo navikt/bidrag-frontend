@@ -110,7 +110,7 @@ describe("BidragsevneOppsummering", () => {
                                 løpendeBeløp: 85,
                                 samværsfradrag: 150,
                                 valutakode: Valutakode.EUR,
-                                valutakurs: 0.1,
+                                valutakurs: 10,
                             },
                         },
                         { ...løpendeRevurderingsbidrag(4410, 170), barn: { erRevurderingsbarn: false } },
