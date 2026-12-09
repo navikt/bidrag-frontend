@@ -227,7 +227,9 @@ function BarnGruppe({
                     <CheckboxGroup legend={legend} hideLegend value={valgteIdenter} onChange={onChange} size="small">
                         <HGrid columns={{ xs: 1, lg: 2, xl: 3 }} gap="space-16" align="start">
                             {barn
-                                .toSorted((a, b) => b.fødselsdato && a.fødselsdato ? b.fødselsdato.localeCompare(a.fødselsdato) : 0)
+                                .toSorted((a, b) =>
+                                    b.fødselsdato && a.fødselsdato ? b.fødselsdato.localeCompare(a.fødselsdato) : 0,
+                                )
                                 .map((b) => {
                                     const låst = b.ident === låstIdent;
                                     return (
