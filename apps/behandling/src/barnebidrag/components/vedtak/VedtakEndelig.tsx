@@ -51,6 +51,9 @@ const VedtakEndelig = () => {
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
     const isRefreshingBeregning = useIsMutating({ mutationKey: refreshBeregningMutationKey }) > 0;
     const resultatBarn = beregning?.resultat?.resultatBarn;
+    const visOppsummeringForRevurderingsbarn =
+        beregning?.resultat?.kanFatteVedtakForRevurderingsbarn ||
+        !!beregning?.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse;
 
     const kanViseFatteVedtakKnapp =
         !beregning?.feil && beregning?.resultat && beregning.resultat.kanFatteVedtak && !beregning?.ugyldigBeregning;
@@ -111,9 +114,12 @@ const VedtakEndelig = () => {
                 <VedtakUgyldigBeregning resultat={beregning?.resultat?.ugyldigBeregning} />
                 <VedtakResultat />
             </div>
-            {!isFetching && !isRefreshingBeregning && !isBeregningError && !beregning?.feil && resultatBarn && (
-                <BidragsevneOppsummering resultatBarn={resultatBarn} />
-            )}
+            {visOppsummeringForRevurderingsbarn &&
+                !isFetching &&
+                !isRefreshingBeregning &&
+                !isBeregningError &&
+                !beregning?.feil &&
+                resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
             {kanViseFatteVedtakKnapp && !isFetching && (
                 <OverstyrFatteVedtakRevurderingSwitch
                     onChange={setFatteVedtakRevurderingsbarn}

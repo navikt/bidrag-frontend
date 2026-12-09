@@ -51,6 +51,9 @@ const Vedtak = () => {
     const isBeregningError = queryClient.getQueryState(QueryKeys.beregnBarnebidrag(false))?.status === "error";
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
     const resultatBarn = beregning?.resultat?.resultatBarn;
+    const visOppsummeringForRevurderingsbarn =
+        beregning?.resultat?.kanFatteVedtakForRevurderingsbarn ||
+        !!beregning?.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse;
     const [fatteVedtakRevurderingsbarn, setFatteVedtakRevurderingsbarn] = useState<FatteVedtakRevurderingsbarn>();
     const [erRevurderingsbarnOverstyringUgyldig, setErRevurderingsbarnOverstyringUgyldig] = useState(false);
 
@@ -100,9 +103,11 @@ const Vedtak = () => {
                 <VedtakResultat />
                 <GebyrOppsummering />
             </div>
-            {!isFetching && !isBeregningError && !beregning?.feil && resultatBarn && (
-                <BidragsevneOppsummering resultatBarn={resultatBarn} />
-            )}
+            {visOppsummeringForRevurderingsbarn &&
+                !isFetching &&
+                !isBeregningError &&
+                !beregning?.feil &&
+                resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
 
             {kanViseFatteVedtakKnapp && !isFetching && (
                 <OverstyrFatteVedtakRevurderingSwitch
