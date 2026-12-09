@@ -18,7 +18,7 @@ type Parametere = {
     tillegging: MutableRefObject<symbol | null>;
     partISaken: PartISaken | undefined;
     låstIdent: string | null;
-    erOppfostringsbidrag: boolean;
+    erBidrag: boolean;
 };
 
 const VENTER_PÅ_RELASJONER = "Relasjonene kontrolleres. Vent til oppslaget er ferdig.";
@@ -71,7 +71,7 @@ function kontrollerRelasjonsoppslag(relasjoner: Oppslagsstatus[]): string | unde
 }
 
 function kontrollerValgregler(
-    { form, partISaken, låstIdent, erOppfostringsbidrag }: Parametere,
+    { form, partISaken, låstIdent, erBidrag }: Parametere,
     states: Foreldreoppslag[],
 ): string | undefined {
     const roller = form.getValues("roller");
@@ -83,7 +83,7 @@ function kontrollerValgregler(
     );
     if (!harEnSøskenflokk(barn, søskenflokker)) return "Velg barn fra bare én registrert søskenflokk.";
     const harUkjentForelder = roller.some((rolle) => rolle.erKjent === false);
-    if (!erOppfostringsbidrag && harUkjentForelder && barn.length > 1)
+    if (!erBidrag && harUkjentForelder && barn.length > 1)
         return "Du kan bare velge ett barn når en forelder er ukjent.";
     return undefined;
 }
