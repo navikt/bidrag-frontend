@@ -123,9 +123,11 @@ function beregnNyeValg(
     låstIdent: string | null,
     erOppfostringsbidrag: boolean,
 ) {
-    const beholdt = nåværende.filter((_, indeks) =>
-        erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
-    );
+    const beholdt = erOppfostringsbidrag
+        ? []
+        : nåværende.filter((_, indeks) =>
+              erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
+          );
     const tilpassedeRoller = foreldreEtterBarn(nåværendeRoller, identer, låstIdent);
     const nyeRoller = erOppfostringsbidrag
         ? nåværendeRoller.map((rolle, indeks) =>
