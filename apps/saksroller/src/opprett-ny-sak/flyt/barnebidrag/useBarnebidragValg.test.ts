@@ -113,6 +113,27 @@ describe("tillegging før valgtsettet endres", () => {
         expect(form.getValues("roller")[1]?.erKjent).toBe(undefined);
         expect(valg.kontrollerValg()).toBe(true);
     });
+    it("oppfostringsbidrag stopper innsending av flere helsøsken også når begge foreldre er kjent", async () => {
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("valgteBarn")).toHaveLength(2);
+        expect(valg.kontrollerValg()).toBe(false);
+    });
+    it("oppfostringsbidrag stopper innsending av flere helsøsken når BM er ukjent", async () => {
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("valgteBarn")).toHaveLength(2);
+        expect(form.getValues("roller")[1]?.erKjent).toBe(false);
+        expect(valg.kontrollerValg()).toBe(false);
+    });
     it("oppfostringsbidrag beholder kjent BP når registrerte relasjoner mangler", async () => {
         const { form, valg } = oppsett("Oppfostringsbidrag");
         form.setValue("roller", [

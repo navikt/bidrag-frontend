@@ -105,7 +105,7 @@ describe("én søskenflokk og låst startperson", () => {
         expect(passerMedForeldre(["annen", "mor"], roller)).toBe(false);
         expect(passerMedForeldre([], roller)).toBe(true);
     });
-    it("begrenser ukjent forelder til siste passende barn", () => {
+    it("beholder alle passende barn når en forelder er ukjent", () => {
         const ukjent = [
             { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
             { type: "BM" as const, ident: "", navn: "", erKjent: false },
@@ -114,7 +114,7 @@ describe("én søskenflokk og låst startperson", () => {
         const foreldre = [["far", "mor"], ["far"], []];
         expect(
             beholdBarnEtterForeldrevalg(valgteBarn, foreldre, ukjent, null, false).map(({ ident }) => ident),
-        ).toEqual(["c"]);
+        ).toEqual(["b", "c"]);
     });
     it("beholder låst barn når en forelder er ukjent", () => {
         const ukjent = [

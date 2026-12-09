@@ -112,7 +112,7 @@ export default function BarnkurvListe({
                         barn={kurv.barn}
                         disabled={låstKurvId !== null && låstKurvId !== kurv.id}
                         onChange={(identer) => velgIKurv(identer, kurv.id)}
-                        visVelgAlle={!maksEttBarn && !!kurv.motpart}
+                        visVelgAlle={!maksEttBarn}
                     />
                 ))}
             </Accordion>

@@ -63,7 +63,7 @@ export function beholdBarnEtterForeldrevalg(
     if (erOppfostringsbidrag || !roller.some((rolle) => rolle.erKjent === false) || passendeBarn.length <= 1)
         return passendeBarn;
     const låsteBarn = passendeBarn.filter(({ ident }) => ident === låstIdent);
-    return låsteBarn.length > 0 ? låsteBarn : passendeBarn.slice(-1);
+    return låsteBarn.length > 0 ? låsteBarn : passendeBarn;
 }
 
 export function harEnSøskenflokk(barn: BarnMedAlder[], foreldrePerBarn: string[][]): boolean {

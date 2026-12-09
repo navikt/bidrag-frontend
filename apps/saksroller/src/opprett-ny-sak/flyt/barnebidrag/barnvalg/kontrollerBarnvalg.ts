@@ -82,8 +82,6 @@ function kontrollerValgregler(
         state?.status === "success" ? (state.data?.map(({ ident }) => ident) ?? []) : [],
     );
     if (!harEnSøskenflokk(barn, søskenflokker)) return "Velg barn fra bare én registrert søskenflokk.";
-    const harUkjentForelder = roller.some((rolle) => rolle.erKjent === false);
-    if (!erBidrag && harUkjentForelder && barn.length > 1)
-        return "Du kan bare velge ett barn når en forelder er ukjent.";
+    if (!erBidrag && barn.length > 1) return "Du kan bare velge ett barn.";
     return undefined;
 }
