@@ -30,6 +30,7 @@ const BARN_MED_REGISTRERT_SAMHANDLER = {
     ...BARN_MED_SAMHANDLER,
     reellMottakerEntitetstype: "SAMHANDLER" as const,
 };
+const BARN_MED_REGISTRERT_SAMHANDLER_2 = { ...BARN_MED_REGISTRERT_SAMHANDLER, ident: BARN_2.ident };
 
 function parter(felter: Partial<SakParter>): SakParter {
     return { bidragsmottakerErUkjent: !felter.bm, barn: [], ...felter };
@@ -59,6 +60,12 @@ describe("validerSak", () => {
             beskrivelse: "ukjent BM og barn uten RM",
             sak: parter({ bp: BP, barn: [BARN] }),
             forventet: ["barn: Reell mottaker må registreres når bidragsmottaker er ukjent"],
+        },
+        {
+            sakstype: "Barnebidrag",
+            beskrivelse: "ukjent BM og flere barn med RM",
+            sak: parter({ bp: BP, barn: [BARN_MED_REGISTRERT_SAMHANDLER, MYNDIG_BARN_MED_RM] }),
+            forventet: [],
         },
         {
             sakstype: "Barnebidrag",
@@ -129,6 +136,12 @@ describe("validerSak", () => {
         },
         {
             sakstype: "Oppfostringsbidrag",
+            beskrivelse: "to barn",
+            sak: parter({ bp: BP, barn: [BARN_MED_REGISTRERT_SAMHANDLER, BARN_MED_REGISTRERT_SAMHANDLER_2] }),
+            forventet: ["barnliste: En oppfostringsbidragssak kan bare gjelde ett barn."],
+        },
+        {
+            sakstype: "Oppfostringsbidrag",
             beskrivelse: "uten BP og barn",
             sak: parter({}),
             forventet: ["BP: Du må registrere bidragspliktig"],
@@ -195,6 +208,13 @@ describe("finnSaksadvarsler", () => {
 
     it("farskap med ett barn gir ingen advarsel", () => {
         expect(finnSaksadvarsler(parter({ bm: BM, barn: [BARN] }), "Farskap", "endre")).toEqual([]);
+    });
+
+    it("oppfostringsbidrag med flere barn gir advarsel ved endring", () => {
+        const sak = parter({ bp: BP, barn: [BARN_MED_REGISTRERT_SAMHANDLER, BARN_MED_REGISTRERT_SAMHANDLER_2] });
+        expect(finnSaksadvarsler(sak, "Oppfostringsbidrag", "endre")).toEqual([
+            { gjelder: "barnliste", melding: "En oppfostringsbidragssak bør bare gjelde ett barn." },
+        ]);
     });
 
     it("barnebidrag med flere barn gir ingen advarsel", () => {

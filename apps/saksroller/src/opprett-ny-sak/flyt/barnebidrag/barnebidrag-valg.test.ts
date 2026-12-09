@@ -3,6 +3,7 @@ import type { BarnebidragForelderRolle, BarnMedAlder, PartISaken } from "../../s
 import {
     beholdBarnEtterForeldrevalg,
     erHelsøsken,
+    erSøskenMedUkjentForelder,
     foreldreEtterBarn,
     harEnSøskenflokk,
     harLåstStartperson,
@@ -105,7 +106,7 @@ describe("én søskenflokk og låst startperson", () => {
         expect(passerMedForeldre(["annen", "mor"], roller)).toBe(false);
         expect(passerMedForeldre([], roller)).toBe(true);
     });
-    it("begrenser ukjent forelder til siste passende barn", () => {
+    it("beholder alle passende barn når en forelder er ukjent", () => {
         const ukjent = [
             { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
             { type: "BM" as const, ident: "", navn: "", erKjent: false },
@@ -114,7 +115,7 @@ describe("én søskenflokk og låst startperson", () => {
         const foreldre = [["far", "mor"], ["far"], []];
         expect(
             beholdBarnEtterForeldrevalg(valgteBarn, foreldre, ukjent, null, false).map(({ ident }) => ident),
-        ).toEqual(["c"]);
+        ).toEqual(["b", "c"]);
     });
     it("beholder låst barn når en forelder er ukjent", () => {
         const ukjent = [
@@ -126,6 +127,26 @@ describe("én søskenflokk og låst startperson", () => {
         expect(beholdBarnEtterForeldrevalg(valgteBarn, foreldre, ukjent, "b", false).map(({ ident }) => ident)).toEqual(
             ["b"],
         );
+    });
+    it("beholder låst barn og halvsøsken med samme kjente forelder når den andre er ukjent", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
+            { type: "BM" as const, ident: "", navn: "", erKjent: false },
+        ];
+        const valgteBarn = [barn("a"), barn("b")];
+        expect(
+            beholdBarnEtterForeldrevalg(valgteBarn, [["far"], ["far"]], ukjent, "b", false).map(({ ident }) => ident),
+        ).toEqual(["a", "b"]);
+    });
+    it("godtar barn som søsken med ukjent forelder bare når den kjente forelderen er eneste registrerte", () => {
+        const ukjent = [
+            { type: "BP" as const, ident: "far", navn: "Far", erKjent: true },
+            { type: "BM" as const, ident: "", navn: "", erKjent: false },
+        ];
+        expect(erSøskenMedUkjentForelder([["far"], ["far"]], ukjent)).toBe(true);
+        expect(erSøskenMedUkjentForelder([["far"], ["annen"]], ukjent)).toBe(false);
+        expect(erSøskenMedUkjentForelder([["far"], []], ukjent)).toBe(false);
+        expect(erSøskenMedUkjentForelder([["far"], ["far"]], roller)).toBe(false);
     });
     it("bruker bare BP-forelderen for oppfostringsbidrag", () => {
         const rollerMedUkjentBM = [

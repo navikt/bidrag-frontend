@@ -1,6 +1,6 @@
 import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { samhandler, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
+import { kjentOgUkjentBarnkurv, samhandler, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
 import {
     expectNoAxeViolations,
     mockOpprettSakApi,
@@ -187,8 +187,7 @@ test("avviser person som reell mottaker, men godtar registrert samhandler og opp
     await åpneSøskenflokker(component);
 
     await component
-        .getByRole("checkbox", { name: /^Velg (?!alle)/ })
-        .first()
+        .getByRole("checkbox", { name: `Velg ${testpersoner.barnUnder18.visningsnavn}`, exact: true })
         .check();
 
     await expect(component.getByRole("button", { name: "Legg til reell mottaker" })).toHaveCount(0);
@@ -229,6 +228,65 @@ test("avviser person som reell mottaker, men godtar registrert samhandler og opp
     await expect.poll(() => requests.create).toBeTruthy();
     expect(requests.create).toMatchObject({ arbeidsfordeling: "OPS" });
     expect(JSON.stringify(requests.create)).toContain(samhandler.samhandlerId);
+});
+
+test("nytt barn erstatter forrige barn, og bare det nye sendes i oppfostringsbidragssaken", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: første, barnUnder18NummerTo: andre } = testpersoner;
+    const requests = await mockOpprettSakApi(page, {
+        parentRelations: {
+            [første.ident]: [bp.ident, bm.ident],
+            [andre.ident]: [bp.ident, bm.ident],
+        },
+    });
+    const component = await mount<typeof Standard>(STORY, {
+        person: bp,
+        relasjoner: [{ motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [første, andre] }],
+    });
+    await åpneSøskenflokker(component);
+    const førsteBarn = component.getByRole("checkbox", { name: `Velg ${første.visningsnavn}`, exact: true });
+    const andreBarn = component.getByRole("checkbox", { name: `Velg ${andre.visningsnavn}`, exact: true });
+
+    await expect(component.getByRole("checkbox", { name: /^Velg alle:/ })).toHaveCount(0);
+    await førsteBarn.check();
+    await expect(førsteBarn).toBeChecked();
+    await expect(andreBarn).not.toBeChecked();
+
+    await andreBarn.check();
+    await expect(andreBarn).toBeChecked();
+    await expect(førsteBarn).not.toBeChecked();
+    await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
+
+    await velgSamhandler(component);
+    await component.getByRole("button", { name: /Opprett$/ }).click();
+    await expect
+        .poll(() => requests.create?.roller)
+        .toEqual([
+            expect.objectContaining({ type: "BP", fodselsnummer: bp.ident }),
+            expect.objectContaining({
+                type: "BA",
+                fodselsnummer: andre.ident,
+                reellMottaker: { ident: samhandler.samhandlerId, verge: false },
+            }),
+        ]);
+});
+
+test("bare ett barn kan velges fra kurven med ukjent forelder", async ({ mount, page }) => {
+    await mockOpprettSakApi(page);
+    const component = await mount<typeof Standard>(STORY, { relasjoner: kjentOgUkjentBarnkurv });
+    await åpneSøskenflokker(component);
+    const ukjentKurv = component.getByRole("group", { name: "Velg barn med ukjent forelder" });
+    const barnNummerTo = ukjentKurv.getByRole("checkbox", {
+        name: `Velg ${testpersoner.barnUnder18NummerTo.visningsnavn}`,
+    });
+    const barnOver18 = ukjentKurv.getByRole("checkbox", { name: `Velg ${testpersoner.barnOver18.visningsnavn}` });
+
+    await expect(ukjentKurv.getByRole("checkbox", { name: /^Velg alle:/ })).toHaveCount(0);
+    await barnNummerTo.check();
+    await barnOver18.check();
+
+    await expect(barnOver18).toBeChecked();
+    await expect(barnNummerTo).not.toBeChecked();
+    await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
 });
 
 test("viser helsøsken sammen med manuelt valgt barn", async ({ mount, page }) => {

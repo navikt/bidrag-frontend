@@ -6,7 +6,7 @@ import type {
     OpprettSakRequest,
 } from "@bidrag/api/SakApi";
 import { SecureLoggerService } from "@bidrag/common";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 
 export const QueryKeys = {
@@ -166,6 +166,8 @@ export function useHentSakSuspense(saksnummer: string) {
 }
 
 export function useOppdaterSaksroller() {
+    const queryClient = useQueryClient();
+
     return useMutation<OppdaterSakResponse, AxiosError | TilgangsFeilError, OppdaterRollerISakRequest>({
         mutationKey: ["oppdater_saksroller"],
         mutationFn: async (request: OppdaterRollerISakRequest) => {
@@ -186,6 +188,11 @@ export function useOppdaterSaksroller() {
                 }
                 throw error;
             }
+        },
+        onSuccess: async (_sak, request) => {
+            await queryClient.invalidateQueries({
+                queryKey: ["hent_sak", request.saksnummer],
+            });
         },
     });
 }

@@ -144,6 +144,7 @@ export function useBarnebidragValg(
 ) {
     const form = skjema as UseFormReturn<BarnebidragSkjemaData>;
     const erOppfostringsbidrag = sakstype === "Oppfostringsbidrag";
+    const erBidrag = sakstype === "Barnebidrag";
     const { replace } = useFieldArray({ control: form.control, name: "valgteBarn" });
     const queryClient = useQueryClient();
     const { låstIdent, partISaken } = useOpprettSakStart();
@@ -246,7 +247,7 @@ export function useBarnebidragValg(
             tillegging,
             partISaken,
             låstIdent,
-            erOppfostringsbidrag,
+            erBidrag,
         });
         setValgsfeil(feil);
         return !feil;

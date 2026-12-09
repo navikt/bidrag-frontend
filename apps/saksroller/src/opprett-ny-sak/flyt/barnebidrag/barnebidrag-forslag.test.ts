@@ -104,8 +104,8 @@ describe("barnkurverForForeldre", () => {
             expect(kurver).toHaveLength(1);
             expect(kurver[0]?.motpart).toBeNull();
             expect(kurver[0]?.barn.map((barn) => barn.ident)).toEqual([
-                testpersoner.barnOver18.ident,
                 testpersoner.barnUnder18NummerTo.ident,
+                testpersoner.barnOver18.ident,
             ]);
         });
     }
