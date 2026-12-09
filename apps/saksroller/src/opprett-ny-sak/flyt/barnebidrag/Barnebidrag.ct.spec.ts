@@ -133,6 +133,45 @@ test.describe("Start fra forelder med barn", () => {
         await expect(barn).toBeChecked();
     });
 
+    test("skjuler andre søskenflokker etter barnvalg uten å vise laster ved henting av foreldrerelasjon", async ({
+        mount,
+        page,
+    }) => {
+        await mockOpprettSakApi(page);
+        let slippForeldresvar!: () => void;
+        const ventendeForeldresvar = new Promise<void>((resolve) => {
+            slippForeldresvar = resolve;
+        });
+        await page.route(/\/proxy\/bidrag-person\/forelderbarnrelasjon$/, async (route) => {
+            await ventendeForeldresvar;
+            await route.fallback();
+        });
+        const component = await mount(`${STORY}/ForelderMedBarn`);
+        const flokker = component.getByRole("region", { name: "Søskenflokker" });
+        const valgtFlokk = flokker.getByRole("button", {
+            name: `${bp.visningsnavn} og ${bm.visningsnavn}`,
+            exact: true,
+        });
+        const annenFlokk = flokker.getByRole("button", {
+            name: `${bp.visningsnavn} og ${annenForelder.visningsnavn}`,
+            exact: true,
+        });
+
+        await åpneSøskenflokker(component);
+        const foreldresvar = page.waitForRequest(/\/proxy\/bidrag-person\/forelderbarnrelasjon$/);
+        try {
+            await component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true }).check();
+            await foreldresvar;
+
+            await expect(component.getByText("Henter barn...", { exact: true })).toHaveCount(0);
+            await expect(valgtFlokk).toBeVisible();
+            await expect(valgtFlokk).toHaveAttribute("aria-expanded", "true");
+            await expect(annenFlokk).toHaveCount(0);
+        } finally {
+            slippForeldresvar();
+        }
+    });
+
     test("eneste søskenflokk er alltid åpen, også når bare én forelder er valgt", async ({ mount, page }) => {
         await mockOpprettSakApi(page);
         const component = await mount(`${STORY}/ForelderUkjentBidragsmottaker`);
@@ -539,6 +578,7 @@ test.describe("Start fra forelder med barn", () => {
         await expect(kjentFlokk).toHaveCount(0);
         await bmKort.getByRole("button", { name: "Endre bidragsmottaker" }).click();
 
+        await expect(kjentFlokk).toBeVisible();
         await kjentFlokk.click();
         await component.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}` }).check();
 

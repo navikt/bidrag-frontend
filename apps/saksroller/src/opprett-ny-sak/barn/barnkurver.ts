@@ -7,7 +7,7 @@ const tilBarnMedAlder = (person: PersonDto): BarnMedAlder => ({ ...tilBarn(perso
 export function grupperBarnIKurver(relasjoner: MotpartBarnRelasjon[], forelder?: Barnkurv["forelder"]): Barnkurv[] {
     return relasjoner.map((rel, index) => {
         const barnMedAlder: BarnMedAlder[] = rel.fellesBarn.filter(erUnderMaksAlder).map(tilBarnMedAlder);
-        const sorterteBarn = barnMedAlder.sort((a, b) => b.alder - a.alder);
+        const sorterteBarn = barnMedAlder.sort((a, b) => b.fødselsdato && a.fødselsdato ? b.fødselsdato.localeCompare(a.fødselsdato) : 0);
 
         return {
             forelder,

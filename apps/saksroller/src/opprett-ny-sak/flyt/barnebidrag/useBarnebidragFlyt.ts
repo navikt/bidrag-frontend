@@ -90,7 +90,7 @@ export function useBarnebidragFlyt() {
     return {
         form,
         barnkurver,
-        lasterKurver: lasterKurver || lasterForeldre,
+        lasterKurver,
         manuellTittel: tittelForBarnUtenKurv(bidragspliktig, bidragsmottaker),
         onKurvByttet,
         onBarnValgEndret,

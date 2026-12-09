@@ -56,7 +56,8 @@ export default function BarnkurvListe({
 
         const nåværendeBarn = form.getValues("valgteBarn") || [];
         const erUkjentKurv = barnkurver.some((kurv) => kurv.id === kurvId && !kurv.motpart);
-        const identer = erUkjentKurv ? begrensTilSisteIdent(valgteIdenter, nåværendeBarn, låstIdent) : valgteIdenter;
+        const identer =
+            erUkjentKurv && maksEttBarn ? begrensTilSisteIdent(valgteIdenter, nåværendeBarn, låstIdent) : valgteIdenter;
         const valg = beregnBarnkurvValg(barnkurver, nåværendeBarn, identer, kurvId, enSøskenflokk);
         if (!valg) return;
 
