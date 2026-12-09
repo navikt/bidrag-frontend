@@ -1,9 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useSammePerson } from "../../felles/person/useSammePerson.ts";
+import { useRelasjonsregler } from "../../felles/relasjon/useRelasjonsregler.ts";
 import { type Sakstype, sakstypeForArbeidsfordeling } from "../../felles/saksregler.ts";
-import { lagSakRedigeringSchema, type SakRedigeringData } from "../../felles/sakvisning-schema.ts";
+import { finnRolleadvarsler, lagSakRedigeringSchema, type SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import { useEndringssporing } from "../endringer/useEndringssporing.ts";
+import { erNyForeldrerolle } from "../forelder/forelder-regler";
 import { useSaksrollerSubmit } from "../lagring/useSaksrollerSubmit.ts";
 import { useHarÅpneRedigeringer } from "../RedigeringRegisterContext.tsx";
 import { useBarnMedUfullstendigRelasjon } from "./useBarnMedUfullstendigRelasjon.ts";
@@ -28,7 +30,7 @@ function useSaksrollerForm({
     onDataReset: () => void;
 }) {
     const formMethods = useForm<SakRedigeringData>({
-        resolver: zodResolver(lagSakRedigeringSchema(sakstype)),
+        resolver: zodResolver(lagSakRedigeringSchema(sakstype, berikedeRoller)),
         mode: "onSubmit",
     });
     const { reset, watch } = formMethods;
@@ -37,12 +39,6 @@ function useSaksrollerForm({
     useInitialiserSaksrollerForm({ berikedeRoller, dataUpdatedAt, reset, saksnummer, onDataReset });
 
     return { formMethods, roller };
-}
-
-function relasjonskontrollStatus({ isError, isLoading }: { isError: boolean; isLoading: boolean }) {
-    if (isError) return "feilet" as const;
-    if (isLoading) return "venter" as const;
-    return undefined;
 }
 
 /**
@@ -85,18 +81,36 @@ export function useSaksrollerVisning(saksnummer: string) {
         muligeBarnPerMotpart,
     });
 
+    const sammePerson = useSammePerson(sak.roller.map((r) => r.fodselsnummer));
+    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => sammePerson(r.fodselsnummer, fnr));
+    const erNyPerson = (fnr: string | undefined, type: "BP" | "BM") =>
+        fnr ? erNyForeldrerolle(sak.roller, type, fnr, sammePerson) : undefined;
+    const harNyForelder = [
+        { forelder: bp, type: "BP" as const },
+        { forelder: bm, type: "BM" as const },
+    ].some(({ forelder, type }) => forelder?.fodselsnummer && erNyPerson(forelder.fodselsnummer, type));
     const relasjonskontroll = useBarnMedUfullstendigRelasjon({
         barnIdenter,
         bidragspliktigIdent: bp?.fodselsnummer,
         bidragsmottakerIdent: bm?.fodselsnummer,
         harSak: !!sak,
     });
-    const { barnMedUfullstendigRelasjon } = relasjonskontroll;
+    const barnMedUfullstendigRelasjon = relasjonskontroll.barnMedUfullstendigRelasjon.filter(
+        (ident) => harNyForelder || !funnetPersonISak(ident),
+    );
+    const { barnMedAnnenForelder } = relasjonskontroll;
+    const relasjonsregler = useRelasjonsregler({
+        ufullstendige: barnMedUfullstendigRelasjon,
+        annenForelder: barnMedAnnenForelder,
+        oppslagsfeil: relasjonskontroll.barnMedOppslagsfeil,
+        innloggingsfeil: relasjonskontroll.barnMedInnloggingsfeil,
+        foreldre: [bp?.fodselsnummer, bm?.fodselsnummer],
+    });
 
     const { endringsliste, harEndringer } = useEndringssporing({
         opprinneligeRoller: berikedeRoller,
         nåværendeRoller: aktiveRoller,
-        barnMedUfullstendigRelasjon,
+        barnMedUfullstendigRelasjon: [...barnMedUfullstendigRelasjon, ...barnMedAnnenForelder],
         dataOppdatertNøkkel: dataUpdatedAt,
         onNyEndring: nullstillStatusmeldinger,
     });
@@ -105,12 +119,10 @@ export function useSaksrollerVisning(saksnummer: string) {
         setFeilmelding,
         setValideringsFeil,
         setSuksessmelding,
-        lagringBlokkert: relasjonskontroll.isLoading || relasjonskontroll.isError,
+        lagringBlokkert:
+            relasjonskontroll.isLoading || relasjonsregler.harOppslagsfeil || relasjonsregler.harInnloggingsfeil,
     });
 
-    const sammePerson = useSammePerson(sak.roller.map((r) => r.fodselsnummer));
-    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => sammePerson(r.fodselsnummer, fnr));
-    const erNyPerson = (fnr?: string) => (fnr ? !funnetPersonISak(fnr) : undefined);
     const samletFeilmelding = feilmelding || feil;
     return {
         sak,
@@ -123,10 +135,17 @@ export function useSaksrollerVisning(saksnummer: string) {
         aktiveRoller,
         sakstype,
         muligeBarn,
+        barnAdvarsler: finnRolleadvarsler(
+            aktiveRoller,
+            sakstype,
+            sak.roller.flatMap((rolle) => (rolle.fodselsnummer ? [rolle.fodselsnummer] : [])),
+        ),
         muligeAndreForeldre,
         dataUpdatedAt,
         hentOgNullstillSamhandler,
         barnMedUfullstendigRelasjon,
+        barnMedAnnenForelder,
+        relasjonsregler,
         endringsliste,
         isPending,
         nullstillStatusmeldinger,
@@ -139,8 +158,8 @@ export function useSaksrollerVisning(saksnummer: string) {
             onRefetch: refetch,
             feilmelding: samletFeilmelding || undefined,
             valideringsFeil,
-            harAdvarsel: barnMedUfullstendigRelasjon.length > 0,
-            relasjonskontroll: relasjonskontrollStatus(relasjonskontroll),
+            krevBekreftelse: relasjonsregler.kanFortsette,
+            lasterRelasjoner: relasjonskontroll.isLoading,
             harEndringer,
             suksessmelding,
             statusRef,

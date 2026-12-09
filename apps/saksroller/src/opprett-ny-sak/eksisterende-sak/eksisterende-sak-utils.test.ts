@@ -89,7 +89,7 @@ describe("beregnEksisterendeSakSjekk", () => {
         expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
     });
 
-    it("viser infomelding når personen ikke har noen saker", () => {
+    it("gir ingen treff når personen ikke har noen saker", () => {
         const resultat = beregnEksisterendeSakSjekk({
             partISaken,
             motpart,
@@ -99,9 +99,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [],
         });
 
-        expect(resultat.harEksisterendeSak).toBe(false);
-        expect(resultat.infoMelding?.type).toBe("info");
-        expect(resultat.infoMelding?.melding).toContain(partISaken.navn);
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
     });
 
     it("finner eksisterende sak med begge parter og barn (barnebidrag)", () => {
@@ -138,8 +136,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sakUtenBarn],
         });
 
-        expect(resultat.harEksisterendeSak).toBe(false);
-        expect(resultat.infoMelding?.type).toBe("info");
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
     });
 
     it("krever IKKE barn for ektefellebidrag, og avviser saker med barn", () => {
@@ -167,7 +164,7 @@ describe("beregnEksisterendeSakSjekk", () => {
         expect(resultat.eksisterendeSak?.saksnummer).toBe("100002");
     });
 
-    it("viser info når ingen sak matcher begge roller med samme motpart", () => {
+    it("gir ingen treff når ingen sak matcher begge roller med samme motpart", () => {
         const sak = lagSak("100004", [
             lagRolle(bidragspliktigIdent, Rolletype.BP),
             lagRolle("99999999999", Rolletype.BM),
@@ -182,11 +179,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sak],
         });
 
-        expect(resultat.harEksisterendeSak).toBe(false);
-        expect(resultat.infoMelding).toEqual({
-            type: "info",
-            melding: "Ingen sak funnet mellom disse to partene med samme roller. Du kan opprette en ny sak.",
-        });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
     });
 
     it("varsler om sak(er) med ukjent motpart når motpart.erKjent er false", () => {

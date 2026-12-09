@@ -41,16 +41,7 @@ export function beregnEksisterendeSakSjekk({
                     : { type: "warning", melding: "Feil ved henting av eksisterende sak. Kontakt support." },
         };
     }
-    if (isLoading) return ingenTreff;
-    if (!sakForPartISaken?.length) {
-        return {
-            ...ingenTreff,
-            infoMelding: {
-                type: "info",
-                melding: `Ingen eksisterende sak funnet for ${partISaken.navn} (${partISaken.ident}). Du kan opprette en ny sak.`,
-            },
-        };
-    }
+    if (isLoading || !sakForPartISaken?.length) return ingenTreff;
 
     const partRolle = partISaken.rolle === "bidragspliktig" ? "BP" : "BM";
     const motpartRolle = motpart.rolle === "bidragspliktig" ? "BP" : "BM";
@@ -83,13 +74,5 @@ export function beregnEksisterendeSakSjekk({
         const harBarn = sak.roller.some((rolle) => rolle.type === "BA");
         return harBeggeRoller && (erEktefellebidrag ? !harBarn : harBarn);
     });
-    return funnetSak
-        ? { harEksisterendeSak: true, eksisterendeSak: funnetSak, infoMelding: null }
-        : {
-              ...ingenTreff,
-              infoMelding: {
-                  type: "info",
-                  melding: "Ingen sak funnet mellom disse to partene med samme roller. Du kan opprette en ny sak.",
-              },
-          };
+    return funnetSak ? { harEksisterendeSak: true, eksisterendeSak: funnetSak, infoMelding: null } : ingenTreff;
 }

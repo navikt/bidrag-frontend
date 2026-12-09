@@ -1,7 +1,6 @@
 import { useFormContext } from "react-hook-form";
 import { useHentPersonMotpartBarnRelasjon } from "../../../api/person.api";
 import { grupperBarnIKurver } from "../../barn/barnkurver";
-import { useFjernBarnUtenforKurver } from "../../barn/useFjernBarnUtenforKurver";
 import { useFlowSubmission } from "../../innsending/useFlowSubmission";
 import type { FarskapsSkjemaSchemaData, ForelderPartRolle } from "../../skjema/opprett-sak-schema";
 
@@ -12,9 +11,11 @@ import type { FarskapsSkjemaSchemaData, ForelderPartRolle } from "../../skjema/o
 export function useEnPartMedBarnFlyt({
     arbeidsfordeling,
     rolle,
+    validering,
 }: {
     arbeidsfordeling: "FRS" | "OPS";
     rolle: ForelderPartRolle;
+    validering?: { kanFortsette: () => boolean; lasterRelasjoner: boolean };
 }) {
     const form = useFormContext<FarskapsSkjemaSchemaData>();
     const valgteBarn = form.watch("valgteBarn");
@@ -29,15 +30,18 @@ export function useEnPartMedBarnFlyt({
     const { data, isLoading, isError } = useHentPersonMotpartBarnRelasjon(
         partISaken.ident ? { ident: partISaken.ident } : null,
     );
-    const barnkurver = grupperBarnIKurver(partISaken.ident ? (data?.personensMotpartBarnRelasjon ?? []) : []);
-
-    useFjernBarnUtenforKurver(form, barnkurver, isLoading);
+    const barnkurver = grupperBarnIKurver(partISaken.ident ? (data?.personensMotpartBarnRelasjon ?? []) : [], {
+        ident: partISaken.ident,
+        visningsnavn: partISaken.navn,
+    });
 
     const { onSubmit, sakStatus, innsending } = useFlowSubmission({
         form,
         roller,
         arbeidsfordeling,
         valgteBarn,
+        kanFortsette: arbeidsfordeling === "OPS" ? validering?.kanFortsette : undefined,
+        lasterRelasjoner: arbeidsfordeling === "OPS" ? validering?.lasterRelasjoner : undefined,
     });
 
     return {
