@@ -683,6 +683,7 @@ export enum Resultatkode {
   ALLE_UTGIFTER_ER_FORELDET = "ALLE_UTGIFTER_ER_FORELDET",
   GODKJENTBELOPERLAVEREENNFORSKUDDSSATS = "GODKJENT_BELØP_ER_LAVERE_ENN_FORSKUDDSSATS",
   INGEN_ENDRING_UNDER_GRENSE = "INGEN_ENDRING_UNDER_GRENSE",
+  UENDRET_BIDRAG = "UENDRET_BIDRAG",
   INNVILGET_VEDTAK = "INNVILGET_VEDTAK",
   SKJONNUTLANDET = "SKJØNN_UTLANDET",
   LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER = "LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER",
@@ -921,6 +922,8 @@ export interface BehandlingDtoV2 {
   kanBehandlesINyLøsning: boolean;
   kanIkkeBehandlesBegrunnelse?: string | null;
   erKlageEllerOmgjøring: boolean;
+  /** Nav har tatt opp bidraget etter forskotteringsloven § 3. Da kan saksbehandler oppgi hvilke andre hjemler partene er varslet om */
+  erTattOppEtterForskotteringsloven: boolean;
   skalInnkrevingKunneUtsettes: boolean;
   /** @format date-time */
   opprettetTidspunkt: string;
@@ -2267,6 +2270,24 @@ export interface UtgiftspostDto {
   utgiftstypeVisningsnavn: string;
 }
 
+/** Hjemler Nav kan bruke for å ta opp et bidrag på eget initiativ. Partene skal varsles om hjemmelen før den kan brukes. */
+export enum HjemmelEgetTiltak {
+  FORSKOTTERINGSLOVEN_PARAGRAF_3 = "FORSKOTTERINGSLOVEN_PARAGRAF_3",
+  BARNELOVA_PARAGRAF_70_SJETTE_LEDD = "BARNELOVA_PARAGRAF_70_SJETTE_LEDD",
+  BARNELOVA_PARAGRAF_75_ANDRE_LEDD = "BARNELOVA_PARAGRAF_75_ANDRE_LEDD",
+}
+
+export interface VarsletHjemmel {
+  /** Hjemler Nav kan bruke for å ta opp et bidrag på eget initiativ. Partene skal varsles om hjemmelen før den kan brukes. */
+  hjemmel: HjemmelEgetTiltak;
+  /**
+   * Første måned beregningen kan bruke hjemmelen
+   * @format yyyy-MM
+   * @example "2025-01"
+   */
+  gjelderFra: string;
+}
+
 export interface VirkningstidspunktBarnDtoV2 {
   rolle: RolleDto;
   /**
@@ -2299,6 +2320,8 @@ export interface VirkningstidspunktBarnDtoV2 {
   beregnTil?: BeregnTil | null;
   /** @format date */
   beregnTilDato?: string | null;
+  /** Hjemler partene er varslet om for barnet, når Nav har tatt opp bidraget på eget initiativ */
+  varsletHjemmel: VarsletHjemmel[];
   /** @format date */
   globalOpphørsdato?: string | null;
   /** Løpende opphørsvedtak detaljer. Er satt hvis det finnes en vedtak hvor bidraget er opphørt */
@@ -2968,6 +2991,16 @@ export interface OppdatereBoforholdResponse {
    * @deprecated
    */
   oppdatertNotat?: OppdatereBegrunnelse | null;
+}
+
+export interface OppdaterVarsletHjemmelRequestDto {
+  /**
+   * Id til søknadsbarnet hjemlene gjelder for
+   * @format int64
+   */
+  idRolle: number;
+  /** Alle hjemler partene er varslet om for barnet. Erstatter det som er lagret fra før. Tom liste fjerner alle. */
+  varsletHjemmel: VarsletHjemmel[];
 }
 
 export interface OppdaterBeregnTilDatoRequestDto {
@@ -5872,6 +5905,28 @@ export class Api<
     ) =>
       this.request<BehandlingDtoV2, any>({
         path: `/api/v2/behandling/${behandlingsid}/beregntildato`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description Oppdatere hvilke hjemler partene er varslet om for et søknadsbarn, når Nav har tatt opp bidraget på eget initiativ.
+     *
+     * @tags virkningstidspunkt-controller
+     * @name OppdatereVarsletHjemmel
+     * @request PUT:/api/v2/behandling/{behandlingsid}/varslethjemmel
+     * @secure
+     */
+    oppdatereVarsletHjemmel: (
+      behandlingsid: number,
+      data: OppdaterVarsletHjemmelRequestDto,
+      params: RequestParams = {},
+    ) =>
+      this.request<BehandlingDtoV2, any>({
+        path: `/api/v2/behandling/${behandlingsid}/varslethjemmel`,
         method: "PUT",
         body: data,
         secure: true,

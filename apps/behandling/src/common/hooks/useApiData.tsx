@@ -36,6 +36,7 @@ import {
     type OppdaterParagraf35CDetaljerDto,
     type OppdaterSamvaerDto,
     type OppdaterSamvaerResponsDto,
+    type OppdaterVarsletHjemmelRequestDto,
     type OppdaterVirkningstidspunktBegrunnelseBarnResponse,
     type OpplysningerType,
     type OpprettUnderholdskostnadBarnResponse,
@@ -1514,6 +1515,21 @@ export const useUpdateBeregnTilDato = () => {
         onError: (error) => {
             console.log("onError", error);
             LoggerService.error("Feil ved oppdatering av opphørsdato", error);
+        },
+    });
+};
+export const useUpdateVarsletHjemmel = () => {
+    const { behandlingId } = useBehandlingProvider();
+
+    return useMutation({
+        mutationKey: MutationKeys.oppdaterBehandling(behandlingId),
+        mutationFn: async (payload: OppdaterVarsletHjemmelRequestDto): Promise<BehandlingDtoV2> => {
+            const { data } = await BEHANDLING_API_V1.api.oppdatereVarsletHjemmel(Number(behandlingId), payload);
+            return data;
+        },
+        networkMode: "always",
+        onError: (error) => {
+            LoggerService.error("Feil ved oppdatering av varslet hjemmel", error);
         },
     });
 };

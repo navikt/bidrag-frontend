@@ -75,6 +75,7 @@ import { useOnUpdateOpphørsdato } from "../../../hooks/useOnUpdateOpphørsdato"
 import PersonIdentSak from "../../PersonIdentSak";
 import { VedtaksListeVirkningstidspunkt } from "../../Vedtakliste";
 import { BegrunnelseSidemeny } from "../BegrunnelseSidemeny";
+import { VarsletHjemmelVelger } from "./VarsletHjemmelVelger";
 
 const årsakListe = [
     TypeArsakstype.FRABARNETSFODSEL,
@@ -1114,6 +1115,8 @@ const VirkningstidspunktBarn = ({
                 previousValues={previousValues}
                 setPreviousValues={setPreviousValues}
             />
+
+            <VarsletHjemmelVelger rolleId={item.rolle.id} />
 
             {behandling.erKlageEllerOmgjøring && selectedVirkningstidspunkt.avslag == null && (
                 <Beregningsperiode barnIndex={barnIndex} />
