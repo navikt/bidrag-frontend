@@ -113,6 +113,30 @@ describe("tillegging før valgtsettet endres", () => {
         expect(form.getValues("roller")[1]?.erKjent).toBe(undefined);
         expect(valg.kontrollerValg()).toBe(true);
     });
+    it("Barnebidrag tillater flere barn med samme kjente forelder når den andre er ukjent", () => {
+        const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [far]);
+        const { form, valg } = oppsett("Barnebidrag");
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("Barnebidrag avviser barn med ulike registrerte foreldre når den andre forelderen er ukjent", () => {
+        const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [annen]);
+        const { form, valg } = oppsett("Barnebidrag");
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
+        expect(valg.kontrollerValg()).toBe(false);
+    });
     it("oppfostringsbidrag stopper innsending av flere helsøsken også når begge foreldre er kjent", async () => {
         mocks.foreldre.set(kandidat.ident, [far, mor]);
         mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
@@ -132,6 +156,18 @@ describe("tillegging før valgtsettet endres", () => {
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
         expect(form.getValues("valgteBarn")).toHaveLength(2);
         expect(form.getValues("roller")[1]?.erKjent).toBe(false);
+        expect(valg.kontrollerValg()).toBe(false);
+    });
+    it("oppfostringsbidrag stopper innsending av flere barn med samme kjente forelder når den andre er ukjent", () => {
+        const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [far]);
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
+        form.setValue("roller", [
+            { type: "BP", ident: far.ident, navn: far.visningsnavn, erKjent: true },
+            { type: "BM", ident: "", navn: "", erKjent: false },
+        ]);
         expect(valg.kontrollerValg()).toBe(false);
     });
     it("oppfostringsbidrag beholder kjent BP når registrerte relasjoner mangler", async () => {

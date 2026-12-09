@@ -551,8 +551,14 @@ test.describe("Start fra forelder med barn", () => {
     });
 
     test("flere barn med ukjent forelder kan velges", async ({ mount, page }) => {
-        await mockOpprettSakApi(page);
-        const component = await mount(`${STORY}/ForelderMedKjentOgUkjentMotpart`);
+        const { bidragspliktig: bp, barnUnder18NummerTo: andre, barnOver18: eldste } = testpersoner;
+        const requests = await mockOpprettSakApi(page, {
+            parentRelations: { [andre.ident]: [bp.ident], [eldste.ident]: [bp.ident] },
+        });
+        const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+            person: bp,
+            relasjoner: kjentOgUkjentBarnkurv,
+        });
         await åpneSøskenflokker(component);
         const ukjentKurv = component.getByRole("group", { name: "Velg barn med ukjent forelder" });
         const barnNummerTo = ukjentKurv.getByRole("checkbox", {
@@ -572,6 +578,53 @@ test.describe("Start fra forelder med barn", () => {
         await expect(barnOver18).toBeChecked();
         await expect(barnNummerTo).toBeChecked();
         await expect(component.getByText("2 valgt", { exact: true })).toBeVisible();
+        await component
+            .getByRole("combobox", { name: "Hvem er reell mottaker?" })
+            .filter({
+                has: page.getByRole("option", {
+                    name: `${testpersoner.barnOver18.visningsnavn} (barnet selv)`,
+                    exact: true,
+                }),
+            })
+            .selectOption("barnet_selv");
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+        await expect.poll(() => requests.create).toBeTruthy();
+        const roller = requests.create?.roller as { type: string }[];
+        expect(roller.filter(({ type }) => type === "BA")).toHaveLength(2);
+    });
+
+    test("barn med ukjent forelder hos bidragsmottaker vises når bidragspliktig er kjent", async ({ mount, page }) => {
+        const barnUtenFar = { ident: genererFnr(), visningsnavn: "Test Barn Uten Far", fødselsdato: "2016-03-01" };
+        await mockOpprettSakApi(page, { parentRelations: { [barnUtenFar.ident]: [bm.ident] } });
+        await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
+            const { ident } = route.request().postDataJSON() as { ident: string };
+            await route.fulfill({
+                json:
+                    ident === bm.ident
+                        ? { person: bm, personensMotpartBarnRelasjon: [{ motpart: null, fellesBarn: [barnUtenFar] }] }
+                        : { person: bp, personensMotpartBarnRelasjon: barnkurver },
+            });
+        });
+        const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+            person: bp,
+            relasjoner: barnkurver,
+        });
+        await velgForelder(
+            component.getByRole("group", { name: "Bidragsmottaker" }),
+            "bidragsmottaker",
+            bm.visningsnavn,
+        );
+        await åpneSøskenflokker(component);
+        const barnValg = component.getByRole("checkbox", { name: `Velg ${barnUtenFar.visningsnavn}`, exact: true });
+
+        await expect(
+            component.getByRole("button", { name: `${bm.visningsnavn} og ukjent forelder`, exact: true }),
+        ).toBeVisible();
+        await barnValg.check();
+        await expect(barnValg).toBeChecked();
+        await expect(
+            component.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn, { exact: true }),
+        ).toBeVisible();
     });
 
     test("Velg alle i ukjent kurv velger og fjerner alle barn", async ({ mount, page }) => {

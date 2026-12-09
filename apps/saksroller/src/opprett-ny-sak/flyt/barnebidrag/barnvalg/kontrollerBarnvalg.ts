@@ -9,7 +9,7 @@ import {
     InnloggingsFeilError,
 } from "../../../../api/person.api";
 import type { BarnebidragSkjemaData, PartISaken } from "../../../skjema/opprett-sak-schema";
-import { harEnSøskenflokk, harLåstStartperson } from "../barnebidrag-valg";
+import { erSøskenMedUkjentForelder, harEnSøskenflokk, harLåstStartperson } from "../barnebidrag-valg";
 
 type Parametere = {
     form: UseFormReturn<BarnebidragSkjemaData>;
@@ -81,7 +81,8 @@ function kontrollerValgregler(
     const søskenflokker = states.map((state) =>
         state?.status === "success" ? (state.data?.map(({ ident }) => ident) ?? []) : [],
     );
-    if (!harEnSøskenflokk(barn, søskenflokker)) return "Velg barn fra bare én registrert søskenflokk.";
+    if (!harEnSøskenflokk(barn, søskenflokker) && !erSøskenMedUkjentForelder(søskenflokker, roller))
+        return "Velg barn fra bare én registrert søskenflokk.";
     if (!erBidrag && barn.length > 1) return "Du kan bare velge ett barn.";
     return undefined;
 }

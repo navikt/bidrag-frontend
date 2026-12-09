@@ -56,12 +56,15 @@ export function beholdBarnEtterForeldrevalg(
     erOppfostringsbidrag: boolean,
 ): BarnMedAlder[] {
     const rollerTilKontroll = erOppfostringsbidrag ? roller.filter(({ type }) => type === "BP") : roller;
-    const passendeBarn = barn.filter(
-        (valgt, indeks) =>
-            valgt.ident === låstIdent || passerMedForeldre(foreldrePerBarn[indeks] ?? [], rollerTilKontroll),
-    );
+    const erPassende = (valgt: BarnMedAlder, indeks: number) =>
+        valgt.ident === låstIdent || passerMedForeldre(foreldrePerBarn[indeks] ?? [], rollerTilKontroll);
+    const passendeBarn = barn.filter(erPassende);
     if (erOppfostringsbidrag || !roller.some((rolle) => rolle.erKjent === false) || passendeBarn.length <= 1)
         return passendeBarn;
+    const passendeForeldre = barn.flatMap((valgt, indeks) =>
+        erPassende(valgt, indeks) ? [foreldrePerBarn[indeks] ?? []] : [],
+    );
+    if (erSøskenMedUkjentForelder(passendeForeldre, roller)) return passendeBarn;
     const låsteBarn = passendeBarn.filter(({ ident }) => ident === låstIdent);
     return låsteBarn.length > 0 ? låsteBarn : passendeBarn;
 }
@@ -70,6 +73,16 @@ export function harEnSøskenflokk(barn: BarnMedAlder[], foreldrePerBarn: string[
     if (barn.length <= 1) return true;
     const første = foreldrePerBarn[0] ?? [];
     return foreldrePerBarn.length === barn.length && foreldrePerBarn.every((foreldre) => erHelsøsken(første, foreldre));
+}
+
+export function erSøskenMedUkjentForelder(foreldrePerBarn: string[][], roller: BarnebidragForelderRolle[]): boolean {
+    const kjenteForeldre = roller.filter((rolle) => rolle.erKjent && rolle.ident);
+    if (!roller.some((rolle) => rolle.erKjent === false) || kjenteForeldre.length !== 1) return false;
+    const kjentIdent = kjenteForeldre[0]?.ident;
+    return foreldrePerBarn.every((foreldre) => {
+        const registrerte = unikeForeldre(foreldre);
+        return registrerte.length === 1 && registrerte[0] === kjentIdent;
+    });
 }
 
 export function harLåstStartperson(
