@@ -17,7 +17,7 @@ import { FatteVedtakButtons } from "../../../common/components/vedtak/FatteVedta
 import { OverstyrFatteVedtakRevurderingSwitch } from "../../../common/components/vedtak/OverstyrRevurderingSwitch";
 import { ResultatDescription } from "../../../common/components/vedtak/ResultatDescription";
 import VedtakWrapper from "../../../common/components/vedtak/VedtakWrapper";
-import { BEHANDLING_API_V1 } from "../../../common/constants/api";
+import { BEHANDLING_API_V1 } from "@bidrag/api";
 import text from "../../../common/constants/texts";
 import { useBehandlingProvider } from "../../../common/context/BehandlingContext";
 import { QueryKeys, useGetBehandlingV2, useGetBeregningBidrag } from "../../../common/hooks/useApiData";
@@ -114,26 +114,28 @@ const VedtakEndelig = () => {
                 <VedtakUgyldigBeregning resultat={beregning?.resultat?.ugyldigBeregning} />
                 <VedtakResultat />
             </div>
-            {visOppsummeringForRevurderingsbarn &&
-                !isFetching &&
-                !isRefreshingBeregning &&
-                !isBeregningError &&
-                !beregning?.feil &&
-                resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
-            {kanViseFatteVedtakKnapp && !isFetching && (
-                <OverstyrFatteVedtakRevurderingSwitch
-                    onChange={setFatteVedtakRevurderingsbarn}
-                    onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
-                    onBeregningToggle={(skalFatteVedtakForRevurderingsbarn) => {
-                        refreshBeregningVedOverstyring.mutate(skalFatteVedtakForRevurderingsbarn);
-                    }}
-                    kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
-                    skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
-                    manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
-                        beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
-                    }
-                />
-            )}
+            <VStack gap="space-16" className="empty:hidden">
+                {visOppsummeringForRevurderingsbarn &&
+                    !isFetching &&
+                    !isRefreshingBeregning &&
+                    !isBeregningError &&
+                    !beregning?.feil &&
+                    resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
+                {kanViseFatteVedtakKnapp && !isFetching && (
+                    <OverstyrFatteVedtakRevurderingSwitch
+                        onChange={setFatteVedtakRevurderingsbarn}
+                        onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
+                        onBeregningToggle={(skalFatteVedtakForRevurderingsbarn) => {
+                            refreshBeregningVedOverstyring.mutate(skalFatteVedtakForRevurderingsbarn);
+                        }}
+                        kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
+                        skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
+                        manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
+                            beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
+                        }
+                    />
+                )}
+            </VStack>
 
             {kanViseFatteVedtakKnapp && !lesemodus && (
                 <FatteVedtakButtons

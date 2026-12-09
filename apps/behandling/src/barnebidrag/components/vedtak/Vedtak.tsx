@@ -103,23 +103,25 @@ const Vedtak = () => {
                 <VedtakResultat />
                 <GebyrOppsummering />
             </div>
-            {visOppsummeringForRevurderingsbarn &&
-                !isFetching &&
-                !isBeregningError &&
-                !beregning?.feil &&
-                resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
+            <VStack gap="space-16" className="empty:hidden">
+                {visOppsummeringForRevurderingsbarn &&
+                    !isFetching &&
+                    !isBeregningError &&
+                    !beregning?.feil &&
+                    resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
 
-            {kanViseFatteVedtakKnapp && !isFetching && (
-                <OverstyrFatteVedtakRevurderingSwitch
-                    onChange={setFatteVedtakRevurderingsbarn}
-                    onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
-                    kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
-                    skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
-                    manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
-                        beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
-                    }
-                />
-            )}
+                {kanViseFatteVedtakKnapp && !isFetching && (
+                    <OverstyrFatteVedtakRevurderingSwitch
+                        onChange={setFatteVedtakRevurderingsbarn}
+                        onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
+                        kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
+                        skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
+                        manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
+                            beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
+                        }
+                    />
+                )}
+            </VStack>
             {kanViseFatteVedtakKnapp && (!lesemodus || erDelvedtakFattet) && (
                 <FatteVedtakButtons
                     isBeregningError={isBeregningError}

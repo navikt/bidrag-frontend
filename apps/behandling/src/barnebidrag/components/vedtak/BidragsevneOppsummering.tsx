@@ -44,13 +44,13 @@ export function BidragsevneOppsummering({ resultatBarn }: { resultatBarn: Result
     if (!oppsummering) return null;
 
     return (
-        <InfoCard data-color="neutral">
+        <InfoCard data-color="neutral" size="small">
             <InfoCard.Header icon={<CalculatorIcon aria-hidden />}>
                 <InfoCard.Title as="h3">Summen av BPs andel av U og evne</InfoCard.Title>
             </InfoCard.Header>
             <InfoCard.Content>
-                <List as="ul">
-                    <List.Item>
+                <List as="ul" size="small">
+                    <List.Item className="!mb-0">
                         Summen av BPs andel av underholdskostnaden (U) er{" "}
                         {formatterBeløpForBeregning(oppsummering.sumAndelAvU)}&nbsp;kr.
                     </List.Item>

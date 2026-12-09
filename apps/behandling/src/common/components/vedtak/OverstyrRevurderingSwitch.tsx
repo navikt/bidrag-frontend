@@ -134,8 +134,8 @@ export const OverstyrFatteVedtakRevurderingSwitch = ({
     if (!kanFatteVedtakForRevurderingsbarn && !manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse) return null;
 
     return (
-        <Box className="mb-4">
-            <InfoCard data-color="info" size="small" className="mb-4">
+        <Box>
+            <InfoCard data-color="info" size="small">
                 <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
                     <InfoCard.Title as="h3">
                         {skalFatteVedtakForRevurderingsbarn
@@ -147,7 +147,7 @@ export const OverstyrFatteVedtakRevurderingSwitch = ({
                     <BodyShort size="small">{renderInfoText()}</BodyShort>
                 </InfoCard.Content>
             </InfoCard>
-            <Box background="neutral-soft" padding="space-8" borderRadius="8" className="mb-4 mt-4">
+            <Box background="neutral-moderate" padding="space-8" borderRadius="8" marginBlock="space-40 space-8">
                 <Switch checked={overstyrtFatteVedtak} readOnly={erLesemodus} onChange={handleToggle} size="small">
                     {skalFatteVedtakForRevurderingsbarn
                         ? "Overstyr beregningen: Jeg vil ikke fatte vedtak for revurderingsbarna"
