@@ -322,6 +322,11 @@ const GebyrRoller = ({ fieldArrayName }: { fieldArrayName: FieldPathByValue<Geby
                                                         </div>
                                                     )}
                                                 </HStack>
+                                                {item.gebyrDetaljer.ikkeFørstegangsfastsettelse && (
+                                                    <BodyShort size="small">
+                                                        {text.description.gebyrIkkeFørstegangsfastsettelse}
+                                                    </BodyShort>
+                                                )}
                                             </div>
                                         </Box>
                                     )}

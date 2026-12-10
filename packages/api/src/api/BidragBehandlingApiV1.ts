@@ -1252,6 +1252,8 @@ export interface GebyrDetaljerDto {
   begrunnelse?: string | null;
   /** @deprecated */
   rolle: RolleDto;
+  /** Gebyr er ikke beregnet ilagt fordi bidraget er tatt opp etter forskotteringsloven og ikke fastsettes for første gang */
+  ikkeFørstegangsfastsettelse: boolean;
   erManueltOverstyrt: boolean;
 }
 
