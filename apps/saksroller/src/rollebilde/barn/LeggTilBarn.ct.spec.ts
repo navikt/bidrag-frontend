@@ -1,6 +1,7 @@
 import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 import type { Page } from "@playwright/test";
+import { BARN_PÅ_GAMMEL_IDENT } from "./LeggTilBarn.story.tsx";
 
 const STORY = "rollebilde/barn/LeggTilBarn/MedBidragsmottaker";
 
@@ -72,6 +73,41 @@ test.describe("LeggTilBarn", () => {
 
         await expect(component.getByText(`Bruker nyeste fødselsnummer ${nyIdent}`)).toBeVisible();
         await expect(component.getByTitle("Lite Barn")).toBeVisible();
+    });
+
+    test("avviser barn som er i saken på en tidligere ident, også når oppslaget på den gamle identen er utdatert", async ({
+        mount,
+        page,
+    }) => {
+        const nyIdent = genererFnr();
+        await mockPersonInformasjonFørMount(page, {
+            [nyIdent]: { ident: nyIdent, visningsnavn: "Lite Barn", fødselsdato: "2015-01-01" },
+        });
+        // Oppslaget på den gamle identen gir bare den gamle (som fra cache). Oppslaget på den nye gir begge.
+        await page.route(/\/proxy\/bidrag-person\/personidenter$/, async (route) => {
+            const { ident } = route.request().postDataJSON() as { ident: string };
+            const identer =
+                ident === nyIdent
+                    ? [
+                          { ident: BARN_PÅ_GAMMEL_IDENT, gruppe: "FOLKEREGISTERIDENT", historisk: true },
+                          { ident: nyIdent, gruppe: "FOLKEREGISTERIDENT", historisk: false },
+                      ]
+                    : [{ ident, gruppe: "FOLKEREGISTERIDENT", historisk: false }];
+            await route.fulfill({ json: identer });
+        });
+        const component = await mount("rollebilde/barn/LeggTilBarn/MedBarnPåGammelIdent");
+        const dialog = component.getByRole("dialog", { name: "Legg til nytt barn i saken" });
+
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).fill(nyIdent);
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).press("Enter");
+        await expect(component.getByTitle("Lite Barn")).toBeVisible();
+
+        await expect(async () => {
+            await component.getByRole("button", { name: "Legg til", exact: true }).click();
+            await expect(component.getByText(/er allerede lagt til i saken/)).toBeVisible({ timeout: 1000 });
+        }).toPass();
+        await expect(dialog).toBeVisible();
     });
 
     test("krever ident på samhandler før myndig barn legges til", async ({ mount, page }) => {

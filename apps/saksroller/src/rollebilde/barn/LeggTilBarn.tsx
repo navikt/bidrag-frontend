@@ -3,7 +3,7 @@ import { BodyLong, Button, Heading, VStack } from "@navikt/ds-react";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { alderForBarn, validerNyttBarn } from "../../felles/barn/barn-regler.ts";
-import { useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
+import { type SammePerson, useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
 import { BarnPersonInfo, LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk.tsx";
 import ReellMottakerValgGruppe, {
     type ReellMottakerValg,
@@ -46,7 +46,16 @@ export default function LeggTilBarn({ søsken = [], sakstype, visSøk, setVisSø
     const form = useFormContext<SakRedigeringData>();
     const roller = form.watch("roller") || [];
 
-    const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus(roller.map((rolle) => rolle.fodselsnummer));
+    // Identen som er søkt opp, og søsknene, hentes også. Et oppslag på den nye identen gir alle identene til personen,
+    // også når oppslaget på identen som er lagret i saken, fortsatt gir de gamle identene fra cache.
+    const [søktIdent, setSøktIdent] = useState<string>();
+    const { sammePerson: sammePersonISaken, laster: lasterIdenter } = useSammePersonMedStatus([
+        ...roller.map((rolle) => rolle.fodselsnummer),
+        ...søsken.map((søskenBarn) => søskenBarn.ident),
+    ]);
+    const { sammePerson: sammePersonSøkt, laster: lasterSøktIdent } = useSammePersonMedStatus([søktIdent]);
+    const sammePerson: SammePerson = (lagretIdent, annenIdent) =>
+        sammePersonISaken(lagretIdent, annenIdent) || sammePersonSøkt(lagretIdent, annenIdent);
     // Uten identene kan et barn som allerede er i saken på en tidligere ident, bli lagt til på nytt.
     const tilgjengeligeSøsken = lasterIdenter
         ? []
@@ -55,7 +64,7 @@ export default function LeggTilBarn({ søsken = [], sakstype, visSøk, setVisSø
               .sort((a, b) => alderForBarn(b) - alderForBarn(a));
 
     const finnValideringsfeil = (person: PersonDto) =>
-        lasterIdenter
+        lasterIdenter || (person.ident === søktIdent && lasterSøktIdent)
             ? "Henter identene til personene i saken. Prøv igjen om litt."
             : validerNyttBarn(person, { identerISaken: roller.map((rolle) => rolle.fodselsnummer), sammePerson });
 
@@ -64,6 +73,7 @@ export default function LeggTilBarn({ søsken = [], sakstype, visSøk, setVisSø
 
     const søk = useBarnSøk({
         valider: (person) => {
+            setSøktIdent(person.ident);
             const valideringsfeil = finnValideringsfeil(person);
             if (valideringsfeil) throw new Error(valideringsfeil);
             return alderForBarn(person);
