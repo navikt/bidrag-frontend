@@ -326,27 +326,32 @@ export const ForholdsmessigFordelingVarsel = () => {
     return (
         <InfoCard data-color="info" size="small">
             <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
-                <InfoCard.Title as="h3">Forholdsmessig fordeling er utløst i en av periodene</InfoCard.Title>
+                <InfoCard.Title as="h3">Forholdsmessig fordeling er utløst i en av periodene.</InfoCard.Title>
             </InfoCard.Header>
             <InfoCard.Content>
                 <VStack gap="space-24">
                     <BodyLong size="small">
                         {enPeriodeHarSlåttUtTilFFPga25Prosent
-                            ? "BPs totale andel av U overstiger 25 % av inntekten. Bidraget er derfor forholdsmessig fordelt i minst en av periodene. "
-                            : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk. "}
+                            ? "BPs totale andel av U overstiger 25 % av inntekten. " +
+                            "Bidraget er derfor forholdsmessig fordelt i minst en av periodene. " +
+                            "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
+                            "vedtak for revurderingsbarn. "
+                            : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk. " +
+                            "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
+                            "vedtak for revurderingsbarn. "}
                         Vurder om bidragspliktiges andel av underholdskostnaden (U) gir grunnlag for å fatte vedtak for
                         revurderingsbarn.
                     </BodyLong>
                     <BodyLong size="small">
                         <strong>
-                            Sjekk «siste periode med beregnet bidrag for søknadsbarn», og kontroller at vi har hjemmel
-                            til å endre bidraget for revurderingsbarna på vedtakstidspunktet.
+                            Åpne "siste periode med beregnet bidrag for søknadsbarn", og kontroller at vi har hjemmel
+                            til å endre bidraget for revurderingsbarn på vedtakstidspunktet.
                         </strong>
                     </BodyLong>
                     <BodyLong size="small">
-                        For at det skal bli FF må BPs totale andel av U (nytt beregnet bidrag for søknadsbarn (A) og det
-                        som løper for revurderingsbarn + samværsfradrag) være høyere enn bidragsevnen i siste periode
-                        for søknadsbarnet.
+                        For at det skal bli FF må BPs totale andel av U (nytt beregnet bidrag for søknadsbarn, og det
+                        som løper for revurderingsbarn+samværsfradrag) være høyere enn bidragsevnen i siste løpende
+                        periode for søknadsbarn.
                     </BodyLong>
                 </VStack>
             </InfoCard.Content>
