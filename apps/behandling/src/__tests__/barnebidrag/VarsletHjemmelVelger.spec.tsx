@@ -1,0 +1,102 @@
+import { HjemmelEgetTiltak, type VarsletHjemmel } from "@bidrag/api/BidragBehandlingApiV1";
+import { Checkbox } from "@navikt/ds-react";
+import type { ChangeEvent } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { behandlingMockApiData } from "../../__mocks__/testdata/behandlingTestData";
+import { VarsletHjemmelVelger } from "../../barnebidrag/components/forms/virkningstidspunkt/VarsletHjemmelVelger";
+import { MonthPicker } from "../../common/components/date-picker/MonthPicker";
+import { useGetBehandlingV2 } from "../../common/hooks/useApiData";
+
+const mutate = vi.fn();
+
+vi.mock("@navikt/ds-react", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@navikt/ds-react")>()),
+    Checkbox: vi.fn(() => null),
+}));
+vi.mock("../../common/hooks/useApiData", () => ({ useGetBehandlingV2: vi.fn() }));
+vi.mock("../../common/context/BehandlingContext", () => ({
+    useBehandlingProvider: () => ({ lesemodus: false, setSaveErrorState: vi.fn() }),
+}));
+vi.mock("../../barnebidrag/hooks/useOnUpdateVarsletHjemmel", () => ({
+    useOnUpdateVarsletHjemmel: () => ({ mutation: { mutate }, queryClientUpdater: vi.fn() }),
+}));
+vi.mock("../../common/components/date-picker/MonthPicker", () => ({ MonthPicker: vi.fn(() => null) }));
+
+const barn = behandlingMockApiData.virkningstidspunktV3.barn[0];
+const barnetilleggFraMars: VarsletHjemmel = {
+    hjemmel: HjemmelEgetTiltak.BARNELOVA_PARAGRAF_70_SJETTE_LEDD,
+    gjelderFra: "2025-03",
+};
+
+function render({
+    erTattOppEtterForskotteringsloven = true,
+    erRevurdering = false,
+    varsletHjemmel = [] as VarsletHjemmel[],
+} = {}) {
+    vi.mocked(useGetBehandlingV2).mockReturnValue({
+        ...behandlingMockApiData,
+        erTattOppEtterForskotteringsloven,
+        virkningstidspunktV3: {
+            ...behandlingMockApiData.virkningstidspunktV3,
+            barn: [
+                {
+                    ...barn,
+                    virkningstidspunkt: "2025-01-01",
+                    varsletHjemmel,
+                    rolle: { ...barn.rolle, erRevurdering },
+                },
+            ],
+        },
+    });
+    renderToStaticMarkup(<VarsletHjemmelVelger rolleId={barn.rolle.id} />);
+    return {
+        checkboxes: vi.mocked(Checkbox).mock.calls.map(([props]) => props),
+        monthPickers: vi.mocked(MonthPicker).mock.calls.map(([props]) => props),
+    };
+}
+
+const endring = (checked: boolean) => ({ target: { checked } }) as ChangeEvent<HTMLInputElement>;
+
+describe("VarsletHjemmelVelger", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it.each([
+        { tilfelle: "bidraget ikke er tatt opp etter forskotteringsloven", erTattOppEtterForskotteringsloven: false },
+        { tilfelle: "barnet er revurderingsbarn", erRevurdering: true },
+    ])("vises ikke når $tilfelle", (props) => {
+        expect(render(props).checkboxes).toHaveLength(0);
+    });
+
+    it("viser en avkrysning for hver hjemmel, og måned bare for hjemmelen som er varslet", () => {
+        const { checkboxes, monthPickers } = render({ varsletHjemmel: [barnetilleggFraMars] });
+
+        expect(checkboxes.map(({ checked }) => checked)).toEqual([true, false]);
+        expect(monthPickers).toHaveLength(1);
+        expect(monthPickers[0].fieldValue).toBe("2025-03-01");
+    });
+
+    it("lagrer hjemmelen fra virkningstidspunktet når saksbehandler krysser av", () => {
+        const { checkboxes } = render({ varsletHjemmel: [barnetilleggFraMars] });
+
+        checkboxes[1].onChange(endring(true));
+
+        expect(mutate.mock.calls[0][0]).toEqual({
+            idRolle: barn.rolle.id,
+            varsletHjemmel: [
+                barnetilleggFraMars,
+                { hjemmel: HjemmelEgetTiltak.BARNELOVA_PARAGRAF_75_ANDRE_LEDD, gjelderFra: "2025-01" },
+            ],
+        });
+    });
+
+    it("lagrer ny måned når saksbehandler endrer gjelder fra", () => {
+        const { monthPickers } = render({ varsletHjemmel: [barnetilleggFraMars] });
+
+        monthPickers[0].onChange(new Date(2025, 5, 1));
+
+        expect(mutate.mock.calls[0][0].varsletHjemmel).toEqual([{ ...barnetilleggFraMars, gjelderFra: "2025-06" }]);
+    });
+});
