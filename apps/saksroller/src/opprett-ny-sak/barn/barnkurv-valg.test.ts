@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Barnkurv, BarnMedAlder } from "../skjema/opprett-sak-schema";
-import { beregnBarnkurvValg } from "./barnkurv-valg";
+import { begrensTilSisteIdent, beregnBarnkurvValg } from "./barnkurv-valg";
 
 const barn = (ident: string, manuellLagtTil = false): BarnMedAlder => ({
     ident,
@@ -33,5 +33,12 @@ describe("beregnBarnkurvValg", () => {
         const nytt = barn("33333333333");
         const resultat = beregnBarnkurvValg([kurv("ny", [nytt])], [manuelt], [nytt.ident], "ny");
         expect(resultat?.valgteBarn.map(({ ident }) => ident)).toEqual([manuelt.ident, nytt.ident]);
+    });
+});
+
+describe("begrensTilSisteIdent", () => {
+    it("beholder låst barn når et nytt barn velges", () => {
+        const låst = barn("11111111111");
+        expect(begrensTilSisteIdent([låst.ident, "22222222222"], [låst], låst.ident)).toEqual([låst.ident]);
     });
 });

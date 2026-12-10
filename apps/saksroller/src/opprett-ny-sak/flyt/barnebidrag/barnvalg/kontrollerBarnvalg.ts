@@ -9,7 +9,7 @@ import {
     InnloggingsFeilError,
 } from "../../../../api/person.api";
 import type { BarnebidragSkjemaData, PartISaken } from "../../../skjema/opprett-sak-schema";
-import { harEnSøskenflokk, harLåstStartperson } from "../barnebidrag-valg";
+import { erSøskenMedUkjentForelder, harEnSøskenflokk, harLåstStartperson } from "../barnebidrag-valg";
 
 type Parametere = {
     form: UseFormReturn<BarnebidragSkjemaData>;
@@ -18,7 +18,7 @@ type Parametere = {
     tillegging: MutableRefObject<symbol | null>;
     partISaken: PartISaken | undefined;
     låstIdent: string | null;
-    erOppfostringsbidrag: boolean;
+    erBidrag: boolean;
 };
 
 const VENTER_PÅ_RELASJONER = "Relasjonene kontrolleres. Vent til oppslaget er ferdig.";
@@ -71,19 +71,19 @@ function kontrollerRelasjonsoppslag(relasjoner: Oppslagsstatus[]): string | unde
 }
 
 function kontrollerValgregler(
-    { form, partISaken, låstIdent, erOppfostringsbidrag }: Parametere,
+    { form, partISaken, låstIdent, erBidrag }: Parametere,
     states: Foreldreoppslag[],
 ): string | undefined {
     const roller = form.getValues("roller");
     const barn = form.getValues("valgteBarn");
     if (!harLåstStartperson(roller, barn, partISaken, låstIdent))
         return "Den låste startpersonen må fortsatt være med i saken.";
-    const søskenflokker = states.map((state) =>
+    const foreldrePerBarn = states.map((state) =>
         state?.status === "success" ? (state.data?.map(({ ident }) => ident) ?? []) : [],
     );
-    if (!harEnSøskenflokk(barn, søskenflokker)) return "Velg barn fra bare én registrert søskenflokk.";
-    const harUkjentForelder = roller.some((rolle) => rolle.erKjent === false);
-    if (!erOppfostringsbidrag && harUkjentForelder && barn.length > 1)
-        return "Du kan bare velge ett barn når en forelder er ukjent.";
+    const erSammeSøskenflokk =
+        harEnSøskenflokk(barn, foreldrePerBarn) || erSøskenMedUkjentForelder(foreldrePerBarn, roller);
+    if (!erSammeSøskenflokk) return "Velg barn fra bare én registrert søskenflokk.";
+    if (!erBidrag && barn.length > 1) return "Du kan bare velge ett barn.";
     return undefined;
 }
