@@ -12,7 +12,7 @@ import debounce from "lodash/debounce";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useVedtakProvider } from "../../../barnebidrag/components/vedtak/VedtakCommon";
-import { BEHANDLING_API_V1 } from "../../constants/api";
+import { BEHANDLING_API_V1 } from "@bidrag/api";
 import { MåBekrefteOpplysningerStemmerError } from "../../constants/MåBekrefteOpplysningerStemmerError";
 import { fatteVedtakMutationKey } from "../../constants/mutationKeys";
 import tekster from "../../constants/texts";
@@ -115,18 +115,18 @@ export const FatteVedtakButtons = ({
             )}
             {skalBekrefteNotatOpplysninger && (
                 <Alert
-                    className="pb-2 mb-2"
+                    size="small"
+                    className="mb-10"
                     variant={måBekrefteAtOpplysningerStemmerFeil ? "error" : bekreftetVedtak ? "success" : "warning"}
                 >
-                    <Heading spacing level="2" size="xsmall">
+                    <BodyShort as="h2" size="small" weight="semibold">
                         {tekster.title.sjekkNotatOgOpplysninger}
-                    </Heading>
-                    <div className="text-wrap">
-                        {tekster.varsel.vedtakNotat} <NotatButton />
-                    </div>
+                    </BodyShort>
+                    <BodyShort size="small">{tekster.varsel.vedtakNotat}</BodyShort>
                     <CheckboxGroup
                         legend=""
                         hideLegend
+                        size="small"
                         error={
                             måBekrefteAtOpplysningerStemmerFeil ? "Du må bekrefte at opplysningene stemmer" : undefined
                         }
@@ -142,6 +142,9 @@ export const FatteVedtakButtons = ({
                             {tekster.varsel.bekreftFatteVedtak}
                         </Checkbox>
                     </CheckboxGroup>
+                    <div className="ps-7">
+                        <NotatButton />
+                    </div>
                 </Alert>
             )}
             {fatteVedtakFn.isError && !måBekrefteAtOpplysningerStemmerFeil && (
@@ -172,7 +175,6 @@ export const FatteVedtakButtons = ({
                     disabled={isBeregningError || fatteVedtakFn.isSuccess || disabled || isMutating}
                     onClick={() => throttledSubmit()}
                     className="w-max"
-                    size="small"
                 >
                     {opprettesForsendelse
                         ? tekster.label.fatteVedtakOgSendForsendelseButton
