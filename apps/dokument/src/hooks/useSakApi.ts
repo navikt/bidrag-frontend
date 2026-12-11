@@ -93,7 +93,11 @@ export const useHentSakerForJournalpost = () => {
     const journalpost = useHentJournalpost();
     const gjelder = useHentGjelder();
     const queryClient = useQueryClient();
-    const { data: saker, isLoading } = useQuery({
+    const {
+        data: saker,
+        isLoading,
+        isError,
+    } = useQuery({
         queryKey: SakApiQueryKeys.hentSakerForJournalpost(journalpost.journalpostId),
         queryFn: async () => {
             const sakerPerson = await queryClient.fetchQuery({
@@ -102,7 +106,7 @@ export const useHentSakerForJournalpost = () => {
             return hentSakerForJournalpost(journalpost, gjelder, sakerPerson, queryClient);
         },
     });
-    return { saker, isLoading };
+    return { saker, isLoading, isError };
 };
 
 export const useHentSakerForFødselsnummer = (fødselsnummer?: string) => {
