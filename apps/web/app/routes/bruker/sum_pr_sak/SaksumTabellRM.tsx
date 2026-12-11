@@ -1,6 +1,6 @@
 import type { Bidragssak } from "@bidrag/api/BidragReskontroApi";
 import type { BidragssakDto } from "@bidrag/api/SakApi";
-import { PersonNavnIdent } from "@bidrag/common";
+import { erSammePerson, PersonNavnIdent, useKanoniskPersonidentitet } from "@bidrag/common";
 import { formaterBelop } from "@bidrag/utils";
 import { Table } from "@navikt/ds-react";
 import {
@@ -24,9 +24,12 @@ export function SaksumTabellRM({ bidragSak, saksnummer, ident, sak }: Props) {
         ident,
         periodeFilter: "mottaker",
     });
+    const identitet = useKanoniskPersonidentitet(ident);
     const roller = sak?.roller ?? [];
     const barnMedReellMottaker =
-        roller.filter((rolle) => rolle.reellMottaker?.ident === ident).map((rolle) => rolle.fodselsnummer) ?? [];
+        roller
+            .filter((rolle) => erSammePerson(identitet, rolle.reellMottaker?.ident))
+            .map((rolle) => rolle.fodselsnummer) ?? [];
 
     const barn = bidragSak?.barn?.filter((barn) => barnMedReellMottaker.includes(barn.personident ?? "")) ?? [];
 

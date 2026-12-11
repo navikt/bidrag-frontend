@@ -9,9 +9,10 @@ import { EditAddress, validerMaks128Tegn } from "../../components/EditAddress";
 import InfoKnapp from "../../components/InfoKnapp";
 import PersonDetaljer from "../../components/person/PersonDetaljer";
 import MottakerInfo from "../../docs/Mottaker.mdx";
-import { useHentRoller } from "../../hooks/useForsendelseApi";
+import { useHentRoller, useKanoniskPersonidentitetUtenSuspense } from "../../hooks/useForsendelseApi";
 import { useHentSamhandlerEllerPersonForIdent } from "../../hooks/usePersonApi";
 import { hasOnlyNullValues } from "../../utils/ObjectUtils";
+import { finnRolleForPerson } from "./finnRolleForPerson";
 import {
     type MottakerFormProps,
     type OpprettForsendelseFormProps,
@@ -30,7 +31,9 @@ export default function MottakerSelect() {
         formState: { errors },
     } = useOpprettForsendelseFormContext();
     const gjelderIdent: string = useWatch<OpprettForsendelseFormProps>({ name: "gjelderIdent" }) as string;
-    const gjelder = roller.find((rolle) => rolle.ident === gjelderIdent);
+    // Saken kan ha rollen lagret på en tidligere ident for samme person.
+    const gjelderIdentitet = useKanoniskPersonidentitetUtenSuspense(gjelderIdent);
+    const gjelder = finnRolleForPerson(roller, gjelderIdentitet);
     const [selectedRadioOption, setSelectedRadioOption] = useState<RADIO_OPTIONS>("SAMME_SOM_GJELDER");
     const selectedTabOption = useRef<RADIO_OPTIONS>(selectedRadioOption);
 
@@ -154,8 +157,10 @@ function MottakerNavnOgAdresse() {
     const mottakerIdent: string = useWatch<OpprettForsendelseFormProps>({ name: "mottaker.ident" }) as string;
     const { data, isFetching, isError } = useHentSamhandlerEllerPersonForIdent(mottakerIdent);
     const roller = useHentRoller();
-    function hentRolle(ident: string) {
-        return roller.find((rolle) => rolle.ident === ident)?.rolleType;
+    // Personoppslaget gir gjeldende ident, mens saken kan ha rollen lagret på en tidligere ident.
+    const mottakerIdentitet = useKanoniskPersonidentitetUtenSuspense(data?.ident);
+    function hentRolle() {
+        return finnRolleForPerson(roller, mottakerIdentitet)?.rolleType;
     }
 
     useEffect(() => {
@@ -194,7 +199,7 @@ function MottakerNavnOgAdresse() {
                 spacing={false}
                 navn={data.navn ?? "UKJENT NAVN"}
                 // ident={data.ident}
-                rolle={hentRolle(data.ident)}
+                rolle={hentRolle()}
             />
 
             <div className="pt-3">

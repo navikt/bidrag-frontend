@@ -1,4 +1,4 @@
-import { dateToDDMMYYYYString } from "@bidrag/common";
+import { dateToDDMMYYYYString, IdentitetFeilgrense, kanoniskPersonidentitetQuery } from "@bidrag/common";
 import {
     PlusCircleIcon as AddCircle,
     FloppydiskIcon,
@@ -25,7 +25,7 @@ import {
     UNSAFE_Combobox,
     VStack,
 } from "@navikt/ds-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useMemo, useState } from "react";
 import { FormProvider, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 import {
@@ -48,14 +48,29 @@ import { formatApiErrorMessage } from "../../../utils/ErrorUtils";
 import type { IForsendelseFormProps, VarselEttersendelseVedleggProps } from "../context/DokumenterFormContext";
 import { useSession } from "../context/SessionContext";
 import { VarselDetaljer } from "./EttersendingsoppgaveDetaljer";
+import { mottakerErGjelder } from "./mottakerErGjelder";
 export const ettersendingsformPrefiks = "ettersendingsoppgave";
 const navAnnenSkjema = "VANL";
 
 export default function OpprettEttersendelseOppgaveButton() {
+    return (
+        <IdentitetFeilgrense>
+            <OpprettEttersendelseOppgaveInnhold />
+        </IdentitetFeilgrense>
+    );
+}
+
+function OpprettEttersendelseOppgaveInnhold() {
     const [isOpen, setIsOpen] = useState(false);
     const forsendelse = useHentForsendelseQuery();
+    const mottakerIdent = forsendelse.mottaker?.ident;
+    const gjelder = useQuery({
+        ...kanoniskPersonidentitetQuery(forsendelse.gjelderIdent),
+        enabled: !!forsendelse.gjelderIdent && !!mottakerIdent && forsendelse.gjelderIdent !== mottakerIdent,
+        throwOnError: true,
+    });
 
-    if (forsendelse.gjelderIdent !== forsendelse.mottaker?.ident) return;
+    if (!mottakerErGjelder(forsendelse.gjelderIdent, mottakerIdent, gjelder.data)) return;
     return (
         <Suspense fallback={<Loader size="xsmall" />}>
             {forsendelse.ettersendingsoppgave ? (

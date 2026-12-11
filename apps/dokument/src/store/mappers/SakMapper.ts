@@ -5,11 +5,14 @@ import type { Person } from "../../types/person";
 import type { Sak } from "../../types/sak";
 
 export default class SakMapper {
-    static findRolleInRoller(fnr: string, sak: Sak) {
-        if (_.isEmpty(fnr) || fnr.trim().length === 0) {
+    static findRolleInRoller(fnr: string | string[], sak: Sak) {
+        const identer = (Array.isArray(fnr) ? fnr : [fnr]).filter(
+            (ident) => !_.isEmpty(ident) && ident.trim().length > 0,
+        );
+        if (identer.length === 0) {
             return;
         }
-        return _.find(sak.roller, (r) => r.foedselsnummer === fnr);
+        return _.find(sak.roller, (r) => identer.includes(r.foedselsnummer));
     }
 
     static findMotsattPartInSakForEnkelSak(fnr: string, sak: Sak): InternalRolleDto {
@@ -40,6 +43,7 @@ export default class SakMapper {
         person: Person,
         enhetsInfo: JournalforendeEnhetDto[],
         saksnummerJournalpost: string[] = [],
+        personIdenter: string[] = [],
     ): Sak[] {
         if (!person) {
             return saker;
@@ -52,7 +56,7 @@ export default class SakMapper {
                 ferdigRegistrert: SakMapper.isFerdigregistrert(currentSak),
                 eierfogd: currentSak.eierfogd === "null" ? undefined : currentSak.eierfogd,
                 enhetInformasjon: SakMapper.findEnhetsNavn(currentSak.eierfogd, enhetsInfo),
-                rolle: SakMapper.findRolleInRoller(personIdent, currentSak),
+                rolle: SakMapper.findRolleInRoller([personIdent, ...personIdenter], currentSak),
                 tilknyttetJournalpost: saksnummerJournalpost.includes(currentSak.saksnummer),
             };
             updatedSak.motsattRolle = SakMapper.findMotsattPartInSakForEnkelSak(personIdent, updatedSak);

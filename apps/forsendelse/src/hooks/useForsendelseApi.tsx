@@ -7,15 +7,19 @@ import type {
 } from "@bidrag/api/BidragForsendelseApi";
 import type { BidragssakDto, RolleDto } from "@bidrag/api/SakApi";
 import {
+    erSammePerson,
     IdentUtils,
     type IRolleDetaljer,
+    KanoniskPersonidentitet,
+    kanoniskPersonidentitetQuery,
     ObjectUtils,
     type RolleType,
     RolleTypeAbbreviation,
     RolleTypeFullName,
     StringUtils,
+    useKanoniskPersonidentitet,
 } from "@bidrag/common";
-import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { AxiosError, type AxiosResponse, HttpStatusCode } from "axios";
 import { useCallback, useEffect, useState } from "react";
 import { useBidragDokumentApi, useBidragForsendelseApi, usePersonApi, useSakApi } from "../api/api";
@@ -287,10 +291,10 @@ export const useHentRoller = () => {
 
 const useRolleISak = (ident: string): RolleType | null => {
     const sak = useHentSak();
-    return (
-        RolleTypeAbbreviation[sak.roller?.find((r) => r.fodselsnummer === ident)?.rolleType] ||
-        RolleTypeFullName[sak.roller?.find((r) => r.fodselsnummer === ident)?.rolleType]
-    );
+    // Saken kan ha rollen lagret på en tidligere ident for samme person.
+    const identitet = useKanoniskPersonidentitet(ident);
+    const rolleType = sak.roller?.find((r) => erSammePerson(identitet, r.fodselsnummer))?.rolleType;
+    return RolleTypeAbbreviation[rolleType] || RolleTypeFullName[rolleType];
 };
 
 export const useHentGjelder = (): IRolleDetaljer => {
@@ -363,8 +367,30 @@ export const useHentStørrelseIMb = () => {
 };
 export const useHentRevurderingsbarn = (ident: string): boolean => {
     const barnIBehandlingDetaljer = useBarnIBehandlingDetaljer();
-    return barnIBehandlingDetaljer.find((barn) => barn.ident === ident)?.erRevurderingsbarn ?? false;
+    // Identen kommer fra rollen i saken, som kan være en tidligere ident enn den behandlingen bruker.
+    const identitet = useKanoniskPersonidentitet(ident);
+    return barnIBehandlingDetaljer.find((barn) => erSammePerson(identitet, barn.ident))?.erRevurderingsbarn ?? false;
 };
+
+/**
+ * Identitetene til barna i behandlingen, i samme rekkefølge som barna.
+ * Rollene i saken kan være lagret på en tidligere ident enn den behandlingen bruker.
+ */
+export function useBarnIBehandlingIdentiteter(barn: ForsendelseBarnIBehandlingDto[]): KanoniskPersonidentitet[] {
+    return useSuspenseQueries({
+        queries: barn.map((it) => kanoniskPersonidentitetQuery(it.ident)),
+    }).map((query, index) => query.data ?? KanoniskPersonidentitet.kunGittIdent(barn[index].ident));
+}
+
+/**
+ * Identiteten til personen med [ident], uten Suspense, for skjema der identen endres mens brukeren skriver.
+ * Mens identene hentes, og når bidrag-person feiler, gjelder bare den gitte identen. Identiteten brukes bare til visning
+ * (navn og rolle), så en feil skal ikke skjule skjemaet.
+ */
+export function useKanoniskPersonidentitetUtenSuspense(ident?: string | null): KanoniskPersonidentitet | null {
+    const { data } = useQuery({ ...kanoniskPersonidentitetQuery(ident), throwOnError: false });
+    return data ?? (ident ? KanoniskPersonidentitet.kunGittIdent(ident) : null);
+}
 export function useHentForsendelseQuery(): IForsendelse {
     const { forsendelseId, saksnummer: saksnummerFromSession } = useSession();
     const { addError } = useErrorContext();

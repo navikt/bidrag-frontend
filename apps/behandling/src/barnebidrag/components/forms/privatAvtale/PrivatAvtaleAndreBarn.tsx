@@ -5,7 +5,7 @@ import {
     type PrivatAvtaleType,
     Stonadstype,
 } from "@bidrag/api/BidragBehandlingApiV1";
-import { dateOrNull, PersonNavnIdent } from "@bidrag/common";
+import { dateOrNull, IdentitetFeilgrense, PersonNavnIdent } from "@bidrag/common";
 import { PlusIcon } from "@navikt/aksel-icons";
 import { Alert, BodyShort, Box, Button, HStack, Label, Loader, Tag, VStack } from "@navikt/ds-react";
 import { useFlag } from "@unleash/proxy-client-react";
@@ -223,7 +223,9 @@ function PrivatAvtaleAnnenBarnDetaljer({
         if (!item.saksnummer) {
             return (
                 <Box background="neutral-soft" padding="space-16">
-                    <PrivatAvtaleAndreBarnLeggTilSak item={item} />
+                    <IdentitetFeilgrense>
+                        <PrivatAvtaleAndreBarnLeggTilSak item={item} />
+                    </IdentitetFeilgrense>
                 </Box>
             );
         }

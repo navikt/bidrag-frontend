@@ -1,4 +1,4 @@
-import { Heading, Loader } from "@navikt/ds-react";
+import { Alert, Heading, Loader } from "@navikt/ds-react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useHentSakerPerson } from "../../../hooks/useSakApi";
 import SelectSakCheckbox from "../../../pages/registrereJournalpost/components/sakstilknytning/SelectSakCheckbox";
@@ -25,7 +25,7 @@ interface SakstabellProps {
     onChange: (saker: string[]) => void;
 }
 export default function Sakstabell({ initialValue = [], title, titleSize, onChange }: SakstabellProps): ReactElement {
-    const { saker, isLoading } = useHentSakerPerson();
+    const { saker, isLoading, isError } = useHentSakerPerson();
 
     const [sakerToRender, setSakerToRender] = useState<Sak[]>([]);
     const [sakerToBeRegisterWithJournal, setSakerToBeRegisterWithJournal] = useState<string[]>(initialValue);
@@ -124,6 +124,11 @@ export default function Sakstabell({ initialValue = [], title, titleSize, onChan
             <Heading size={titleSize ?? "medium"}>{title ? title : "Sakstilknytning"}</Heading>
             {isLoading ? (
                 <Loader />
+            ) : isError ? (
+                // Uten sakene, for eksempel når identene til personen ikke kan hentes, skal tabellen ikke se ut som om personen ikke har saker.
+                <Alert variant="error" size="small">
+                    Kunne ikke hente sakene til personen. Prøv igjen senere.
+                </Alert>
             ) : (
                 <SakstilknytningTable
                     columns={columns}

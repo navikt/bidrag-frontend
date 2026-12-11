@@ -1,14 +1,21 @@
-import { RolleTypeAbbreviation, SakHeader } from "@bidrag/common";
+import { erSammePerson, IdentitetFeilgrense, RolleTypeAbbreviation, SakHeader } from "@bidrag/common";
 import { Skeleton } from "@navikt/ds-react";
 import { Suspense } from "react";
-import { useBarnIBehandlingDetaljer, useHentForsendelseQuery, useHentRoller } from "../../../hooks/useForsendelseApi";
+import {
+    useBarnIBehandlingDetaljer,
+    useBarnIBehandlingIdentiteter,
+    useHentForsendelseQuery,
+    useHentRoller,
+} from "../../../hooks/useForsendelseApi";
 import { useSession } from "../context/SessionContext";
 
 export default function ForsendelseSakHeader() {
     return (
-        <Suspense fallback={<SakLoadingIndicator />}>
-            <ForsendelseSakHeaderContent />
-        </Suspense>
+        <IdentitetFeilgrense>
+            <Suspense fallback={<SakLoadingIndicator />}>
+                <ForsendelseSakHeaderContent />
+            </Suspense>
+        </IdentitetFeilgrense>
     );
 }
 
@@ -27,18 +34,20 @@ function ForsendelseSakHeaderContent() {
     const roller = useHentRoller();
     const barnIBehandling = useBarnIBehandlingDetaljer();
     const saksnummer = saksnummerFromSession ?? forsendelse?.saksnummer;
-    const barnIBehandlingByIdent = new Map(barnIBehandling.map((barn) => [barn.ident, barn]));
+    const barnIdentiteter = useBarnIBehandlingIdentiteter(barnIBehandling);
+    const finnBarnIBehandling = (ident: string) =>
+        barnIBehandling.find((_, index) => erSammePerson(barnIdentiteter[index], ident));
 
     const filtrerteRoller = roller.filter(
         (rolle) =>
             rolle.rolleType !== RolleTypeAbbreviation.BA ||
             barnIBehandling.length === 0 ||
-            barnIBehandlingByIdent.has(rolle.ident),
+            finnBarnIBehandling(rolle.ident) !== undefined,
     );
 
     const rollerMedStonad = filtrerteRoller.map((rolle) => ({
         ...rolle,
-        stønad18År: barnIBehandlingByIdent.get(rolle.ident)?.erBidrag18År ?? false,
+        stønad18År: finnBarnIBehandling(rolle.ident)?.erBidrag18År ?? false,
     }));
 
     return (
