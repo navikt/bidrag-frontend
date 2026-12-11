@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BidragsevneOppsummering } from "../../barnebidrag/components/vedtak/BidragsevneOppsummering";
 
-type ResultatBarn = ComponentProps<typeof BidragsevneOppsummering>["resultatBarn"][number];
+type OppsummeringProps = ComponentProps<typeof BidragsevneOppsummering>;
+type ResultatBarn = OppsummeringProps["resultatBarn"][number];
 type Periode = ResultatBarn["perioder"][number];
 type Detaljer = NonNullable<Periode["beregningsdetaljer"]>;
 type Fordelingsbarn = NonNullable<
@@ -34,13 +35,69 @@ const løpendeRevurderingsbidrag = (løpendeBeløp: number, samværsfradrag: num
     beregnetBidrag: { løpendeBeløp, samværsfradrag, valutakode: Valutakode.NOK, valutakurs: 1 },
 });
 
-function render(resultatBarn: ResultatBarn[]) {
-    return renderToStaticMarkup(<BidragsevneOppsummering resultatBarn={resultatBarn} />)
+function render(resultatBarn: ResultatBarn[], props?: Partial<Omit<OppsummeringProps, "resultatBarn">>) {
+    return renderToStaticMarkup(
+        <BidragsevneOppsummering
+            resultatBarn={resultatBarn}
+            minstEnPeriodeHarSlåttUtTilFF={false}
+            vedtakstidspunkt="2026-12-11T10:00:00"
+            visUtregning
+            {...props}
+        />,
+    )
         .replaceAll("&nbsp;", " ")
         .replaceAll("\u00a0", " ");
 }
 
 describe("BidragsevneOppsummering", () => {
+    const opphørstekst =
+        "Bidraget for søknadsbarnet opphører på et tidligere tidspunkt enn vedtakstidspunktet. " +
+        "Det kan dermed ikke bli evnesprekk for søknadsbarnet på vedtakstidspunktet, " +
+        "og vi har derfor ikke hjemmel til å endre bidragene for barna det ikke er søkt for.";
+    const ffDetaljer = {
+        ...detaljer(6000),
+        forholdsmessigFordeling: {
+            beregningFordelingAvBidrag: { sumBidragTilFordeling: 6000, bidragTilFordelingAlle: [] },
+            beregningFordelingAvBidragSjekkEvnesprekk: { sumBidragTilFordeling: 6000, bidragTilFordelingAlle: [] },
+        },
+    };
+
+    it.each([true, false])(
+        "viser bare opphørsteksten når FF er utløst og alle søknadsbarn har opphørt (visUtregning: %s)",
+        (visUtregning) => {
+            const html = render(
+                [
+                    barn([
+                        periode("2026-09", ffDetaljer, "2026-12"),
+                        { ...periode("2026-12", detaljer(0)), erOpphør: true },
+                    ]),
+                    barn([periode("2026-07", ffDetaljer, "2026-11")]),
+                    barn([periode("2026-09", ffDetaljer)], true),
+                ],
+                { minstEnPeriodeHarSlåttUtTilFF: true, visUtregning },
+            );
+
+            expect(html).toContain(opphørstekst);
+            expect(html).not.toContain("BPs bidragsevne er");
+        },
+    );
+
+    it.each([undefined, "2027-01"])("beholder utregningen når et søknadsbarn fortsatt har bidrag (til: %s)", (til) => {
+        const html = render(
+            [barn([periode("2026-07", ffDetaljer, "2026-10")]), barn([periode("2026-11", ffDetaljer, til)])],
+            { minstEnPeriodeHarSlåttUtTilFF: true },
+        );
+
+        expect(html).not.toContain(opphørstekst);
+        expect(html).toContain("BPs bidragsevne er");
+    });
+
+    it("viser ikke opphørsteksten når ingen periode har slått ut til FF", () => {
+        const html = render([barn([periode("2026-07", detaljer(6000), "2026-10")])], { visUtregning: false });
+
+        expect(html).toBe("");
+    });
+
     it("bruker beløpet fra evnesprekksjekken når det er ett søknadsbarn", () => {
         const html = render([
             barn([

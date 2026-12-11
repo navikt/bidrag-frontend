@@ -42,7 +42,7 @@ const refreshBeregningMutationKey = ["refresh_beregning_revurderingsbarn"];
 
 const VedtakEndelig = () => {
     const { behandlingId, activeStep, lesemodus } = useBehandlingProvider();
-    const { erVedtakFattet, kanBehandlesINyLøsning } = useGetBehandlingV2();
+    const { erVedtakFattet, kanBehandlesINyLøsning, lesemodus: lesemodusBehandling } = useGetBehandlingV2();
     const queryClient = useQueryClient();
     const { data: beregning, isError: isBeregningError } = useGetBeregningBidrag(true);
     const lastetFørstegang = useRef(false);
@@ -50,7 +50,7 @@ const VedtakEndelig = () => {
     const [erRevurderingsbarnOverstyringUgyldig, setErRevurderingsbarnOverstyringUgyldig] = useState(false);
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
     const isRefreshingBeregning = useIsMutating({ mutationKey: refreshBeregningMutationKey }) > 0;
-    const resultatBarn = beregning?.resultat?.resultatBarn;
+    const resultat = beregning?.resultat;
     const visOppsummeringForRevurderingsbarn =
         beregning?.resultat?.kanFatteVedtakForRevurderingsbarn ||
         !!beregning?.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse;
@@ -115,12 +115,14 @@ const VedtakEndelig = () => {
                 <VedtakResultat />
             </div>
             <VStack gap="space-16" className="empty:hidden">
-                {visOppsummeringForRevurderingsbarn &&
-                    !isFetching &&
-                    !isRefreshingBeregning &&
-                    !isBeregningError &&
-                    !beregning?.feil &&
-                    resultatBarn && <BidragsevneOppsummering resultatBarn={resultatBarn} />}
+                {!isFetching && !isRefreshingBeregning && !isBeregningError && !beregning?.feil && resultat && (
+                    <BidragsevneOppsummering
+                        resultatBarn={resultat.resultatBarn}
+                        minstEnPeriodeHarSlåttUtTilFF={resultat.minstEnPeriodeHarSlåttUtTilFF}
+                        vedtakstidspunkt={lesemodusBehandling?.fattetTidspunkt}
+                        visUtregning={visOppsummeringForRevurderingsbarn}
+                    />
+                )}
                 {kanViseFatteVedtakKnapp && !isFetching && (
                     <OverstyrFatteVedtakRevurderingSwitch
                         onChange={setFatteVedtakRevurderingsbarn}
