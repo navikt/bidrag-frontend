@@ -30,7 +30,10 @@ const barnetilleggFraMars: VarsletHjemmel = {
 };
 
 function render({
-    erTattOppEtterForskotteringsloven = true,
+    hjemlerSomKanVarsles = [
+        HjemmelEgetTiltak.BARNELOVA_PARAGRAF_70_SJETTE_LEDD,
+        HjemmelEgetTiltak.BARNELOVA_PARAGRAF_75_ANDRE_LEDD,
+    ] as HjemmelEgetTiltak[],
     erRevurdering = false,
     varsletHjemmel = [] as VarsletHjemmel[],
     gjelderAlleBarn = false,
@@ -44,7 +47,7 @@ function render({
                     ...barn,
                     virkningstidspunkt: "2025-01-01",
                     varsletHjemmel,
-                    erTattOppEtterForskotteringsloven,
+                    hjemlerSomKanVarsles,
                     rolle: { ...barn.rolle, erRevurdering },
                 },
             ],
@@ -64,14 +67,17 @@ describe("VarsletHjemmelVelger", () => {
         vi.clearAllMocks();
     });
 
-    it.each([
-        {
-            tilfelle: "bidraget for barnet ikke er tatt opp etter forskotteringsloven",
-            erTattOppEtterForskotteringsloven: false,
-        },
-        { tilfelle: "barnet er revurderingsbarn", erRevurdering: true },
-    ])("vises ikke når $tilfelle", (props) => {
-        expect(render(props).checkboxes).toHaveLength(0);
+    it("vises ikke når ingen hjemmel kan varsles for barnet", () => {
+        expect(render({ hjemlerSomKanVarsles: [] }).checkboxes).toHaveLength(0);
+    });
+
+    it("viser bare forholdsmessig fordeling for et revurderingsbarn", () => {
+        const { checkboxes } = render({
+            erRevurdering: true,
+            hjemlerSomKanVarsles: [HjemmelEgetTiltak.BARNELOVA_PARAGRAF_75_ANDRE_LEDD],
+        });
+
+        expect(checkboxes).toHaveLength(1);
     });
 
     it("viser en avkrysning for hver hjemmel, og måned bare for hjemmelen som er varslet", () => {

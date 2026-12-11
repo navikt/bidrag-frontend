@@ -2324,8 +2324,8 @@ export interface VirkningstidspunktBarnDtoV2 {
   beregnTilDato?: string | null;
   /** Hjemler partene er varslet om for barnet, når Nav har tatt opp bidraget på eget initiativ */
   varsletHjemmel: VarsletHjemmel[];
-  /** Bidraget for barnet er tatt opp etter forskotteringsloven § 3. Da kan partene være varslet om flere hjemler */
-  erTattOppEtterForskotteringsloven: boolean;
+  /** Hjemlene partene til barnet kan være varslet om. Tom når ingen hjemmel kan varsles for barnet */
+  hjemlerSomKanVarsles: HjemmelEgetTiltak[];
   /** @format date */
   globalOpphørsdato?: string | null;
   /** Løpende opphørsvedtak detaljer. Er satt hvis det finnes en vedtak hvor bidraget er opphørt */

@@ -15,7 +15,8 @@ import { useOnUpdateVarsletHjemmel } from "../../../hooks/useOnUpdateVarsletHjem
 
 /**
  * Hjemlene partene er varslet om for ett barn, når Nav har tatt opp bidraget etter forskotteringsloven § 3.
- * Når barna vurderes samlet, lagres valget for alle søknadsbarna.
+ * Et revurderingsbarn i en forholdsmessig fordeling kan bare ha varsel om barnelova § 75 andre ledd.
+ * Når barna vurderes samlet, lagres valget for alle søknadsbarna, med hjemlene som kan varsles for hvert barn.
  * Hver hjemmel gjelder fra måneden saksbehandler oppgir, og lagres når saksbehandler endrer den.
  */
 export const VarsletHjemmelVelger = ({
@@ -28,13 +29,13 @@ export const VarsletHjemmelVelger = ({
     const { lesemodus, setSaveErrorState } = useBehandlingProvider();
     const behandling = useGetBehandlingV2();
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
-    // Søknadstypen kan være ulik mellom barna i en forholdsmessig fordeling, så den vurderes for hvert barn.
+    // Hvilke hjemler som kan varsles, er ulikt mellom barna i en forholdsmessig fordeling.
     // Når barna vurderes samlet, vises valget for det første barnet som er tatt opp etter forskotteringsloven.
     const barnMedVarsletHjemmel = behandling.virkningstidspunktV3.barn.filter(
-        (b) => !b.rolle.erRevurdering && b.erTattOppEtterForskotteringsloven,
+        (b) => (b.hjemlerSomKanVarsles ?? []).length > 0,
     );
     const barn = gjelderAlleBarn
-        ? barnMedVarsletHjemmel[0]
+        ? (barnMedVarsletHjemmel.find(({ rolle }) => !rolle.erRevurdering) ?? barnMedVarsletHjemmel[0])
         : barnMedVarsletHjemmel.find(({ rolle }) => rolle.id === rolleId);
 
     if (!barn) {
@@ -42,6 +43,7 @@ export const VarsletHjemmelVelger = ({
     }
 
     const varsletHjemmel = barn.varsletHjemmel ?? [];
+    const hjemlerForBarnet = hjemlerSomKanVarsles.filter(({ hjemmel }) => barn.hjemlerSomKanVarsles.includes(hjemmel));
     const virkningstidspunkt = dateOrNull(barn.virkningstidspunkt);
     const førsteMåned = tilÅrMåned(virkningstidspunkt ?? new Date());
     const iDag = new Date();
@@ -83,10 +85,11 @@ export const VarsletHjemmelVelger = ({
         <VStack gap="space-8" className="pt-2 pb-2 w-[550px]">
             <Label size="small">Varslet hjemmel</Label>
             <BodyShort size="small">
-                Bidraget er tatt opp etter forskotteringsloven § 3 og kan bare endres i perioder med forskudd, og ikke
-                høyere enn forskuddet. Velg hjemlene partene er varslet om i tillegg.
+                {barn.rolle.erRevurdering
+                    ? "Barnet er med i saken på grunn av forholdsmessig fordeling. Bidraget kan bare endres når partene er varslet om forholdsmessig fordeling."
+                    : "Bidraget er tatt opp etter forskotteringsloven § 3 og kan bare endres i perioder med forskudd, og ikke høyere enn forskuddet. Velg hjemlene partene er varslet om i tillegg."}
             </BodyShort>
-            {hjemlerSomKanVarsles.map(({ hjemmel, tittel, beskrivelse }) => {
+            {hjemlerForBarnet.map(({ hjemmel, tittel, beskrivelse }) => {
                 const lagret = varsletHjemmel.find((varslet) => varslet.hjemmel === hjemmel);
                 return (
                     <HStack key={hjemmel} gap="space-16" align="start" wrap={false}>
