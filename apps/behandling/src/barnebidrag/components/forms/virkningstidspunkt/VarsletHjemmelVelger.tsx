@@ -28,10 +28,16 @@ export const VarsletHjemmelVelger = ({
     const { lesemodus, setSaveErrorState } = useBehandlingProvider();
     const behandling = useGetBehandlingV2();
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
-    const barn = behandling.virkningstidspunktV3.barn.find(({ rolle }) => rolle.id === rolleId);
+    // Søknadstypen kan være ulik mellom barna i en forholdsmessig fordeling, så den vurderes for hvert barn.
+    // Når barna vurderes samlet, vises valget for det første barnet som er tatt opp etter forskotteringsloven.
+    const barnMedVarsletHjemmel = behandling.virkningstidspunktV3.barn.filter(
+        (b) => !b.rolle.erRevurdering && b.erTattOppEtterForskotteringsloven,
+    );
+    const barn = gjelderAlleBarn
+        ? barnMedVarsletHjemmel[0]
+        : barnMedVarsletHjemmel.find(({ rolle }) => rolle.id === rolleId);
 
-    // Søknadstypen kan være ulik mellom barna i en forholdsmessig fordeling, så den vurderes for hvert barn
-    if (!barn || barn.rolle.erRevurdering || !barn.erTattOppEtterForskotteringsloven) {
+    if (!barn) {
         return null;
     }
 
