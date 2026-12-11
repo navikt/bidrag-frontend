@@ -1,7 +1,7 @@
 import { BIDRAG_PERSON_API, TilgangsFeilError } from "@bidrag/api";
 import type { PersonidentDto } from "@bidrag/api/PersonApi";
 import { type QueryClient, queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { withQueryErrorHandlingV2 } from "../query";
+import { withQueryErrorHandlingV2 } from "../query/withQueryErrorHandling";
 
 /**
  * Alle identer (FNR, DNR, NPID, også historiske) som tilhører én person.
