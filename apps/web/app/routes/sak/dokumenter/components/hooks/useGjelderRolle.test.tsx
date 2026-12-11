@@ -37,6 +37,14 @@ describe("useGjelderRolle", () => {
         const html = renderToStaticMarkup(<Rolle ident={fnr} roller={[bm]} />);
 
         expect(html).toBe("BM");
-        expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, throwOnError: true }));
+        expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, throwOnError: false }));
+    });
+
+    it("viser journalposten uten rolle når oppslaget av identene feiler", () => {
+        mockUseQuery.mockReturnValue({ data: undefined, isError: true } as never);
+
+        const html = renderToStaticMarkup(<Rolle ident={fnr} roller={[bm]} />);
+
+        expect(html).toBe("ingen");
     });
 });
