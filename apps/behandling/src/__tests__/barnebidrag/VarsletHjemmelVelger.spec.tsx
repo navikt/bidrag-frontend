@@ -33,6 +33,7 @@ function render({
     erTattOppEtterForskotteringsloven = true,
     erRevurdering = false,
     varsletHjemmel = [] as VarsletHjemmel[],
+    gjelderAlleBarn = false,
 } = {}) {
     vi.mocked(useGetBehandlingV2).mockReturnValue({
         ...behandlingMockApiData,
@@ -49,7 +50,7 @@ function render({
             ],
         },
     });
-    renderToStaticMarkup(<VarsletHjemmelVelger rolleId={barn.rolle.id} />);
+    renderToStaticMarkup(<VarsletHjemmelVelger rolleId={barn.rolle.id} gjelderAlleBarn={gjelderAlleBarn} />);
     return {
         checkboxes: vi.mocked(Checkbox).mock.calls.map(([props]) => props),
         monthPickers: vi.mocked(MonthPicker).mock.calls.map(([props]) => props),
@@ -76,6 +77,9 @@ describe("VarsletHjemmelVelger", () => {
         expect(checkboxes.map(({ checked }) => checked)).toEqual([true, false]);
         expect(monthPickers).toHaveLength(1);
         expect(monthPickers[0].fieldValue).toBe("2025-03-01");
+        // Månedsvelgeren vises bare når både første og siste måned er satt
+        expect(monthPickers[0].fromDate).toBeInstanceOf(Date);
+        expect(monthPickers[0].toDate).toBeInstanceOf(Date);
     });
 
     it("lagrer hjemmelen fra virkningstidspunktet når saksbehandler krysser av", () => {
@@ -90,6 +94,14 @@ describe("VarsletHjemmelVelger", () => {
                 { hjemmel: HjemmelEgetTiltak.BARNELOVA_PARAGRAF_75_ANDRE_LEDD, gjelderFra: "2025-01" },
             ],
         });
+    });
+
+    it("lagrer hjemmelen for alle søknadsbarna når barna vurderes samlet", () => {
+        const { checkboxes } = render({ gjelderAlleBarn: true });
+
+        checkboxes[0].onChange(endring(true));
+
+        expect(mutate.mock.calls[0][0].idRolle).toBeNull();
     });
 
     it("lagrer ny måned når saksbehandler endrer gjelder fra", () => {

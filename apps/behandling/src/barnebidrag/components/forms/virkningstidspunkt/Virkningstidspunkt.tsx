@@ -1116,7 +1116,7 @@ const VirkningstidspunktBarn = ({
                 setPreviousValues={setPreviousValues}
             />
 
-            <VarsletHjemmelVelger rolleId={item.rolle.id} />
+            <VarsletHjemmelVelger rolleId={item.rolle.id} gjelderAlleBarn={!vurderSeparat} />
 
             {behandling.erKlageEllerOmgjøring && selectedVirkningstidspunkt.avslag == null && (
                 <Beregningsperiode barnIndex={barnIndex} />

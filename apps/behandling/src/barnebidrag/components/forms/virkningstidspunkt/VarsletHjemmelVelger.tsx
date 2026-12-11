@@ -15,9 +15,16 @@ import { useOnUpdateVarsletHjemmel } from "../../../hooks/useOnUpdateVarsletHjem
 
 /**
  * Hjemlene partene er varslet om for ett barn, når Nav har tatt opp bidraget etter forskotteringsloven § 3.
+ * Når barna vurderes samlet, lagres valget for alle søknadsbarna.
  * Hver hjemmel gjelder fra måneden saksbehandler oppgir, og lagres når saksbehandler endrer den.
  */
-export const VarsletHjemmelVelger = ({ rolleId }: { rolleId: number }) => {
+export const VarsletHjemmelVelger = ({
+    rolleId,
+    gjelderAlleBarn = false,
+}: {
+    rolleId: number;
+    gjelderAlleBarn?: boolean;
+}) => {
     const { lesemodus, setSaveErrorState } = useBehandlingProvider();
     const behandling = useGetBehandlingV2();
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
@@ -30,10 +37,12 @@ export const VarsletHjemmelVelger = ({ rolleId }: { rolleId: number }) => {
     const varsletHjemmel = barn.varsletHjemmel ?? [];
     const virkningstidspunkt = dateOrNull(barn.virkningstidspunkt);
     const førsteMåned = tilÅrMåned(virkningstidspunkt ?? new Date());
+    const iDag = new Date();
+    const sisteMåned = virkningstidspunkt && virkningstidspunkt > iDag ? virkningstidspunkt : iDag;
 
     const lagre = (nyVarsletHjemmel: VarsletHjemmel[]) => {
         oppdaterVarsletHjemmel.mutation.mutate(
-            { idRolle: rolleId, varsletHjemmel: nyVarsletHjemmel },
+            { idRolle: gjelderAlleBarn ? null : rolleId, varsletHjemmel: nyVarsletHjemmel },
             {
                 onSuccess: (response) => {
                     oppdaterVarsletHjemmel.queryClientUpdater((currentData) => ({ ...currentData, ...response }));
@@ -89,7 +98,8 @@ export const VarsletHjemmelVelger = ({ rolleId }: { rolleId: number }) => {
                                 placeholder="DD.MM.ÅÅÅÅ"
                                 defaultValue={tilFørsteDagIMåneden(lagret.gjelderFra)}
                                 fieldValue={tilFørsteDagIMåneden(lagret.gjelderFra)}
-                                fromDate={virkningstidspunkt ?? undefined}
+                                fromDate={virkningstidspunkt ?? sisteMåned}
+                                toDate={sisteMåned}
                                 readonly={lesemodus}
                                 onChange={(dato) => onGjelderFra(hjemmel, dato)}
                             />
