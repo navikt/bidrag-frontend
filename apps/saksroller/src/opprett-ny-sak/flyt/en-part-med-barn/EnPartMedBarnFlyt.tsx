@@ -160,7 +160,7 @@ function EnPartMedBarnInnhold({ type, kontroll }: { type: Flyttype; kontroll?: O
                     lasterKurver={lasterKurver}
                     reellMottakerRegel={reellMottakerRegel(sakstype)}
                     beskrivelse={beskrivelse}
-                    maksEttBarn={type === "FARSKAP"}
+                    maksEttBarn
                     onLeggTilBarn={type === "OPPFOSTRINGSBIDRAG" ? kontroll?.valg.onLeggTilBarn : undefined}
                     advarsler={finnOpprettSakAdvarsler({ roller: form.watch("roller"), valgteBarn }, sakstype)}
                 />
