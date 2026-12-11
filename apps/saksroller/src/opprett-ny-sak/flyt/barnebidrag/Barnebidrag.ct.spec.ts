@@ -593,15 +593,26 @@ test.describe("Start fra forelder med barn", () => {
         expect(roller.filter(({ type }) => type === "BA")).toHaveLength(2);
     });
 
-    test("barn med ukjent forelder hos bidragsmottaker vises når bidragspliktig er kjent", async ({ mount, page }) => {
+    test("flere barn med ukjent forelder hos bidragsmottaker kan velges når bidragspliktig er kjent", async ({
+        mount,
+        page,
+    }) => {
         const barnUtenFar = { ident: genererFnr(), visningsnavn: "Test Barn Uten Far", fødselsdato: "2016-03-01" };
-        await mockOpprettSakApi(page, { parentRelations: { [barnUtenFar.ident]: [bm.ident] } });
+        const søskenUtenFar = { ident: genererFnr(), visningsnavn: "Test Søsken Uten Far", fødselsdato: "2018-06-01" };
+        const requests = await mockOpprettSakApi(page, {
+            parentRelations: { [barnUtenFar.ident]: [bm.ident], [søskenUtenFar.ident]: [bm.ident] },
+        });
         await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
             const { ident } = route.request().postDataJSON() as { ident: string };
             await route.fulfill({
                 json:
                     ident === bm.ident
-                        ? { person: bm, personensMotpartBarnRelasjon: [{ motpart: null, fellesBarn: [barnUtenFar] }] }
+                        ? {
+                              person: bm,
+                              personensMotpartBarnRelasjon: [
+                                  { motpart: null, fellesBarn: [barnUtenFar, søskenUtenFar] },
+                              ],
+                          }
                         : { person: bp, personensMotpartBarnRelasjon: barnkurver },
             });
         });
@@ -616,15 +627,22 @@ test.describe("Start fra forelder med barn", () => {
         );
         await åpneSøskenflokker(component);
         const barnValg = component.getByRole("checkbox", { name: `Velg ${barnUtenFar.visningsnavn}`, exact: true });
+        const søskenValg = component.getByRole("checkbox", { name: `Velg ${søskenUtenFar.visningsnavn}`, exact: true });
 
         await expect(
             component.getByRole("button", { name: `${bm.visningsnavn} og ukjent forelder`, exact: true }),
         ).toBeVisible();
         await barnValg.check();
-        await expect(barnValg).toBeChecked();
+        await søskenValg.check();
+        await expect(component.getByText("2 valgt", { exact: true })).toBeVisible();
         await expect(
             component.getByRole("group", { name: "Bidragspliktig" }).getByText(bp.visningsnavn, { exact: true }),
         ).toBeVisible();
+        await bekreftRelasjon(component);
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+        await expect.poll(() => requests.create).toBeTruthy();
+        const roller = requests.create?.roller as { type: string }[];
+        expect(roller.filter(({ type }) => type === "BA")).toHaveLength(2);
     });
 
     test("Velg alle i ukjent kurv velger og fjerner alle barn", async ({ mount, page }) => {

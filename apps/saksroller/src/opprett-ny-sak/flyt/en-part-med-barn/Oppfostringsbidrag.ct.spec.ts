@@ -117,33 +117,25 @@ test("opprett venter på relasjonsoppslag og sender bare BP og valgt barn", asyn
     }
 });
 
-test("manuelle helsøsken beholdes, men ny flokk forkaster gamle barn og RM", async ({ mount, page }) => {
-    const { bidragspliktig: bp, bidragsmottaker: bm, annenForelder } = testpersoner;
+test("manuelt lagt til helsøsken erstatter forrige barn og RM", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm } = testpersoner;
     const a = { ident: genererFnr(), visningsnavn: "Test Barn A", fødselsdato: "2014-01-01" };
     const b = { ident: genererFnr(), visningsnavn: "Test Barn B", fødselsdato: "2016-01-01" };
-    const c = { ident: genererFnr(), visningsnavn: "Test Barn C", fødselsdato: "2018-01-01" };
     const requests = await mockOpprettSakApi(page, {
         parentRelations: {
             [a.ident]: [bp.ident, bm.ident],
             [b.ident]: [bp.ident, bm.ident],
-            [c.ident]: [bp.ident, annenForelder.ident],
         },
-        personOverrides: { [a.ident]: a, [b.ident]: b, [c.ident]: c },
+        personOverrides: { [a.ident]: a, [b.ident]: b },
     });
     await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
         const { ident } = route.request().postDataJSON();
         const relasjoner =
             ident === bp.ident
-                ? [
-                      { motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [a] },
-                      { motpart: annenForelder, forelderrolleMotpart: "MOR", fellesBarn: [c] },
-                  ]
-                : [{ motpart: bp, forelderrolleMotpart: "FAR", fellesBarn: ident === bm.ident ? [a] : [c] }];
+                ? [{ motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [a] }]
+                : [{ motpart: bp, forelderrolleMotpart: "FAR", fellesBarn: [a] }];
         await route.fulfill({
-            json: {
-                person: ident === bp.ident ? bp : ident === bm.ident ? bm : annenForelder,
-                personensMotpartBarnRelasjon: relasjoner,
-            },
+            json: { person: ident === bp.ident ? bp : bm, personensMotpartBarnRelasjon: relasjoner },
         });
     });
     const component = await mount<typeof Standard>(STORY, { person: bp, relasjoner: [] });
@@ -151,14 +143,9 @@ test("manuelle helsøsken beholdes, men ny flokk forkaster gamle barn og RM", as
     await expect(component.getByRole("checkbox", { name: `Velg ${a.visningsnavn}` })).toBeChecked();
     await velgSamhandler(component);
     await leggTilManuelt(component, b.ident);
-    await expect(component.getByText("2 valgt", { exact: true })).toBeVisible();
-    await expect(component.getByRole("checkbox", { name: `Velg ${a.visningsnavn}` })).toBeChecked();
-    await expect(component.getByRole("checkbox", { name: `Velg ${b.visningsnavn}` })).toBeChecked();
-    await expect(component.getByText(samhandler.navn).first()).toBeVisible();
-    await leggTilManuelt(component, c.ident);
     await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
-    await expect(component.getByRole("checkbox", { name: `Velg ${a.visningsnavn}` })).toHaveCount(0);
-    await expect(component.getByRole("checkbox", { name: `Velg ${b.visningsnavn}` })).toHaveCount(0);
+    await expect(component.getByRole("checkbox", { name: `Velg ${a.visningsnavn}` })).not.toBeChecked();
+    await expect(component.getByRole("checkbox", { name: `Velg ${b.visningsnavn}` })).toBeChecked();
     await expect(component.getByText(samhandler.navn)).toHaveCount(0);
     await velgSamhandler(component);
     await component.getByRole("button", { name: /Opprett$/ }).click();
@@ -168,7 +155,7 @@ test("manuelle helsøsken beholdes, men ny flokk forkaster gamle barn og RM", as
             expect.objectContaining({ type: "BP", fodselsnummer: bp.ident }),
             expect.objectContaining({
                 type: "BA",
-                fodselsnummer: c.ident,
+                fodselsnummer: b.ident,
                 reellMottaker: { ident: samhandler.samhandlerId, verge: false },
             }),
         ]);

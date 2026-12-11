@@ -76,13 +76,14 @@ export function harEnSøskenflokk(barn: BarnMedAlder[], foreldrePerBarn: string[
 }
 
 export function erSøskenMedUkjentForelder(foreldrePerBarn: string[][], roller: BarnebidragForelderRolle[]): boolean {
-    const kjenteForeldre = roller.filter((rolle) => rolle.erKjent && rolle.ident);
-    if (!roller.some((rolle) => rolle.erKjent === false) || kjenteForeldre.length !== 1) return false;
-    const kjentIdent = kjenteForeldre[0]?.ident;
-    return foreldrePerBarn.every((foreldre) => {
-        const registrerte = unikeForeldre(foreldre);
-        return registrerte.length === 1 && registrerte[0] === kjentIdent;
-    });
+    const kjenteIdenter = roller.filter((rolle) => rolle.erKjent && rolle.ident).map(({ ident }) => ident);
+    const registrerteForeldre = unikeForeldre(foreldrePerBarn.flat());
+    const harBareÉnRegistrertForelder = foreldrePerBarn.every((foreldre) => unikeForeldre(foreldre).length === 1);
+    return (
+        harBareÉnRegistrertForelder &&
+        registrerteForeldre.length === 1 &&
+        kjenteIdenter.includes(registrerteForeldre[0] ?? "")
+    );
 }
 
 export function harLåstStartperson(

@@ -146,7 +146,12 @@ describe("én søskenflokk og låst startperson", () => {
         expect(erSøskenMedUkjentForelder([["far"], ["far"]], ukjent)).toBe(true);
         expect(erSøskenMedUkjentForelder([["far"], ["annen"]], ukjent)).toBe(false);
         expect(erSøskenMedUkjentForelder([["far"], []], ukjent)).toBe(false);
-        expect(erSøskenMedUkjentForelder([["far"], ["far"]], roller)).toBe(false);
+    });
+    it("godtar barn med bare BM registrert når begge foreldrene er kjente", () => {
+        expect(erSøskenMedUkjentForelder([["mor"], ["mor"]], roller)).toBe(true);
+    });
+    it("avviser barn når eneste registrerte forelder ikke er part i saken", () => {
+        expect(erSøskenMedUkjentForelder([["annen"], ["annen"]], roller)).toBe(false);
     });
     it("bruker bare BP-forelderen for oppfostringsbidrag", () => {
         const rollerMedUkjentBM = [

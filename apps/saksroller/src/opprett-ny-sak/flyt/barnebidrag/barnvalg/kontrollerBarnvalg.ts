@@ -78,11 +78,12 @@ function kontrollerValgregler(
     const barn = form.getValues("valgteBarn");
     if (!harLåstStartperson(roller, barn, partISaken, låstIdent))
         return "Den låste startpersonen må fortsatt være med i saken.";
-    const søskenflokker = states.map((state) =>
+    const foreldrePerBarn = states.map((state) =>
         state?.status === "success" ? (state.data?.map(({ ident }) => ident) ?? []) : [],
     );
-    if (!harEnSøskenflokk(barn, søskenflokker) && !erSøskenMedUkjentForelder(søskenflokker, roller))
-        return "Velg barn fra bare én registrert søskenflokk.";
+    const erSammeSøskenflokk =
+        harEnSøskenflokk(barn, foreldrePerBarn) || erSøskenMedUkjentForelder(foreldrePerBarn, roller);
+    if (!erSammeSøskenflokk) return "Velg barn fra bare én registrert søskenflokk.";
     if (!erBidrag && barn.length > 1) return "Du kan bare velge ett barn.";
     return undefined;
 }

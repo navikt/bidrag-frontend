@@ -137,15 +137,15 @@ describe("tillegging før valgtsettet endres", () => {
         ]);
         expect(valg.kontrollerValg()).toBe(false);
     });
-    it("oppfostringsbidrag stopper innsending av flere helsøsken også når begge foreldre er kjent", async () => {
+    it("oppfostringsbidrag erstatter helsøsken med manuelt lagt til barn når begge foreldre er kjent", async () => {
         mocks.foreldre.set(kandidat.ident, [far, mor]);
         mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
         const { form, valg } = oppsett("Oppfostringsbidrag");
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
-        expect(form.getValues("valgteBarn")).toHaveLength(2);
-        expect(valg.kontrollerValg()).toBe(false);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
+        expect(valg.kontrollerValg()).toBe(true);
     });
-    it("oppfostringsbidrag stopper innsending av flere helsøsken når BM er ukjent", async () => {
+    it("oppfostringsbidrag erstatter helsøsken med manuelt lagt til barn når BM er ukjent", async () => {
         mocks.foreldre.set(kandidat.ident, [far, mor]);
         mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
         const { form, valg } = oppsett("Oppfostringsbidrag");
@@ -154,9 +154,9 @@ describe("tillegging før valgtsettet endres", () => {
             { type: "BM", ident: "", navn: "", erKjent: false },
         ]);
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
-        expect(form.getValues("valgteBarn")).toHaveLength(2);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
         expect(form.getValues("roller")[1]?.erKjent).toBe(false);
-        expect(valg.kontrollerValg()).toBe(false);
+        expect(valg.kontrollerValg()).toBe(true);
     });
     it("oppfostringsbidrag stopper innsending av flere barn med samme kjente forelder når den andre er ukjent", () => {
         const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
