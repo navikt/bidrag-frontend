@@ -582,7 +582,12 @@ export const useGetSakerForBp = (gjelderBarnIdent: string): Sak[] => {
     )?.relatertPersonsIdent;
     const motsattRolleIdentitet = useKanoniskPersonidentitet(motsattRolle);
     const { data: response } = useSuspenseQuery<Sak[]>({
-        queryKey: QueryKeys.hentSakerForIdent(bpIdent, gjelderBarnIdent),
+        // Identene er med i nøkkelen, slik at et identbytte gir et nytt oppslag, selv om resultatet ellers caches for hele økten.
+        queryKey: [
+            ...QueryKeys.hentSakerForIdent(bpIdent, gjelderBarnIdent),
+            bpIdentitet?.gjeldende,
+            motsattRolleIdentitet?.gjeldende,
+        ],
         queryFn: async () => {
             try {
                 const saker = (await SAK_API.person.finnForFodselsnummer(JSON.stringify(bpIdent))).data;
