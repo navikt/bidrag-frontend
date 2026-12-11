@@ -30,7 +30,8 @@ export const VarsletHjemmelVelger = ({
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
     const barn = behandling.virkningstidspunktV3.barn.find(({ rolle }) => rolle.id === rolleId);
 
-    if (!barn || barn.rolle.erRevurdering || !behandling.erTattOppEtterForskotteringsloven) {
+    // Søknadstypen kan være ulik mellom barna i en forholdsmessig fordeling, så den vurderes for hvert barn
+    if (!barn || barn.rolle.erRevurdering || !barn.erTattOppEtterForskotteringsloven) {
         return null;
     }
 

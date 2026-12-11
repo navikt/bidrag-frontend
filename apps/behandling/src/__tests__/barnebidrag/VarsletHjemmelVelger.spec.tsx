@@ -37,7 +37,6 @@ function render({
 } = {}) {
     vi.mocked(useGetBehandlingV2).mockReturnValue({
         ...behandlingMockApiData,
-        erTattOppEtterForskotteringsloven,
         virkningstidspunktV3: {
             ...behandlingMockApiData.virkningstidspunktV3,
             barn: [
@@ -45,6 +44,7 @@ function render({
                     ...barn,
                     virkningstidspunkt: "2025-01-01",
                     varsletHjemmel,
+                    erTattOppEtterForskotteringsloven,
                     rolle: { ...barn.rolle, erRevurdering },
                 },
             ],
@@ -65,7 +65,10 @@ describe("VarsletHjemmelVelger", () => {
     });
 
     it.each([
-        { tilfelle: "bidraget ikke er tatt opp etter forskotteringsloven", erTattOppEtterForskotteringsloven: false },
+        {
+            tilfelle: "bidraget for barnet ikke er tatt opp etter forskotteringsloven",
+            erTattOppEtterForskotteringsloven: false,
+        },
         { tilfelle: "barnet er revurderingsbarn", erRevurdering: true },
     ])("vises ikke når $tilfelle", (props) => {
         expect(render(props).checkboxes).toHaveLength(0);
