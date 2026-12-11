@@ -384,10 +384,11 @@ export function useBarnIBehandlingIdentiteter(barn: ForsendelseBarnIBehandlingDt
 
 /**
  * Identiteten til personen med [ident], uten Suspense, for skjema der identen endres mens brukeren skriver.
- * Mens identene hentes, gjelder bare den gitte identen. En feil fra bidrag-person går til nærmeste ErrorBoundary.
+ * Mens identene hentes, og når bidrag-person feiler, gjelder bare den gitte identen. Identiteten brukes bare til visning
+ * (navn og rolle), så en feil skal ikke skjule skjemaet.
  */
 export function useKanoniskPersonidentitetUtenSuspense(ident?: string | null): KanoniskPersonidentitet | null {
-    const { data } = useQuery({ ...kanoniskPersonidentitetQuery(ident), throwOnError: true });
+    const { data } = useQuery({ ...kanoniskPersonidentitetQuery(ident), throwOnError: false });
     return data ?? (ident ? KanoniskPersonidentitet.kunGittIdent(ident) : null);
 }
 export function useHentForsendelseQuery(): IForsendelse {

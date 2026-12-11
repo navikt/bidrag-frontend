@@ -1,5 +1,5 @@
 import type { MottakerAdresseTo } from "@bidrag/api/BidragForsendelseApi";
-import { IdentitetFeilgrense, IdentUtils, ObjectUtils } from "@bidrag/common";
+import { IdentUtils, ObjectUtils } from "@bidrag/common";
 import { PencilIcon as Edit, MagnifyingGlassIcon, PersonIcon, PersonPencilIcon } from "@navikt/aksel-icons";
 import { Alert, Button, Heading, Loader, Panel, Tabs, TextField } from "@navikt/ds-react";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -22,14 +22,6 @@ import PersonSok from "./PersonSok";
 
 type RADIO_OPTIONS = "SAMME_SOM_GJELDER" | "ANNEN_MOTTAKER" | "FRITEKST";
 export default function MottakerSelect() {
-    return (
-        <IdentitetFeilgrense>
-            <MottakerSelectInnhold />
-        </IdentitetFeilgrense>
-    );
-}
-
-function MottakerSelectInnhold() {
     const roller = useHentRoller();
     const {
         register,
