@@ -59,7 +59,7 @@ function JournalpostSeksjon({ saksnummer }: { saksnummer: string }) {
     }
 
     return (
-        <IdentitetFeilgrense>
+        <IdentitetFeilgrense nullstillNår={saksnummer}>
             <JournalpostTabell
                 saksnummer={saksnummer}
                 journalposter={journalposter ?? []}

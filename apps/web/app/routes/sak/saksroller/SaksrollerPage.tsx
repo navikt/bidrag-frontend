@@ -29,7 +29,7 @@ export default function SaksrollerPage({ params }: Route.ComponentProps) {
                     </VStack>
                 }
             >
-                <IdentitetFeilgrense>
+                <IdentitetFeilgrense nullstillNår={saksnummer}>
                     <SaksrollerVisning saksnummer={saksnummer} />
                 </IdentitetFeilgrense>
             </Suspense>

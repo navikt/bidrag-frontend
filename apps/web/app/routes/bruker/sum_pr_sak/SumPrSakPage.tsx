@@ -44,7 +44,7 @@ export default function SumPrSakPage({ params }: Route.ComponentProps) {
             <Heading size={"medium"}>
                 Sum pr sak for <PersonNavn ident={fnr} />
             </Heading>
-            <IdentitetFeilgrense>{renderSaker()}</IdentitetFeilgrense>
+            <IdentitetFeilgrense nullstillNår={fnr}>{renderSaker()}</IdentitetFeilgrense>
         </VStack>
     );
 }
