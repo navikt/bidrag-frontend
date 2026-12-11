@@ -37,12 +37,16 @@ export const formatterBeløpForBeregning = (beløp: number | string | undefined,
     });
 };
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const formatterBeløp = (beløp: number | string | undefined, _visSymbol = false): string => {
+export const formatterBeløp = (
+    beløp: number | string | undefined,
+    _visSymbol = false,
+    maximumFractionDigits: number = 2,
+): string => {
     return (beløp ?? 0).toLocaleString("nb-NO", {
         // style: visSymbol ? "currency" : undefined,
         currency: "NOK",
         minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
+        maximumFractionDigits: maximumFractionDigits,
         // currencyDisplay: visSymbol ? "symbol" : undefined,
     });
 };
