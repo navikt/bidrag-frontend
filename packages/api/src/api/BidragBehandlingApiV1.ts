@@ -2999,10 +2999,12 @@ export interface OppdatereBoforholdResponse {
 
 export interface OppdaterVarsletHjemmelRequestDto {
   /**
-   * Id til søknadsbarnet hjemlene gjelder for. Uten id gjelder hjemlene alle søknadsbarna.
+   * Id til søknadsbarnet hjemlene gjelder for. Uten id gjelder hjemlene alle søknadsbarna, eller søknadsbarna i saken når saksnummer er angitt.
    * @format int64
    */
   idRolle?: number | null;
+  /** Saksnummeret hjemlene gjelder for når id til søknadsbarnet ikke er angitt */
+  saksnummer?: string | null;
   /** Alle hjemler partene er varslet om for barnet. Erstatter det som er lagret fra før. Tom liste fjerner alle. */
   varsletHjemmel: VarsletHjemmel[];
 }

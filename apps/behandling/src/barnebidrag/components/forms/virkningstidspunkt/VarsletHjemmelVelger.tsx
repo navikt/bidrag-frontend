@@ -16,7 +16,7 @@ import { useOnUpdateVarsletHjemmel } from "../../../hooks/useOnUpdateVarsletHjem
 /**
  * Hjemlene partene er varslet om for ett barn, når Nav har tatt opp bidraget etter forskotteringsloven § 3.
  * Et revurderingsbarn i en forholdsmessig fordeling kan bare ha varsel om barnelova § 75 andre ledd.
- * Når barna vurderes samlet, lagres valget for alle søknadsbarna, med hjemlene som kan varsles for hvert barn.
+ * Når barna vurderes samlet, lagres valget for alle søknadsbarna i samme sak, med hjemlene som kan varsles for hvert barn.
  * Hver hjemmel gjelder fra måneden saksbehandler oppgir, og lagres når saksbehandler endrer den.
  */
 export const VarsletHjemmelVelger = ({
@@ -30,12 +30,14 @@ export const VarsletHjemmelVelger = ({
     const behandling = useGetBehandlingV2();
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
     // Hvilke hjemler som kan varsles, er ulikt mellom barna i en forholdsmessig fordeling.
-    // Når barna vurderes samlet, vises valget for det første barnet som er tatt opp etter forskotteringsloven.
+    // Når barna vurderes samlet, vises valget for det første barnet i saken som er tatt opp etter forskotteringsloven.
+    const saksnummer = behandling.virkningstidspunktV3.barn.find(({ rolle }) => rolle.id === rolleId)?.rolle.saksnummer;
     const barnMedVarsletHjemmel = behandling.virkningstidspunktV3.barn.filter(
         (b) => (b.hjemlerSomKanVarsles ?? []).length > 0,
     );
+    const barnISaken = barnMedVarsletHjemmel.filter(({ rolle }) => rolle.saksnummer === saksnummer);
     const barn = gjelderAlleBarn
-        ? (barnMedVarsletHjemmel.find(({ rolle }) => !rolle.erRevurdering) ?? barnMedVarsletHjemmel[0])
+        ? (barnISaken.find(({ rolle }) => !rolle.erRevurdering) ?? barnISaken[0])
         : barnMedVarsletHjemmel.find(({ rolle }) => rolle.id === rolleId);
 
     if (!barn) {
@@ -43,6 +45,8 @@ export const VarsletHjemmelVelger = ({
     }
 
     const varsletHjemmel = barn.varsletHjemmel ?? [];
+    // Hver lagring erstatter hele listen. Valgene låses derfor til svaret på forrige lagring har oppdatert listen.
+    const kanIkkeEndres = lesemodus || oppdaterVarsletHjemmel.mutation.isPending;
     const hjemlerForBarnet = hjemlerSomKanVarsles.filter(({ hjemmel }) => barn.hjemlerSomKanVarsles.includes(hjemmel));
     const virkningstidspunkt = dateOrNull(barn.virkningstidspunkt);
     const førsteMåned = tilÅrMåned(virkningstidspunkt ?? new Date());
@@ -51,7 +55,9 @@ export const VarsletHjemmelVelger = ({
 
     const lagre = (nyVarsletHjemmel: VarsletHjemmel[]) => {
         oppdaterVarsletHjemmel.mutation.mutate(
-            { idRolle: gjelderAlleBarn ? null : rolleId, varsletHjemmel: nyVarsletHjemmel },
+            gjelderAlleBarn
+                ? { idRolle: null, saksnummer, varsletHjemmel: nyVarsletHjemmel }
+                : { idRolle: rolleId, varsletHjemmel: nyVarsletHjemmel },
             {
                 onSuccess: (response) => {
                     oppdaterVarsletHjemmel.queryClientUpdater((currentData) => ({ ...currentData, ...response }));
@@ -96,7 +102,7 @@ export const VarsletHjemmelVelger = ({
                         <Checkbox
                             size="small"
                             checked={lagret !== undefined}
-                            readOnly={lesemodus}
+                            readOnly={kanIkkeEndres}
                             description={beskrivelse}
                             onChange={(event) => onVelg(hjemmel, event.target.checked)}
                         >
@@ -110,7 +116,7 @@ export const VarsletHjemmelVelger = ({
                                 fieldValue={tilFørsteDagIMåneden(lagret.gjelderFra)}
                                 fromDate={virkningstidspunkt ?? sisteMåned}
                                 toDate={sisteMåned}
-                                readonly={lesemodus}
+                                readonly={kanIkkeEndres}
                                 onChange={(dato) => onGjelderFra(hjemmel, dato)}
                             />
                         )}
