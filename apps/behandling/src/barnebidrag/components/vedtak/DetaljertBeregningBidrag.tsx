@@ -157,7 +157,6 @@ export const DetaljertBeregningBidrag: FC<
                     <BeregningFordeltBidrag />
                     <BeregningForholdsmessigFordeling />
                 </VStack>
-                <BeregningBegrensetRevurdering />
                 {!beregningsdetaljer.deltBosted && beregningsdetaljer.barnetilleggBP.barnetillegg.length > 0 && (
                     <VStack gap="space-2">
                         <BarnetilleggSkatteprosent rolle={Rolletype.BP} />
@@ -165,6 +164,7 @@ export const DetaljertBeregningBidrag: FC<
                         <BeregningJusterBPsBarnetillegg />
                     </VStack>
                 )}
+                <BeregningBegrensetRevurdering />
                 <EndeligBidragTable />
                 <BeregningEndringUnderGrense />
             </BidragBeregningContext.Provider>

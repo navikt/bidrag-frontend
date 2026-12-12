@@ -42,7 +42,11 @@ vi.mock("../../../hooks/useOnUpdateGebyr", () => ({
     useOnUpdateGebyr: () => ({ mutation: { mutate: vi.fn() } }),
 }));
 
-function createGebyrRolle(saksnummer: string, rolleSaksnummer?: string): GebyrRolleV2Dto {
+function createGebyrRolle(
+    saksnummer: string,
+    rolleSaksnummer?: string,
+    ikkeFørstegangsfastsettelse = false,
+): GebyrRolleV2Dto {
     const rolle = {
         ...behandlingMockApiData.roller[2],
         rolletype: Rolletype.BP,
@@ -64,8 +68,9 @@ function createGebyrRolle(saksnummer: string, rolleSaksnummer?: string): GebyrRo
             },
             inntekt: { skattepliktigInntekt: 300000, totalInntekt: 300000 },
             beløpGebyrsats: 1000,
-            beregnetIlagtGebyr: true,
-            endeligIlagtGebyr: true,
+            beregnetIlagtGebyr: !ikkeFørstegangsfastsettelse,
+            endeligIlagtGebyr: !ikkeFørstegangsfastsettelse,
+            ikkeFørstegangsfastsettelse,
             erManueltOverstyrt: false,
         },
     };
@@ -95,25 +100,25 @@ describe("Gebyr case filtering", () => {
         { field: "gebyrRoller" as const, rolleSaksnummer: undefined },
         { field: "gebyr18År" as const, rolleSaksnummer: "1111111" },
         { field: "gebyr18År" as const, rolleSaksnummer: undefined },
-    ])("shows BP in $field based on the enclosing case, not rolle.saksnummer=$rolleSaksnummer", ({
-        field,
-        rolleSaksnummer,
-    }) => {
-        mockSaker([
-            { saksnummer: "1111111", gebyrRoller: [], gebyr18År: [] },
-            {
-                saksnummer: "2222222",
-                gebyrRoller: field === "gebyrRoller" ? [createGebyrRolle("2222222", rolleSaksnummer)] : [],
-                gebyr18År: field === "gebyr18År" ? [createGebyrRolle("2222222", rolleSaksnummer)] : [],
-            },
-        ]);
+    ])(
+        "shows BP in $field based on the enclosing case, not rolle.saksnummer=$rolleSaksnummer",
+        ({ field, rolleSaksnummer }) => {
+            mockSaker([
+                { saksnummer: "1111111", gebyrRoller: [], gebyr18År: [] },
+                {
+                    saksnummer: "2222222",
+                    gebyrRoller: field === "gebyrRoller" ? [createGebyrRolle("2222222", rolleSaksnummer)] : [],
+                    gebyr18År: field === "gebyr18År" ? [createGebyrRolle("2222222", rolleSaksnummer)] : [],
+                },
+            ]);
 
-        const container = renderGebyr();
+            const container = renderGebyr();
 
-        expect(container.textContent).toContain("BP");
-        expect(container.querySelectorAll("select")).toHaveLength(1);
-        expect(container.querySelector("select")?.value).toBe("ILAGT");
-    });
+            expect(container.textContent).toContain("BP");
+            expect(container.querySelectorAll("select")).toHaveLength(1);
+            expect(container.querySelector("select")?.value).toBe("ILAGT");
+        },
+    );
 
     it("does not show fees from another case even when its role matches the selected case", () => {
         mockSaker([
@@ -147,4 +152,23 @@ describe("Gebyr case filtering", () => {
         expect(container.textContent).toContain("Sak 1111111");
         expect(container.textContent).toContain("Sak 2222222");
     });
+
+    it.each([true, false])(
+        "shows the reason for the proposal only when ikkeFørstegangsfastsettelse=%s is true",
+        (ikkeFørstegangsfastsettelse) => {
+            mockSaker([
+                {
+                    saksnummer: "2222222",
+                    gebyrRoller: [createGebyrRolle("2222222", undefined, ikkeFørstegangsfastsettelse)],
+                    gebyr18År: [],
+                },
+            ]);
+
+            const container = renderGebyr();
+
+            expect(container.textContent?.includes("ikke fastsettes for første gang")).toBe(
+                ikkeFørstegangsfastsettelse,
+            );
+        },
+    );
 });
