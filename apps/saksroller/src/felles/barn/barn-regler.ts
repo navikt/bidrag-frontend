@@ -1,5 +1,6 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
 import { beregnAlderForPerson } from "@bidrag/utils/personUtils";
+import { eksaktSammePerson, type SammePerson } from "../person/useSammePerson.ts";
 import { MAKS_ALDER_BARN, MYNDYG_BARN_ALDER } from "../saksregler";
 
 export function alderForBarn(person: PersonDto): number {
@@ -32,12 +33,17 @@ function personBeskrivelse(person: PersonDto) {
 /**
  * Feilmelding når et søkt barn ikke kan legges til, ellers `undefined`.
  * `identerIForslag` er barn som allerede vises som valg, og som skal velges derfra i stedet.
+ * `sammePerson` finner barnet i saken også når saken har en tidligere ident for barnet.
  */
 export function validerNyttBarn(
     person: PersonDto,
-    { identerISaken, identerIForslag = [] }: { identerISaken: string[]; identerIForslag?: string[] },
+    {
+        identerISaken,
+        identerIForslag = [],
+        sammePerson = eksaktSammePerson,
+    }: { identerISaken: string[]; identerIForslag?: string[]; sammePerson?: SammePerson },
 ): string | undefined {
-    if (identerISaken.includes(person.ident)) {
+    if (identerISaken.some((ident) => sammePerson(ident, person.ident))) {
         return person.visningsnavn
             ? `${personBeskrivelse(person)} er allerede lagt til i saken`
             : `${personBeskrivelse(person)} er allerede lagt til`;

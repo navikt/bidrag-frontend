@@ -1,4 +1,4 @@
-import { Button, Checkbox, Heading, Loader } from "@navikt/ds-react";
+import { Alert, Button, Checkbox, Heading, Loader } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
 
 import useRegisterField from "../../../common/components/form/hooks/useRegisterField";
@@ -36,7 +36,7 @@ export default function TilknyttetSak() {
     const { isEditMode } = useVisJournalpostContext();
 
     const journalpost = useHentJournalpost();
-    const { saker, isLoading } = useHentSakerForJournalpost();
+    const { saker, isLoading, isError } = useHentSakerForJournalpost();
     const person = useHentGjelder();
     const refreshSakerJournalpost = useRefreshSakerJournalpost();
 
@@ -60,7 +60,7 @@ export default function TilknyttetSak() {
     }, [sakerToBeRegisterWithJournal]);
 
     useEffect(() => {
-        if (!isLoading) {
+        if (!isLoading && saker) {
             const updatedSaker = [...saker].sort((a, b) => {
                 if (a.saksnummer === saksnummer) {
                     return -1;
@@ -174,6 +174,10 @@ export default function TilknyttetSak() {
             </Heading>
             {isLoading ? (
                 <Loader />
+            ) : isError ? (
+                <Alert variant="error" size="small">
+                    Kunne ikke hente sakene til personen. Prøv å laste siden på nytt.
+                </Alert>
             ) : (
                 <SakstilknytningTable
                     columns={columns}

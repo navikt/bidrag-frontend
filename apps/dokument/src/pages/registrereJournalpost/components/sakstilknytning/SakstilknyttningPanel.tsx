@@ -1,4 +1,4 @@
-import { Heading, Loader } from "@navikt/ds-react";
+import { Alert, Heading, Loader } from "@navikt/ds-react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
 import useRegisterField from "../../../../common/components/form/hooks/useRegisterField";
@@ -23,8 +23,27 @@ const columns: ColumnData[] = [
     { label: "" },
 ];
 
+type SakstilknytningVisning = "laster" | "feil" | "tabell";
+
+/**
+ * Hva panelet viser i stedet for sakene. Uten sakene, for eksempel når identene til personen ikke kan hentes,
+ * viser panelet en feil, så tabellen ikke ser ut som om personen ikke har saker.
+ */
+export function sakstilknytningVisning({
+    isLoading,
+    isModalOpen,
+    isError,
+}: {
+    isLoading: boolean;
+    isModalOpen: boolean;
+    isError: boolean;
+}): SakstilknytningVisning {
+    if (isLoading && !isModalOpen) return "laster";
+    return isError ? "feil" : "tabell";
+}
+
 export default function SakstilknyttningPanel(): ReactElement {
-    const { saker, isLoading } = useHentSakerPerson();
+    const { saker, isLoading, isError } = useHentSakerPerson();
     const {
         appState: { påloggetEnhet },
     } = useAppContext();
@@ -125,13 +144,19 @@ export default function SakstilknyttningPanel(): ReactElement {
         };
     }
 
+    const visning = sakstilknytningVisning({ isLoading, isModalOpen, isError });
+
     return (
         <div className={"sakstilknyttningpanel"} ref={sakstilknytningPanelRef} id={"sakstilknytningpanel"}>
             <Heading size="medium" className={"title"}>
                 Sakstilknytning
             </Heading>
-            {isLoading && !isModalOpen ? (
+            {visning === "laster" ? (
                 <Loader />
+            ) : visning === "feil" ? (
+                <Alert variant="error" size="small">
+                    Kunne ikke hente sakene til personen. Prøv igjen senere.
+                </Alert>
             ) : (
                 <SakstilknytningTable
                     columns={columns}

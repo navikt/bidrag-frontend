@@ -5,6 +5,8 @@ const STORY = "routes/sak/dokumenter/components/SaksdokumentTabell/TabellMedVedl
 test.describe("SaksdokumentTabell", () => {
     test("viser samme Dok.dato som Journalen for et dokument som er skannet senere", async ({ mount }) => {
         const component = await mount(STORY);
+        // Tabellen vises først når identene til personene er hentet.
+        await expect(component.getByRole("columnheader", { name: /Dok\.dato/ })).toBeVisible();
 
         const kolonner = await component.getByRole("columnheader").allTextContents();
         const dokDatoKolonne = kolonner.findIndex((tekst) => tekst.includes("Dok.dato"));

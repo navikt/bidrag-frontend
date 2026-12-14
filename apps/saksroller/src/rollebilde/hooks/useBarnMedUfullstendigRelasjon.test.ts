@@ -8,6 +8,15 @@ vi.mock("@tanstack/react-query", () => ({
     useQueries: vi.fn(),
 }));
 
+vi.mock("../../felles/person/useSammePerson.ts", () => {
+    const eksaktSammePerson = (lagretIdent?: string | null, annenIdent?: string | null) =>
+        !!lagretIdent && lagretIdent === annenIdent;
+    return {
+        eksaktSammePerson,
+        useSammePersonMedStatus: () => ({ sammePerson: eksaktSammePerson, laster: false }),
+    };
+});
+
 type TestQueryOptions = {
     enabled?: boolean;
     retry?: (failureCount: number, error: unknown) => boolean;

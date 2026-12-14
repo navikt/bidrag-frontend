@@ -8,6 +8,7 @@ import { finnDokumenterForJournalpost } from "../utils/saksdokumenterUtils";
 import { DokumentKnapp } from "./DokumentKnapp";
 import styles from "./DokumentTre.module.css";
 import type { DokumentData, MenyState } from "./hooks/useDokumentState";
+import { useGjelderRolle } from "./hooks/useGjelderRolle";
 
 export interface DokumentTreProps {
     data: DokumentData;
@@ -32,13 +33,6 @@ interface DokumentJournalpostProps {
     selectedId?: string;
     visitedIds: Set<string>;
     onSelectDocument: (id: string) => void;
-}
-
-function hentIdentFraRolle(rolle: RolleDto): string | undefined {
-    if ("fodselsnummer" in rolle && typeof rolle.fodselsnummer === "string") return rolle.fodselsnummer;
-    if ("aktorId" in rolle && typeof rolle.aktorId === "string") return rolle.aktorId;
-    if ("ident" in rolle && typeof rolle.ident === "string") return rolle.ident;
-    return undefined;
 }
 
 export function DokumentTre({ data, menyState, sakRoller, flatListe = false }: DokumentTreProps) {
@@ -133,8 +127,7 @@ function DokumentJournalpost({
     // Teller hvor mange av de åpnebare dokumentene i denne journalposten som er visited
     const antallLeste = åpnebareDoks.filter((dok) => visitedIds.has(dok.id)).length;
 
-    const jpAktorIdent = jp.gjelderAktor?.ident;
-    const gjelderRolle = sakRoller.find((r) => hentIdentFraRolle(r) === jpAktorIdent);
+    const gjelderRolle = useGjelderRolle(jp.gjelderAktor?.ident, sakRoller);
 
     // Hoveddokumentet er journalpostens "hovedinnhold" og bærer som regel samme tittel som selve
     // journalposten. Headeren fungerer derfor som raden for hoveddokumentet, og listen under viser
