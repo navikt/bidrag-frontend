@@ -11,6 +11,19 @@ import { useGetBehandlingV2 } from "../../../common/hooks/useApiData";
 import { formatterBeløpForBeregning, formatterProsent } from "../../../utils/number-utils";
 import { useBidragBeregningPeriode } from "./DetaljertBeregningBidrag";
 
+// I en begrenset revurdering vurderes evnen mot sumBidragTilEvnevurdering, der bidrag som bare kan endres etter forskotteringsloven § 3
+// er redusert til forskuddet. Ellers vurderes evnen mot total andel av U.
+export const tekstEvneMotBidrag = (
+    evne: number,
+    sumFordeling: { sumBidragTilFordeling: number; sumBidragTilEvnevurdering?: number },
+    harNokEvne: boolean,
+) => {
+    const tilstrekkelig = harNokEvne ? "er tilstrekkelig" : "er ikke tilstrekkelig";
+    if (sumFordeling.sumBidragTilEvnevurdering != null) {
+        return `Evnen på ${formatterBeløpForBeregning(evne)} ${tilstrekkelig} for å dekke bidragene på ${formatterBeløpForBeregning(sumFordeling.sumBidragTilEvnevurdering)}, når bidrag som bare kan endres etter forskotteringsloven § 3 er redusert til forskuddet.`;
+    }
+    return `Evnen på ${formatterBeløpForBeregning(evne)} ${tilstrekkelig} for å dekke total andel av U på ${formatterBeløpForBeregning(sumFordeling.sumBidragTilFordeling)}.`;
+};
 export const BeregningForholdsmessigFordelingRevurdering = () => {
     const {
         kanFatteVedtakForRevurderingsbarn,
@@ -34,18 +47,20 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
     const finnesPriorierteBidrag = beregningFordelingAvBidrag.sumBidragSomIkkeKanFordeles > 0;
 
     const evne = Math.min(delberegningBidragsevne.bidragsevne, delberegningBidragsevne.sumInntekt25Prosent);
-    const harNokEvne = evne >= beregningFordelingAvBidrag.sumBidragTilFordeling;
+    const harNokEvne =
+        evne >=
+        (beregningFordelingAvBidrag.sumBidragTilEvnevurdering ?? beregningFordelingAvBidrag.sumBidragTilFordeling);
     const redusertTil25ProsentAvInntekt = sluttberegning?.bidragJustertNedTil25ProsentAvInntekt;
     function renderTekst() {
-        const evneTekst = harNokEvne
-            ? `Evnen på ${formatterBeløpForBeregning(evne)} er tilstrekkelig for å dekke total andel av U på ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}.`
-            : `Evnen på ${formatterBeløpForBeregning(evne)} er ikke tilstrekkelig for å dekke total andel av U på ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}.`;
+        const evneTekst = tekstEvneMotBidrag(evne, beregningFordelingAvBidrag, harNokEvne);
         const tekstForholdsmessigFordeles =
             redusertTil25ProsentAvInntekt && harNokEvne
                 ? "Det nye beregnede bidraget overstiger 25 prosent av inntekten. Bidraget vil derfor forholdsmessig fordeles."
                 : harNokEvne
                   ? "Bidraget vil derfor ikke forholdsmessig fordeles."
-                  : "Bidraget vil derfor forholdsmessig fordeles.";
+                  : beregningFordelingAvBidrag.sumBidragTilEvnevurdering != null
+                    ? `Bidraget vil derfor forholdsmessig fordeles etter total andel av U på ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}.`
+                    : "Bidraget vil derfor forholdsmessig fordeles.";
         return (
             <BodyShort size="small" className="mt-2">
                 {!harNokEvne
@@ -85,9 +100,8 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
                         />
                     )}
                     <BodyShort size="small" className="mt-2">
-                        Evnen på {formatterBeløpForBeregning(evne)} er tilstrekkelig for å dekke total andel av U på{" "}
-                        {formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}. Det vil derfor
-                        ikke fattes vedtak for revurderingsbarn.
+                        {tekstEvneMotBidrag(evne, beregningFordelingAvBidrag, true)} Det vil derfor ikke fattes vedtak
+                        for revurderingsbarn.
                     </BodyShort>
                 </>
             );
@@ -257,8 +271,7 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
                         />
                     )}
                     <BodyShort size="small" className="mt-2">
-                        Evnen på {formatterBeløpForBeregning(evne)} er tilstrekkelig for å dekke total andel av U på{" "}
-                        {formatterBeløpForBeregning(sumFordeling.sumBidragTilFordeling)}
+                        {tekstEvneMotBidrag(evne, sumFordeling, true)}
                     </BodyShort>
                 </>
             );
