@@ -5,14 +5,22 @@ import { useBidragBeregningPeriode } from "./DetaljertBeregningBidrag";
 
 export const EndeligBidragTable = () => {
     const {
-        beregningsdetaljer: { deltBosted, sluttberegning, sluttberegningAldersjustering, samværsfradrag: beregning },
+        beregningsdetaljer: {
+            deltBosted,
+            sluttberegning,
+            sluttberegning1,
+            sluttberegningAldersjustering,
+            samværsfradrag: beregning,
+        },
         periode,
     } = useBidragBeregningPeriode();
     // Uendret bidrag er det løpende bidraget og er ikke regnet ut fra beløpene over
     const erUendretBidrag = periode.resultatKode === Resultatkode.UENDRET_BIDRAG;
-    const bidragFørSamværsfradrag = sluttberegning?.bidragJustertTilForskuddssats
-        ? sluttberegning.bruttoBidragEtterBegrensetRevurdering
-        : sluttberegning?.bruttoBidragEtterBarnetilleggBP;
+    // I vedtak med gammel struktur (sluttberegning1) er BPs barnetillegg vurdert etter reduksjonen til forskuddet
+    const bidragFørSamværsfradrag =
+        sluttberegning?.bidragJustertTilForskuddssats && !sluttberegning1
+            ? sluttberegning.bruttoBidragEtterBegrensetRevurdering
+            : sluttberegning?.bruttoBidragEtterBarnetilleggBP;
 
     return (
         <ResultatDescription

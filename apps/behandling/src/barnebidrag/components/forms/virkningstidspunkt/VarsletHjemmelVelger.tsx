@@ -1,5 +1,6 @@
 import type { HjemmelEgetTiltak, VarsletHjemmel } from "@bidrag/api/BidragBehandlingApiV1";
 import { BodyShort, Checkbox, HStack, Label, VStack } from "@navikt/ds-react";
+import { useState } from "react";
 import { MonthPicker } from "../../../../common/components/date-picker/MonthPicker";
 import { useBehandlingProvider } from "../../../../common/context/BehandlingContext";
 import { useGetBehandlingV2 } from "../../../../common/hooks/useApiData";
@@ -29,6 +30,7 @@ export const VarsletHjemmelVelger = ({
     const { lesemodus, setSaveErrorState } = useBehandlingProvider();
     const behandling = useGetBehandlingV2();
     const oppdaterVarsletHjemmel = useOnUpdateVarsletHjemmel();
+    const [hjemlerMedUgyldigMåned, setHjemlerMedUgyldigMåned] = useState<HjemmelEgetTiltak[]>([]);
     // Hvilke hjemler som kan varsles, er ulikt mellom barna i en forholdsmessig fordeling.
     // Når barna vurderes samlet, vises valget for det første barnet i saken som er tatt opp etter forskotteringsloven.
     const saksnummer = behandling.virkningstidspunktV3.barn.find(({ rolle }) => rolle.id === rolleId)?.rolle.saksnummer;
@@ -59,9 +61,6 @@ export const VarsletHjemmelVelger = ({
                 ? { idRolle: null, saksnummer, varsletHjemmel: nyVarsletHjemmel }
                 : { idRolle: rolleId, varsletHjemmel: nyVarsletHjemmel },
             {
-                onSuccess: (response) => {
-                    oppdaterVarsletHjemmel.queryClientUpdater((currentData) => ({ ...currentData, ...response }));
-                },
                 onError: () => {
                     setSaveErrorState({
                         error: true,
@@ -77,6 +76,12 @@ export const VarsletHjemmelVelger = ({
             valgt
                 ? medVarsletHjemmel(varsletHjemmel, hjemmel, førsteMåned)
                 : utenVarsletHjemmel(varsletHjemmel, hjemmel),
+        );
+
+    // Et tomt eller ugyldig felt lagres ikke, og den lagrede måneden gjelder fortsatt. Feltet viser derfor en feilmelding.
+    const onValiderGjelderFra = (hjemmel: HjemmelEgetTiltak, erGyldig: boolean) =>
+        setHjemlerMedUgyldigMåned((ugyldige) =>
+            erGyldig ? ugyldige.filter((ugyldig) => ugyldig !== hjemmel) : [...new Set([...ugyldige, hjemmel])],
         );
 
     const onGjelderFra = (hjemmel: HjemmelEgetTiltak, dato: Date | undefined) => {
@@ -117,6 +122,12 @@ export const VarsletHjemmelVelger = ({
                                 fromDate={virkningstidspunkt ?? sisteMåned}
                                 toDate={sisteMåned}
                                 readonly={kanIkkeEndres}
+                                error={
+                                    hjemlerMedUgyldigMåned.includes(hjemmel)
+                                        ? `Måneden er ikke gyldig. Hjemmelen gjelder fortsatt fra ${lagret.gjelderFra}.`
+                                        : undefined
+                                }
+                                onValidate={(validering) => onValiderGjelderFra(hjemmel, validering.isValidMonth)}
                                 onChange={(dato) => onGjelderFra(hjemmel, dato)}
                             />
                         )}

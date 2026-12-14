@@ -1520,6 +1520,7 @@ export const useUpdateBeregnTilDato = () => {
 };
 export const useUpdateVarsletHjemmel = () => {
     const { behandlingId } = useBehandlingProvider();
+    const queryClient = useQueryClient();
 
     return useMutation({
         mutationKey: MutationKeys.oppdaterBehandling(behandlingId),
@@ -1528,6 +1529,29 @@ export const useUpdateVarsletHjemmel = () => {
             return data;
         },
         networkMode: "always",
+        // Oppdaterer cachen her og ikke i komponenten, slik at svaret også brukes når komponenten er fjernet før svaret kommer.
+        // Begrunnelsene lagres for seg, og beholdes fra cachen slik at et eldre svar ikke erstatter en nyere begrunnelse.
+        onSuccess: (response) => {
+            queryClient.setQueryData<BehandlingDtoV2>(QueryKeys.behandlingV2(behandlingId), (currentData) => ({
+                ...currentData,
+                ...response,
+                virkningstidspunktV3: {
+                    ...response.virkningstidspunktV3,
+                    barn: response.virkningstidspunktV3.barn.map((barn) => {
+                        const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
+                            ({ rolle }) => rolle.id === barn.rolle.id,
+                        );
+                        return currentBarn
+                            ? {
+                                  ...barn,
+                                  begrunnelse: currentBarn.begrunnelse,
+                                  begrunnelseVurderingAvSkolegang: currentBarn.begrunnelseVurderingAvSkolegang,
+                              }
+                            : barn;
+                    }),
+                },
+            }));
+        },
         onError: (error) => {
             LoggerService.error("Feil ved oppdatering av varslet hjemmel", error);
         },
