@@ -22,7 +22,7 @@ import {
     type ForelderPart,
     type ForelderPartRolle,
 } from "../../skjema/opprett-sak-schema";
-import { barnkurverForForeldre } from "./barnebidrag-barnkurver";
+import { barnkurverForForeldre, barnkurverMedUkjentForelder } from "./barnebidrag-barnkurver";
 import { type ForeldreTilBarn, utledForelderforslag } from "./barnebidrag-forelderforslag";
 import { harMotpartMedUlikeForelderroller } from "./barnebidrag-relasjonsvalidering";
 import { rollerEtterValg, rolleSomPart, tilPart } from "./barnebidrag-roller";
@@ -90,7 +90,7 @@ export function useBarnebidragFlyt() {
     return {
         form,
         barnkurver,
-        lasterKurver: lasterKurver || lasterForeldre,
+        lasterKurver,
         manuellTittel: tittelForBarnUtenKurv(bidragspliktig, bidragsmottaker),
         onKurvByttet,
         onBarnValgEndret,
@@ -129,11 +129,21 @@ function useBarnkurver(form: UseFormReturn<BarnebidragSkjemaData>) {
     const { data, isPending } = useHentPersonMotpartBarnRelasjon(kilde ? { ident: kilde } : null);
     const relasjoner = data?.personensMotpartBarnRelasjon ?? [];
     const kildePart = roller.find((rolle) => rolle.ident === kilde);
-    const barnkurver = barnkurverForForeldre(relasjoner, bidragspliktig, bidragsmottaker, {
-        ident: kilde,
-        visningsnavn: kildePart?.navn,
-    });
-    const lasterKurver = !!kilde && isPending;
+    const bmMedKjentBp = bidragspliktig.ident && bidragsmottaker.ident ? bidragsmottaker.ident : "";
+    const bmRelasjoner = useHentPersonMotpartBarnRelasjon(bmMedKjentBp ? { ident: bmMedKjentBp } : null);
+    const barnkurver = [
+        ...barnkurverForForeldre(relasjoner, bidragspliktig, bidragsmottaker, {
+            ident: kilde,
+            visningsnavn: kildePart?.navn,
+        }),
+        ...(bmMedKjentBp
+            ? barnkurverMedUkjentForelder(bmRelasjoner.data?.personensMotpartBarnRelasjon ?? [], {
+                  ident: bmMedKjentBp,
+                  visningsnavn: bidragsmottaker.navn,
+              })
+            : []),
+    ];
+    const lasterKurver = (!!kilde && isPending) || (!!bmMedKjentBp && bmRelasjoner.isPending);
 
     const registrerteForeldre = [
         ...(data?.person ? [data.person] : []),

@@ -1,11 +1,12 @@
 import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
+import { kjentOgUkjentBarnkurv, testpersoner } from "../../../../playwright/opprett-ny-sak/fixtures";
 import {
     expectNoAxeViolations,
     mockOpprettSakApi,
     åpneSøskenflokker,
 } from "../../../../playwright/opprett-ny-sak/network";
+import type { Standard } from "./Farskap.story";
 
 const STORY = "opprett-ny-sak/flyt/en-part-med-barn/Farskap/Standard";
 
@@ -90,6 +91,26 @@ test("byttet barn vises valgt og bare siste barn sendes i farskapssaken", async 
             expect.objectContaining({ type: "BM" }),
             expect.objectContaining({ fodselsnummer: ident, type: "BA" }),
         ]);
+});
+
+test("bare ett barn kan velges fra kurven med ukjent forelder", async ({ mount, page }) => {
+    await mockOpprettSakApi(page);
+    const ukjentForelder = kjentOgUkjentBarnkurv.filter(({ motpart }) => !motpart);
+    const component = await mount<typeof Standard>(STORY, { relasjoner: ukjentForelder });
+    await åpneSøskenflokker(component);
+    const ukjentKurv = component.getByRole("group", { name: "Velg barn med ukjent forelder" });
+    const barnNummerTo = ukjentKurv.getByRole("checkbox", {
+        name: `Velg ${testpersoner.barnUnder18NummerTo.visningsnavn}`,
+    });
+    const barnOver18 = ukjentKurv.getByRole("checkbox", { name: `Velg ${testpersoner.barnOver18.visningsnavn}` });
+
+    await expect(ukjentKurv.getByRole("checkbox", { name: /^Velg alle:/ })).toHaveCount(0);
+    await barnNummerTo.check();
+    await barnOver18.check();
+
+    await expect(barnOver18).toBeChecked();
+    await expect(barnNummerTo).not.toBeChecked();
+    await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
 });
 
 test("viser helsøsken sammen med manuelt valgt barn", async ({ mount, page }) => {
