@@ -1518,6 +1518,27 @@ export const useUpdateBeregnTilDato = () => {
         },
     });
 };
+// Begrunnelsene for virkningstidspunkt lagres for seg. De beholdes fra cachen når et svar oppdaterer behandlingen, slik at et eldre svar
+// ikke erstatter en nyere begrunnelse.
+export const medBegrunnelserFraCache = (
+    currentData: BehandlingDtoV2 | undefined,
+    response: BehandlingDtoV2,
+): BehandlingDtoV2 => ({
+    ...currentData,
+    ...response,
+    virkningstidspunktV3: {
+        ...response.virkningstidspunktV3,
+        barn: response.virkningstidspunktV3.barn.map((barn) => {
+            const currentBarn = currentData?.virkningstidspunktV3?.barn.find(({ rolle }) => rolle.id === barn.rolle.id);
+            return {
+                ...barn,
+                begrunnelse: currentBarn?.begrunnelse,
+                begrunnelseVurderingAvSkolegang: currentBarn?.begrunnelseVurderingAvSkolegang,
+            };
+        }),
+    },
+});
+
 export const useUpdateVarsletHjemmel = () => {
     const { behandlingId } = useBehandlingProvider();
     const queryClient = useQueryClient();
@@ -1530,27 +1551,10 @@ export const useUpdateVarsletHjemmel = () => {
         },
         networkMode: "always",
         // Oppdaterer cachen her og ikke i komponenten, slik at svaret også brukes når komponenten er fjernet før svaret kommer.
-        // Begrunnelsene lagres for seg, og beholdes fra cachen slik at et eldre svar ikke erstatter en nyere begrunnelse.
         onSuccess: (response) => {
-            queryClient.setQueryData<BehandlingDtoV2>(QueryKeys.behandlingV2(behandlingId), (currentData) => ({
-                ...currentData,
-                ...response,
-                virkningstidspunktV3: {
-                    ...response.virkningstidspunktV3,
-                    barn: response.virkningstidspunktV3.barn.map((barn) => {
-                        const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
-                            ({ rolle }) => rolle.id === barn.rolle.id,
-                        );
-                        return currentBarn
-                            ? {
-                                  ...barn,
-                                  begrunnelse: currentBarn.begrunnelse,
-                                  begrunnelseVurderingAvSkolegang: currentBarn.begrunnelseVurderingAvSkolegang,
-                              }
-                            : barn;
-                    }),
-                },
-            }));
+            queryClient.setQueryData<BehandlingDtoV2>(QueryKeys.behandlingV2(behandlingId), (currentData) =>
+                medBegrunnelserFraCache(currentData, response),
+            );
         },
         onError: (error) => {
             LoggerService.error("Feil ved oppdatering av varslet hjemmel", error);

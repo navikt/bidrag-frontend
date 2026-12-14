@@ -51,7 +51,11 @@ import {
     isOver18YearsOld,
 } from "../../../../common/helpers/boforholdFormHelpers";
 import { aarsakToVirkningstidspunktMapper } from "../../../../common/helpers/virkningstidspunktHelpers";
-import { useGetBehandlingV2, useRefetchOnlyFFInfoFn } from "../../../../common/hooks/useApiData";
+import {
+    medBegrunnelserFraCache,
+    useGetBehandlingV2,
+    useRefetchOnlyFFInfoFn,
+} from "../../../../common/hooks/useApiData";
 import { useDebounce } from "../../../../common/hooks/useDebounce";
 import { useFieldMutationStatus } from "../../../../common/hooks/useFieldMutationStatus";
 import { useFomTomDato } from "../../../../common/hooks/useFomTomDato";
@@ -367,23 +371,7 @@ const Opphør = ({
             {
                 onSuccess: (response) => {
                     oppdaterOpphørsdato.queryClientUpdater((currentData) => {
-                        return {
-                            ...currentData,
-                            ...response,
-                            virkningstidspunktV3: {
-                                ...response.virkningstidspunktV3,
-                                barn: response.virkningstidspunktV3.barn.map((barn) => {
-                                    const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
-                                        ({ rolle }) => rolle.id === barn.rolle.id,
-                                    );
-                                    return {
-                                        ...barn,
-                                        begrunnelse: currentBarn?.begrunnelse,
-                                        begrunnelseVurderingAvSkolegang: currentBarn?.begrunnelseVurderingAvSkolegang,
-                                    };
-                                }),
-                            },
-                        };
+                        return medBegrunnelserFraCache(currentData, response);
                     });
                     setVurderSeparatSamværForSaker(response.samværV2.erSammeForAlleSaker);
 
@@ -737,24 +725,7 @@ const VirkningstidspunktBarn = ({
                                 response.virkningstidspunktV3.erLikForAlleBasertPåSak,
                             );
                             setVurderSeparatSamværForSaker(response.samværV2.erSammeForAlleSaker);
-                            return {
-                                ...currentData,
-                                ...response,
-                                virkningstidspunktV3: {
-                                    ...response.virkningstidspunktV3,
-                                    barn: response.virkningstidspunktV3.barn.map((barn) => {
-                                        const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
-                                            ({ rolle }) => rolle.id === barn.rolle.id,
-                                        );
-                                        return {
-                                            ...barn,
-                                            begrunnelse: currentBarn?.begrunnelse,
-                                            begrunnelseVurderingAvSkolegang:
-                                                currentBarn?.begrunnelseVurderingAvSkolegang,
-                                        };
-                                    }),
-                                },
-                            };
+                            return medBegrunnelserFraCache(currentData, response);
                         });
                         const updatedValues = createInitialValues(
                             response.virkningstidspunktV3,

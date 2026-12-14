@@ -13,7 +13,7 @@ import { useBidragBeregningPeriode } from "./DetaljertBeregningBidrag";
 
 // I en begrenset revurdering vurderes evnen mot sumBidragTilEvnevurdering, der bidrag som bare kan endres etter forskotteringsloven § 3
 // er redusert til forskuddet. Ellers vurderes evnen mot total andel av U.
-export const tekstEvneMotBidrag = (
+const tekstEvneMotBidrag = (
     evne: number,
     sumFordeling: { sumBidragTilFordeling: number; sumBidragTilEvnevurdering?: number },
     harNokEvne: boolean,
