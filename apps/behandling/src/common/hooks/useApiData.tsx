@@ -36,6 +36,7 @@ import {
     type OppdaterParagraf35CDetaljerDto,
     type OppdaterSamvaerDto,
     type OppdaterSamvaerResponsDto,
+    type OppdaterVarsletHjemmelRequestDto,
     type OppdaterVirkningstidspunktBegrunnelseBarnResponse,
     type OpplysningerType,
     type OpprettUnderholdskostnadBarnResponse,
@@ -82,6 +83,7 @@ import {
     VEDTAK_API,
 } from "../constants/api";
 import { useBehandlingProvider } from "../context/BehandlingContext";
+import { medBegrunnelserFraCache } from "../helpers/behandlingCacheHelpers";
 import useFeatureToogle from "./useFeatureToggle";
 import { useQueryParams } from "./useQueryParams";
 
@@ -1514,6 +1516,28 @@ export const useUpdateBeregnTilDato = () => {
         onError: (error) => {
             console.log("onError", error);
             LoggerService.error("Feil ved oppdatering av opphørsdato", error);
+        },
+    });
+};
+export const useUpdateVarsletHjemmel = () => {
+    const { behandlingId } = useBehandlingProvider();
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationKey: MutationKeys.oppdaterBehandling(behandlingId),
+        mutationFn: async (payload: OppdaterVarsletHjemmelRequestDto): Promise<BehandlingDtoV2> => {
+            const { data } = await BEHANDLING_API_V1.api.oppdatereVarsletHjemmel(Number(behandlingId), payload);
+            return data;
+        },
+        networkMode: "always",
+        // Oppdaterer cachen her og ikke i komponenten, slik at svaret også brukes når komponenten er fjernet før svaret kommer.
+        onSuccess: (response) => {
+            queryClient.setQueryData<BehandlingDtoV2>(QueryKeys.behandlingV2(behandlingId), (currentData) =>
+                medBegrunnelserFraCache(currentData, response),
+            );
+        },
+        onError: (error) => {
+            LoggerService.error("Feil ved oppdatering av varslet hjemmel", error);
         },
     });
 };
