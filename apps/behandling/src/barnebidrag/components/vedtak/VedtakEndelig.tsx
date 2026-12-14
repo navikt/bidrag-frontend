@@ -1,3 +1,4 @@
+import { BEHANDLING_API_V1 } from "@bidrag/api";
 import {
     type FatteVedtakDetaljerFraOmgjortVedtakForRevurderingsbarn,
     type FatteVedtakRevurderingsbarn,
@@ -17,7 +18,6 @@ import { FatteVedtakButtons } from "../../../common/components/vedtak/FatteVedta
 import { OverstyrFatteVedtakRevurderingSwitch } from "../../../common/components/vedtak/OverstyrRevurderingSwitch";
 import { ResultatDescription } from "../../../common/components/vedtak/ResultatDescription";
 import VedtakWrapper from "../../../common/components/vedtak/VedtakWrapper";
-import { BEHANDLING_API_V1 } from "@bidrag/api";
 import text from "../../../common/constants/texts";
 import { useBehandlingProvider } from "../../../common/context/BehandlingContext";
 import { QueryKeys, useGetBehandlingV2, useGetBeregningBidrag } from "../../../common/hooks/useApiData";

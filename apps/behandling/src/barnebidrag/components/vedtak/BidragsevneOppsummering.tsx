@@ -1,12 +1,12 @@
-import {
-    type BeregnetBidragBarnDto,
-    type DelberegningBidragsevneDto,
-    type DelberegningEndringSjekkGrensePeriode,
-    type ForholdsmessigFordelingBidragTilFordeling,
-    type ForholdsmessigFordelingBidragTilFordelingBarn,
-    type ResultatBarnebidragsberegningPeriodeDto,
-    type ResultatRolle,
-    type SluttberegningBarnebidrag2,
+import type {
+    BeregnetBidragBarnDto,
+    DelberegningBidragsevneDto,
+    DelberegningEndringSjekkGrensePeriode,
+    ForholdsmessigFordelingBidragTilFordeling,
+    ForholdsmessigFordelingBidragTilFordelingBarn,
+    ResultatBarnebidragsberegningPeriodeDto,
+    ResultatRolle,
+    SluttberegningBarnebidrag2,
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { CalculatorIcon } from "@navikt/aksel-icons";
 import { BodyLong, InfoCard, List } from "@navikt/ds-react";

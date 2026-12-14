@@ -1,3 +1,4 @@
+import { BEHANDLING_API_V1 } from "@bidrag/api";
 import {
     type FatteVedtakFeil,
     type FatteVedtakRevurderingsbarn,
@@ -12,7 +13,6 @@ import debounce from "lodash/debounce";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useVedtakProvider } from "../../../barnebidrag/components/vedtak/VedtakCommon";
-import { BEHANDLING_API_V1 } from "@bidrag/api";
 import { MåBekrefteOpplysningerStemmerError } from "../../constants/MåBekrefteOpplysningerStemmerError";
 import { fatteVedtakMutationKey } from "../../constants/mutationKeys";
 import tekster from "../../constants/texts";

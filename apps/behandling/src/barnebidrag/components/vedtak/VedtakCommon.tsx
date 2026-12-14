@@ -333,12 +333,12 @@ export const ForholdsmessigFordelingVarsel = () => {
                     <BodyLong size="small">
                         {enPeriodeHarSlåttUtTilFFPga25Prosent
                             ? "BPs totale andel av U overstiger 25 % av inntekten. " +
-                            "Bidraget er derfor forholdsmessig fordelt i minst en av periodene. " +
-                            "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
-                            "vedtak for revurderingsbarn. "
+                              "Bidraget er derfor forholdsmessig fordelt i minst en av periodene. " +
+                              "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
+                              "vedtak for revurderingsbarn. "
                             : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk. " +
-                            "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
-                            "vedtak for revurderingsbarn. "}
+                              "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
+                              "vedtak for revurderingsbarn. "}
                         Vurder om bidragspliktiges andel av underholdskostnaden (U) gir grunnlag for å fatte vedtak for
                         revurderingsbarn.
                     </BodyLong>
