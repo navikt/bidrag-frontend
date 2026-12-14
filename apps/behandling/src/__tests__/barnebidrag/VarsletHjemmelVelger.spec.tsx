@@ -1,6 +1,7 @@
 import { HjemmelEgetTiltak, type VarsletHjemmel } from "@bidrag/api/BidragBehandlingApiV1";
 import { Checkbox } from "@navikt/ds-react";
-import type { ChangeEvent } from "react";
+import { act, type ChangeEvent } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { behandlingMockApiData } from "../../__mocks__/testdata/behandlingTestData";
@@ -165,5 +166,22 @@ describe("VarsletHjemmelVelger", () => {
         monthPickers[0].onChange(new Date(2025, 5, 1));
 
         expect(mutate.mock.calls[0][0].varsletHjemmel).toEqual([{ ...barnetilleggFraMars, gjelderFra: "2025-06" }]);
+    });
+    it("viser feilmelding når måneden er tom eller ugyldig, og fjerner den når måneden er gyldig", () => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        render({ varsletHjemmel: [barnetilleggFraMars] });
+        vi.clearAllMocks();
+        const root = createRoot(document.createElement("div"));
+        act(() => root.render(<VarsletHjemmelVelger rolleId={barn.rolle.id} />));
+        const sisteMånedsvelger = () => vi.mocked(MonthPicker).mock.calls.at(-1)[0];
+        expect(sisteMånedsvelger().error).toBeUndefined();
+
+        act(() => sisteMånedsvelger().onValidate({ isValidMonth: false } as never));
+        expect(sisteMånedsvelger().error).toContain("2025-03");
+        expect(mutate).not.toHaveBeenCalled();
+
+        act(() => sisteMånedsvelger().onValidate({ isValidMonth: true } as never));
+        expect(sisteMånedsvelger().error).toBeUndefined();
+        act(() => root.unmount());
     });
 });

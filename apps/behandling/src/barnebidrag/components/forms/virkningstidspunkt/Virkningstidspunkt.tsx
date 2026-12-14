@@ -46,16 +46,13 @@ import urlSearchParams from "../../../../common/constants/behandlingQueryKeys";
 import { SOKNAD_LABELS } from "../../../../common/constants/soknadFraLabels";
 import text from "../../../../common/constants/texts";
 import { useBehandlingProvider } from "../../../../common/context/BehandlingContext";
+import { medBegrunnelserFraCache } from "../../../../common/helpers/behandlingCacheHelpers";
 import {
     getFirstDayOfMonthAfterEighteenYears,
     isOver18YearsOld,
 } from "../../../../common/helpers/boforholdFormHelpers";
 import { aarsakToVirkningstidspunktMapper } from "../../../../common/helpers/virkningstidspunktHelpers";
-import {
-    medBegrunnelserFraCache,
-    useGetBehandlingV2,
-    useRefetchOnlyFFInfoFn,
-} from "../../../../common/hooks/useApiData";
+import { useGetBehandlingV2, useRefetchOnlyFFInfoFn } from "../../../../common/hooks/useApiData";
 import { useDebounce } from "../../../../common/hooks/useDebounce";
 import { useFieldMutationStatus } from "../../../../common/hooks/useFieldMutationStatus";
 import { useFomTomDato } from "../../../../common/hooks/useFomTomDato";
