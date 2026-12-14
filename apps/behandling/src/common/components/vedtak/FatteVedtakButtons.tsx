@@ -175,6 +175,7 @@ export const FatteVedtakButtons = ({
                     disabled={isBeregningError || fatteVedtakFn.isSuccess || disabled || isMutating}
                     onClick={() => throttledSubmit()}
                     className="w-max"
+                    size="small"
                 >
                     {opprettesForsendelse
                         ? tekster.label.fatteVedtakOgSendForsendelseButton
