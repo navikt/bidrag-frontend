@@ -140,7 +140,7 @@ export const BeregningForholdsmessigFordeling = () => {
         forholdsmessigFordeling?.bidragEtterFordeling ?? sluttberegning.bruttoBidragJustertForEvneOg25Prosent ?? 0;
 
     // TODO: Og sjekk om det er siste periode
-    if (ffBehandling && periodeInneholderRevurderingsbarn && kanFatteVedtakForRevurderingsbarn) {
+    if (ffBehandling && periodeInneholderRevurderingsbarn) {
         return (
             <VStack gap="space-6">
                 <Box
@@ -162,27 +162,25 @@ export const BeregningForholdsmessigFordeling = () => {
                     </VStack>
                 </Box>
 
-                {kanFatteVedtakForRevurderingsbarn && (
-                    <Box
-                        background="neutral-soft"
-                        borderColor="neutral-subtle"
-                        borderWidth="1"
-                        borderRadius="4"
-                        padding="space-4"
-                    >
-                        <VStack gap="space-4">
-                            <Heading level="3" size="xsmall">
-                                {kanFatteVedtakForRevurderingsbarn
-                                    ? "Beregning for søknadsbarn og revurderingsbarn"
-                                    : "Beregning for søknadsbarn"}
-                            </Heading>
-                            <BodyShort size="small">
-                                {`Foreløpig bidrag for søknadsbarn er ${formatterBeløpForBeregning(foreløpigBidragSøknadsbarn)}.`}
-                            </BodyShort>
-                            <BeregningForholdsmessigFordelingSøknadsbarn />
-                        </VStack>
-                    </Box>
-                )}
+                <Box
+                    background="neutral-soft"
+                    borderColor="neutral-subtle"
+                    borderWidth="1"
+                    borderRadius="4"
+                    padding="space-4"
+                >
+                    <VStack gap="space-4">
+                        <Heading level="3" size="xsmall">
+                            {kanFatteVedtakForRevurderingsbarn
+                                ? "Beregning for søknadsbarn og revurderingsbarn"
+                                : "Beregning for søknadsbarn"}
+                        </Heading>
+                        <BodyShort size="small">
+                            {`Foreløpig bidrag for søknadsbarn er ${formatterBeløpForBeregning(foreløpigBidragSøknadsbarn)}.`}
+                        </BodyShort>
+                        <BeregningForholdsmessigFordelingSøknadsbarn />
+                    </VStack>
+                </Box>
             </VStack>
         );
     } else if (periodeInneholderRevurderingsbarn && forholdsmessigFordeling.beregningFordelingAvBidragSjekkEvnesprekk) {
