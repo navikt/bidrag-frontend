@@ -46,8 +46,8 @@ export default function SaksrolleVelger({ navn, alder, sakstype, rolle, readOnly
 }
 
 const skjemaPartRoller: SaksrolleAlternativ[] = [
-    { label: "Bidragspliktig", value: "bidragspliktig" },
     { label: "Bidragsmottaker", value: "bidragsmottaker" },
+    { label: "Bidragspliktig", value: "bidragspliktig" },
     { label: "Barn over 18 år", value: "barn_over_18" },
     { label: "Barn under 18 år", value: "barn_under_18" },
 ];

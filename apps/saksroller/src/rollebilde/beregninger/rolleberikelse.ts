@@ -42,6 +42,7 @@ function berikBarnRolle(
         reellMottager: rolle.reellMottager ?? undefined,
         reellMottaker: rolle.reellMottaker?.ident,
         reellMottakerType: utledReellMottakerType(rolle),
+        reellMottakerErVerge: rolle.reellMottaker?.verge ?? false,
         alder: alder ?? undefined,
         erMyndig: (alder ?? 0) >= MYNDYG_BARN_ALDER,
     } as BarnRolle;
@@ -50,7 +51,8 @@ function berikBarnRolle(
 function utledReellMottakerType(rolle: RolleDto): BarnRolle["reellMottakerType"] {
     const reellMottakerIdent = rolle.reellMottaker?.ident?.trim();
     if (!reellMottakerIdent) return undefined;
-    return rolle.fodselsnummer === reellMottakerIdent ? "barnet_selv" : "samhandler";
+    if (rolle.fodselsnummer === reellMottakerIdent) return "barnet_selv";
+    return rolle.reellMottaker?.verge ? "person" : "annen";
 }
 
 function fellesRollefelter(rolle: RolleDto, personInfo: PersonDto | undefined) {

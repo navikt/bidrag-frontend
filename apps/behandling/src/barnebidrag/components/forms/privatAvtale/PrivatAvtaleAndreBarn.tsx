@@ -7,7 +7,7 @@ import {
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { dateOrNull, PersonNavnIdent } from "@bidrag/common";
 import { PlusIcon } from "@navikt/aksel-icons";
-import { Alert, BodyShort, Box, Button, HStack, Label, Loader, VStack } from "@navikt/ds-react";
+import { Alert, BodyShort, Box, Button, HStack, Label, Loader, Tag, VStack } from "@navikt/ds-react";
 import { useFlag } from "@unleash/proxy-client-react";
 import { Suspense, useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
@@ -73,6 +73,7 @@ export const PrivatAvtaleAndreBarn = ({ initialValues }: { initialValues: Privat
             personident: item.gjelderBarn.ident,
             navn: item.gjelderBarn.navn,
             fødselsdato: item.gjelderBarn.fødselsdato,
+            gjelderUtland: item.gjelderUtland ?? false,
             stønadstype: sammeBarnFinnesMedStønadstype
                 ? (konverterMotsattStønadstype[item.gjelderBarn.stønadstype] ?? stønadstype)
                 : stønadstype,
@@ -86,7 +87,10 @@ export const PrivatAvtaleAndreBarn = ({ initialValues }: { initialValues: Privat
                 );
                 const itemsPrivatAvtale = itemBarn?.privatAvtale;
                 if (index !== undefined) {
-                    setValue(`andreBarn.${index}.privatAvtale`, createPrivatAvtaleInitialValues(itemsPrivatAvtale));
+                    setValue(
+                        `andreBarn.${index}.privatAvtale`,
+                        createPrivatAvtaleInitialValues(itemsPrivatAvtale, item.gjelderUtland),
+                    );
                 } else {
                     fieldArray.append({
                         ...item,
@@ -97,7 +101,7 @@ export const PrivatAvtaleAndreBarn = ({ initialValues }: { initialValues: Privat
                             kilde: Kilde.MANUELL,
                             stønadstype: item.gjelderBarn.stønadstype ?? payload.stønadstype,
                         },
-                        privatAvtale: createPrivatAvtaleInitialValues(itemsPrivatAvtale),
+                        privatAvtale: createPrivatAvtaleInitialValues(itemsPrivatAvtale, item.gjelderUtland),
                     });
                 }
                 refetchFFInfo();
@@ -244,7 +248,7 @@ function PrivatAvtaleAnnenBarnDetaljer({
             !motsattStønadstypeFinnesForSammeBarn && barnHarFylt18ÅrFørBeregnTilDato && item.privatAvtale?.avtaleId;
         return (
             <Box background="neutral-soft" padding="space-16">
-                <HStack gap="space-2" className="flex items-center">
+                <HStack gap="space-16" className="flex items-center">
                     <HStack className="flex gap-x-2">
                         <Label size="small">Tilhører sak: </Label>
                         <BodyShort size="small">
@@ -255,6 +259,11 @@ function PrivatAvtaleAnnenBarnDetaljer({
                         <Label size="small">Enhet: </Label>
                         <BodyShort size="small">{item.enhet}</BodyShort>
                     </HStack>
+                    {item.gjelderUtland && (
+                        <Tag variant="moderate" data-color="info" size="small">
+                            {text.label.utenlandsak}
+                        </Tag>
+                    )}
                     {kanOppretteMotsattStønadstype && (
                         <Button
                             type="button"
@@ -303,7 +312,7 @@ function PrivatAvtaleAnnenBarnDetaljer({
                             <FormControlledSwitch
                                 name={`andreBarn.${barnIndex}.privatAvtale.gjelderUtland`}
                                 legend={text.label.utlandsbidrag}
-                                readOnly={lesemodus || !item.privatAvtale}
+                                readOnly={lesemodus || !item.privatAvtale || item.gjelderUtland}
                                 onChange={onToggleUtelandsBidrag}
                                 loading={updatePrivatAvtaleQuery.mutation.isPending}
                             />

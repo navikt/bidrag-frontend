@@ -1,8 +1,6 @@
 name: Bygg og test på branch
 on:
   pull_request:
-  push:
-    branches-ignore: [ main ]
 
 jobs:
   build:

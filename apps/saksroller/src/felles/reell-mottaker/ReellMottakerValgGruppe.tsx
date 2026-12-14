@@ -1,143 +1,215 @@
-import { Box, LocalAlert, Radio, RadioGroup, VStack } from "@navikt/ds-react";
+import { TrashIcon } from "@navikt/aksel-icons";
+import { Button, InlineMessage, Select, Switch, VStack } from "@navikt/ds-react";
 
 import { useState } from "react";
+import type { Mottakertype } from "../../api/samhandler.api";
 import FunnetPersonInfo from "../person/FunnetPersonInfo.tsx";
 import ReellMottakerSøk from "./ReellMottakerSøk.tsx";
+import { erAnnenReellMottaker, erPersonSomReellMottaker, kanBekrefteReellMottaker } from "./reell-mottaker-regler.ts";
 
 export type ReellMottakerValg = {
-    type?: "barnet_selv" | "samhandler";
+    type?: "barnet_selv" | "annen" | "person" | "samhandler";
     ident?: string;
     navn?: string;
+    mottakertype?: Mottakertype;
+    verge?: boolean;
 };
 
 export type ReellMottakerValgregel = "valgfri" | "påkrevd" | "kun-samhandler";
 
-type Samhandler = { ident: string; navn: string };
-
-function somSamhandler(valg: ReellMottakerValg): Samhandler | null {
-    return valg.type === "samhandler" && valg.ident && valg.navn ? { ident: valg.ident, navn: valg.navn } : null;
-}
-
-/** Husker sist valgte samhandler, slik at den kan velges igjen etter bytte til et annet alternativ. */
-export function useLagretSamhandler(startvalg: ReellMottakerValg) {
-    const [lagretSamhandler, setLagretSamhandler] = useState(() => somSamhandler(startvalg));
-
-    const huskSamhandler = (forrige: ReellMottakerValg, nytt: ReellMottakerValg) => {
-        const samhandler = somSamhandler(nytt) ?? (nytt.type !== "samhandler" ? somSamhandler(forrige) : null);
-        if (samhandler) setLagretSamhandler(samhandler);
-    };
-
-    return { lagretSamhandler, huskSamhandler };
-}
-
 const KUN_SAMHANDLER_MELDING =
-    "Barnet selv kan ikke velges som reell mottaker i oppfostringsbidrag. Velg samhandler (kommune).";
+    "Barnet selv kan ikke velges som reell mottaker i oppfostringsbidrag. Velg en registrert samhandler.";
 
 type Props = {
     barnNavn: string;
     barnIdent: string;
     valg: ReellMottakerValg;
-    lagretSamhandler: Samhandler | null;
     onValg: (valg: ReellMottakerValg) => void;
     regel: ReellMottakerValgregel;
     feil?: string;
+    disabled?: boolean;
 };
 
 export default function ReellMottakerValgGruppe({
     barnNavn,
     barnIdent,
     valg,
-    lagretSamhandler,
     onValg,
     regel,
     feil,
+    disabled = false,
 }: Props) {
     const påkrevd = regel !== "valgfri";
     const kunSamhandlerSomReellMottaker = regel === "kun-samhandler";
     const [error, setError] = useState<string>();
+    const [validering, setValidering] = useState<string>();
 
-    const handleRadioChange = (value: string) => {
+    const handleValgChange = (value: string) => {
+        if (value === (valg.type ?? "ingen")) return;
         setError(undefined);
-        onValg(valgForRadio(value, { ident: barnIdent, navn: barnNavn }, lagretSamhandler));
+        setValidering(undefined);
+        onValg(valgForMottaker(value, { ident: barnIdent, navn: barnNavn }));
+    };
+
+    const handleVelgReellMottaker = (ident: string, navn?: string, mottakertype?: Mottakertype) => {
+        setError(undefined);
+        setValidering(undefined);
+        if (erGjenvalg(valg, ident, mottakertype)) {
+            const oppdatert = medFunnetMottakertype(valg, navn, mottakertype);
+            if (oppdatert) onValg(oppdatert);
+            return;
+        }
+        const valgt = nyttMottakervalg(ident, navn, mottakertype, { ident: barnIdent, navn: barnNavn });
+        const samhandlerfeil = kunSamhandlerSomReellMottaker ? finnSamhandlerfeil(valgt) : undefined;
+        setValidering(samhandlerfeil);
+        onValg(samhandlerfeil ? { type: "samhandler" } : valgt);
     };
 
     return (
         <VStack gap="space-24">
-            <RadioGroup
+            <Select
                 size="small"
-                legend="Hvem er reell mottaker?"
-                value={valg.type || "ingen"}
-                onChange={handleRadioChange}
+                label="Hvem er reell mottaker?"
+                value={selectverdi(valg, disabled)}
+                onChange={(event) => handleValgChange(event.target.value)}
                 error={feil}
+                disabled={disabled}
             >
-                <VStack gap="space-0">
-                    <Radio value="ingen" disabled={påkrevd}>
-                        Bidragsmottaker
-                    </Radio>
-                    <Radio disabled={kunSamhandlerSomReellMottaker} value="barnet_selv">
-                        <span className="personnavn">{barnNavn}</span> (barnet selv)
-                    </Radio>
-                    <Radio value="samhandler">Annen person eller samhandler</Radio>
-                </VStack>
-            </RadioGroup>
+                {disabled && <option value="" disabled />}
+                <option value="ingen" disabled={påkrevd}>
+                    Bidragsmottaker
+                </option>
+                <option disabled={kunSamhandlerSomReellMottaker} value="barnet_selv" className="personnavn">
+                    {barnNavn} (barnet selv)
+                </option>
+                <option value="annen">
+                    {kunSamhandlerSomReellMottaker ? "Samhandler" : "Annen person eller samhandler"}
+                </option>
+            </Select>
 
-            {kunSamhandlerSomReellMottaker && (
-                <LocalAlert status="warning" size="small">
-                    <LocalAlert.Content>{KUN_SAMHANDLER_MELDING}</LocalAlert.Content>
-                </LocalAlert>
+            {validering && (
+                <InlineMessage status="error" size="small">
+                    {validering}
+                </InlineMessage>
             )}
 
-            {valg.type === "samhandler" && (
+            {erAnnenReellMottaker(valg.type) && (
                 <SamhandlerValg
                     valg={valg}
-                    lagretSamhandlerIdent={lagretSamhandler?.ident}
                     skjulValgt={Boolean(feil || error)}
-                    onVelg={(ident, navn) => {
+                    onVelg={handleVelgReellMottaker}
+                    onFjern={() => {
                         setError(undefined);
-                        onValg({ type: "samhandler", ident, navn });
+                        setValidering(undefined);
+                        onValg({ type: kunSamhandlerSomReellMottaker ? "samhandler" : "person" });
                     }}
                     onError={setError}
                 />
             )}
+
+            <VergeValg barnNavn={barnNavn} valg={valg} disabled={disabled} onValg={onValg} />
         </VStack>
     );
 }
 
-function valgForRadio(
-    value: string,
-    barn: { ident: string; navn: string },
-    lagretSamhandler: { ident: string; navn: string } | null,
-): ReellMottakerValg {
+function valgForMottaker(value: string, barn: { ident: string; navn: string }): ReellMottakerValg {
     if (value === "ingen") return {};
-    if (value === "barnet_selv") return { type: "barnet_selv", ...barn };
-    return { type: "samhandler", ident: lagretSamhandler?.ident, navn: lagretSamhandler?.navn };
+    if (value === "barnet_selv") return { type: "barnet_selv", ...barn, mottakertype: "PERSON" };
+    return { type: "samhandler" };
+}
+
+function erGjenvalg(valg: ReellMottakerValg, ident: string, mottakertype: Mottakertype | undefined): boolean {
+    return (
+        erAnnenReellMottaker(valg.type) &&
+        valg.ident === ident &&
+        (valg.mottakertype === undefined || valg.mottakertype === mottakertype)
+    );
+}
+
+function medFunnetMottakertype(
+    valg: ReellMottakerValg,
+    navn: string | undefined,
+    mottakertype: Mottakertype | undefined,
+): ReellMottakerValg | undefined {
+    if (valg.mottakertype !== undefined || mottakertype === undefined) return undefined;
+    return { ...valg, type: typeFraMottakertype(mottakertype), navn: navn ?? valg.navn, mottakertype };
+}
+
+function nyttMottakervalg(
+    ident: string,
+    navn: string | undefined,
+    mottakertype: Mottakertype | undefined,
+    barn: { ident: string; navn: string },
+): ReellMottakerValg {
+    if (ident === barn.ident) return { type: "barnet_selv", ident, navn: barn.navn, mottakertype: "PERSON" };
+    return { type: typeFraMottakertype(mottakertype), ident, navn, mottakertype };
+}
+
+function typeFraMottakertype(mottakertype: Mottakertype | undefined): ReellMottakerValg["type"] {
+    if (mottakertype === "PERSON") return "person";
+    if (mottakertype === "SAMHANDLER") return "samhandler";
+    return undefined;
+}
+
+function finnSamhandlerfeil(valgt: ReellMottakerValg): string | undefined {
+    if (kanBekrefteReellMottaker(valgt, "kun-samhandler")) return undefined;
+    if (valgt.type === "barnet_selv") return KUN_SAMHANDLER_MELDING;
+    return valgt.mottakertype === "PERSON"
+        ? "Velg mottakeren med samhandler-ID, ikke personident."
+        : "Søketreffet mangler mottakertype. Søk opp en registrert samhandler på nytt.";
+}
+
+function selectverdi(valg: ReellMottakerValg, disabled: boolean): string {
+    if (disabled) return "";
+    if (valg.type === "barnet_selv") return "barnet_selv";
+    return valg.type ? "annen" : "ingen";
 }
 
 function SamhandlerValg({
     valg,
-    lagretSamhandlerIdent,
     skjulValgt,
     onVelg,
+    onFjern,
     onError,
 }: {
     valg: ReellMottakerValg;
-    lagretSamhandlerIdent?: string;
     skjulValgt: boolean;
-    onVelg: (ident: string, navn?: string) => void;
+    onVelg: (ident: string, navn?: string, mottakertype?: Mottakertype) => void;
+    onFjern: () => void;
     onError: (feil: string) => void;
 }) {
     return (
         <>
-            <ReellMottakerSøk
-                valgtSamhandlerId={valg.ident ?? lagretSamhandlerIdent}
-                onVelg={onVelg}
-                onError={onError}
-            />
+            <ReellMottakerSøk valgtSamhandlerId={valg.ident} onVelg={onVelg} onError={onError} />
             {!skjulValgt && valg.navn && valg.ident && (
-                <Box borderWidth="2" borderRadius="12">
-                    <FunnetPersonInfo navn={valg.navn} ident={valg.ident} />
-                </Box>
+                <FunnetPersonInfo
+                    navn={valg.navn}
+                    ident={valg.ident}
+                    handlinger={
+                        <Button
+                            type="button"
+                            size="small"
+                            variant="tertiary"
+                            icon={<TrashIcon aria-hidden />}
+                            aria-label="Fjern reell mottaker"
+                            onClick={onFjern}
+                        />
+                    }
+                />
             )}
         </>
+    );
+}
+
+function VergeValg({ barnNavn, valg, disabled, onValg }: Pick<Props, "barnNavn" | "valg" | "disabled" | "onValg">) {
+    if (disabled || !erPersonSomReellMottaker(valg)) return null;
+    return (
+        <Switch
+            size="small"
+            checked={valg.verge ?? false}
+            onChange={(event) => onValg({ ...valg, verge: event.target.checked })}
+        >
+            Reell mottaker er verge for <span className="personnavn">{barnNavn}</span>
+        </Switch>
     );
 }

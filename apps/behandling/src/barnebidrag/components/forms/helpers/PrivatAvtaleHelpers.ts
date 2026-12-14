@@ -1,5 +1,4 @@
 import type {
-    PrivatAvtaleAndreBarnDtoV2,
     PrivatAvtaleBarnDtoV2,
     PrivatAvtaleDtoV3,
     PrivatAvtalePeriodeDto,
@@ -44,7 +43,10 @@ export const createInitialValues = (privatAvtale: PrivatAvtaleDtoV3): PrivatAvta
             saksnummer: rolle.saksnummer,
             enhet: rolle.enhet,
             lagtTilManuelt: true,
-            privatAvtale: rolle.privatAvtale ? createPrivatAvtaleInitialValues(rolle.privatAvtale) : null,
+            gjelderUtland: rolle.erSakskategoriUtland,
+            privatAvtale: rolle.privatAvtale
+                ? createPrivatAvtaleInitialValues(rolle.privatAvtale, rolle.erSakskategoriUtland)
+                : null,
         };
     });
     return {
@@ -62,13 +64,16 @@ export const transformPrivatAvtalePeriode = (periode: PrivatAvtalePeriodeDto): P
     valutakode: periode.valutakode ?? "",
 });
 
-export const createPrivatAvtaleInitialValues = (privatAvtale: PrivatAvtaleBarnDtoV2): PrivatAvtaleFormValuesPerBarn => {
+export const createPrivatAvtaleInitialValues = (
+    privatAvtale: PrivatAvtaleBarnDtoV2,
+    erSakskategoriUtland = false,
+): PrivatAvtaleFormValuesPerBarn => {
     return {
         avtaleId: privatAvtale.id,
         skalIndeksreguleres: privatAvtale.skalIndeksreguleres,
         avtaleDato: privatAvtale.avtaleDato ?? null,
         avtaleType: privatAvtale.avtaleType ?? "",
-        gjelderUtland: !!privatAvtale?.gjelderUtland,
+        gjelderUtland: erSakskategoriUtland || privatAvtale.gjelderUtland,
         perioder: privatAvtale.perioder.map(transformPrivatAvtalePeriode),
     };
 };
@@ -76,7 +81,12 @@ export const createPrivatAvtaleInitialValues = (privatAvtale: PrivatAvtaleBarnDt
 export const sjekkSammeBarnFinnesMedStønadstype = (
     gjelderBarn: string,
     stønadstype: Stonadstype,
-    barn: PrivatAvtaleAndreBarnDtoV2[],
+    barn: {
+        gjelderBarn: {
+            ident?: string | null;
+            stønadstype?: Stonadstype | null;
+        };
+    }[],
 ) => {
     return barn.some(
         (barn) =>

@@ -1,8 +1,8 @@
 import { InlineMessage, VStack } from "@navikt/ds-react";
+import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import EnhetInfoAlert from "./EnhetInfoAlert";
 import KanIkkeOppretteSakAlert from "./KanIkkeOppretteSakAlert";
-import type { OppsummeringParter } from "./Oppsummering";
 import SubmitButtons from "./SubmitButtons";
 
 export interface EnhetOgSubmitSectionProps {
@@ -16,7 +16,6 @@ export interface EnhetOgSubmitSectionProps {
     saksnummer: string | null;
     harEksisterendeSak?: boolean;
     manglerTilgangUtenBm?: boolean;
-    oppsummering?: OppsummeringParter;
 }
 
 /**
@@ -36,15 +35,16 @@ export default function EnhetOgSubmitSection({
     manglerTilgangUtenBm = false,
 }: EnhetOgSubmitSectionProps) {
     const eierfogd = useOpprettSakStart().inngang?.eierfogd;
+    const { visBareFeil } = useInnsendingsvisning();
     const avvikerFraEierfogd = !isLoadingEnhet && !!enhet && !!eierfogd && enhet !== eierfogd;
 
     return (
         <VStack gap="space-12">
-            {manglerTilgangUtenBm && <KanIkkeOppretteSakAlert />}
-            <EnhetInfoAlert enhet={enhet} enhetNavn={enhetNavn} isLoading={isLoadingEnhet} error={enhetError} />
-            {avvikerFraEierfogd && (
+            {!visBareFeil && manglerTilgangUtenBm && <KanIkkeOppretteSakAlert />}
+            {!visBareFeil && <EnhetInfoAlert isLoading={isLoadingEnhet} error={enhetError} />}
+            {!visBareFeil && avvikerFraEierfogd && (
                 <InlineMessage status="warning" size="small">
-                    Arbeidsfordelingen gir en annen enhet enn {eierfogd}. Saken sendes til enheten over.
+                    Arbeidsfordelingen gir en annen enhet enn {eierfogd}. Saken sendes til {enhetNavn} ({enhet}).
                 </InlineMessage>
             )}
 

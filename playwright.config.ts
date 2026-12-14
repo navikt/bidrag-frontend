@@ -7,6 +7,7 @@ const galleryProjectUse = {
     ...devices["Desktop Chrome"],
     baseURL: galleryUrl,
     serviceWorkers: "block" as const,
+    reducedMotion: "reduce" as const,
     reuseContext: true,
     trace: "retain-on-failure" as const,
 };
