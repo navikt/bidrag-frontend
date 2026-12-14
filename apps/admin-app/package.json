@@ -15,7 +15,7 @@
         "@navikt/aksel-icons": "catalog:",
         "@navikt/ds-react": "catalog:",
         "axios": "catalog:",
-        "dompurify": "^3.4.17",
+        "dompurify": "^3.5.0",
         "echarts": "^6.1.0",
         "mermaid": "^11.17.0",
         "quill": "^2.0.3",
