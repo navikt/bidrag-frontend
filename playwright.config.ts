@@ -37,7 +37,7 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: "pnpm exec vite --config playwright/vite.config.ts",
+        command: `"${process.execPath}" node_modules/vite/bin/vite.js --config playwright/vite.config.ts`,
         url: galleryUrl,
         reuseExistingServer: !process.env.CI,
     },

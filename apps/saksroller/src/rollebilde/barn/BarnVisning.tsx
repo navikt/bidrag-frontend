@@ -41,6 +41,7 @@ export default function BarnVisning({
         visReellMottaker,
         harReellMottaker,
         reellMottakerInfo,
+        mottakernavnAdvarsel,
         handleFjernBarn,
         handleÅpneReellMottaker,
         handleLukkReellMottaker,
@@ -77,6 +78,7 @@ export default function BarnVisning({
                             <ReellMottakerRad
                                 harReellMottaker={harReellMottaker}
                                 reellMottakerInfo={reellMottakerInfo}
+                                mottakernavnAdvarsel={mottakernavnAdvarsel}
                                 onEndre={handleÅpneReellMottaker}
                                 onLeggTil={handleÅpneReellMottaker}
                             />

@@ -38,6 +38,21 @@ const oppfostringsbidragPersoner = {
     [barnMedUkjentReellMottaker.ident]: barnMedUkjentReellMottaker,
     [eldreReellMottaker.ident]: eldreReellMottaker,
 };
+
+async function mockAvvistMottakeroppslag(page: import("@playwright/test").Page, status: number) {
+    await mockSaksrollerApi(page, {
+        sak: lagOppfostringsbidragSak(),
+        personOverrides: oppfostringsbidragPersoner,
+    });
+    const oppslag: string[] = [];
+    await page.route(/\/proxy\/bidrag-person\/informasjon\/?$/, (route) => {
+        if (route.request().postDataJSON().ident !== eldreReellMottaker.ident) return route.fallback();
+        oppslag.push(route.request().url());
+        return route.fulfill({ status, json: {} });
+    });
+    return oppslag;
+}
+
 async function leggTilNyttBarn(component: import("@playwright/test").Locator) {
     await component.getByRole("button", { name: "Legg til nytt barn" }).click();
     const søk = component.getByRole("searchbox", { name: "Søk etter barn" });
@@ -247,6 +262,141 @@ test.describe("SaksrollerVisning", () => {
                     }),
                 ]),
             );
+    });
+
+    test("viser navnet på reell mottaker når saken hentes på nytt etter lagring", async ({ mount, page }) => {
+        const mottaker = { ident: genererFnr(), visningsnavn: "Test Valgt Mottaker", fødselsdato: "1985-01-01" };
+        const reellMottaker = { ident: mottaker.ident, verge: false };
+        const foreldre = [
+            lagRolle({ fodselsnummer: testpersoner.bidragsmottaker.ident, type: "BM", rolleType: "BM" }),
+            lagRolle({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP", rolleType: "BP" }),
+        ];
+        const barn = lagRolle({ fodselsnummer: testpersoner.barn.ident, type: "BA", rolleType: "BA" });
+        const sak = lagSak({ roller: [...foreldre, barn] });
+        const { requests } = await mockSaksrollerApi(page, {
+            sak,
+            personOverrides: { [mottaker.ident]: mottaker },
+        });
+        const component = await mount(STORY);
+
+        await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
+        const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+        await søk.fill(mottaker.ident);
+        await søk.press("Enter");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await expect(component.getByText(mottaker.visningsnavn, { exact: true }).first()).toBeVisible();
+
+        const saksUrl = (url: URL) => url.pathname.endsWith(`/proxy/bidrag-sak/bidrag-sak/sak/${sak.saksnummer}`);
+        await page.route(saksUrl, (route) =>
+            route.fulfill({
+                json: {
+                    ...sak,
+                    roller: [...foreldre, { ...barn, reellMottaker }],
+                },
+            }),
+        );
+        const hentLagretSak = page.waitForResponse((response) => response.ok() && saksUrl(new URL(response.url())));
+        await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+        await hentLagretSak;
+        await expect(component.getByText("Saken ble oppdatert")).toBeVisible();
+        expect(requests.update?.roller).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    fodselsnummer: testpersoner.barn.ident,
+                    reellMottaker,
+                }),
+            ]),
+        );
+        await expect(component.getByRole("heading", { name: "Oppsummering av endringer" })).toHaveCount(0);
+        await expect(component.getByRole("button", { name: "Endre reell mottaker" })).toBeVisible();
+        await expect(component.getByText(mottaker.visningsnavn, { exact: true })).toBeVisible();
+    });
+
+    test("bryter lange mottakernavn uten å dekke redigeringsknappen på et smalt kort", async ({ mount, page }) => {
+        await page.setViewportSize({ width: 480, height: 900 });
+        const mottaker = {
+            ...eldreReellMottaker,
+            visningsnavn: `Test ${"Langtnavn".repeat(12)}`,
+        };
+        await mockSaksrollerApi(page, {
+            sak: lagOppfostringsbidragSak(),
+            personOverrides: { ...oppfostringsbidragPersoner, [mottaker.ident]: mottaker },
+        });
+        const component = await mount(STORY);
+
+        const navn = component.getByText(mottaker.visningsnavn, { exact: true });
+        const rediger = component.getByRole("button", { name: "Endre reell mottaker" });
+        await expect(navn).toBeInViewport();
+        await expect(rediger).toBeInViewport();
+        await expect(component.getByText(mottaker.ident, { exact: true })).toBeVisible();
+        const linjer = await navn.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return Array.from(range.getClientRects(), (rect) => rect.right);
+        });
+        const redigerVenstre = await rediger.evaluate((element) => element.getBoundingClientRect().left);
+        expect(linjer.length).toBeGreaterThan(1);
+        expect(Math.max(...linjer)).toBeLessThanOrEqual(redigerVenstre);
+    });
+
+    test("viser fødselsnummer og advarsel ved teknisk feil i personoppslaget", async ({ mount, page }) => {
+        await page.setViewportSize({ width: 480, height: 900 });
+        const oppslag = await mockAvvistMottakeroppslag(page, 500);
+        const tilgangsoppslag: string[] = [];
+        await page.route(/\/proxy\/bidrag-tilgangskontroll\/v2\/api\/tilgang\/person$/, (route) => {
+            tilgangsoppslag.push(route.request().url());
+            return route.fulfill({ json: { harTilgang: true } });
+        });
+        const component = await mount(STORY);
+
+        const rediger = component.getByRole("button", { name: "Endre reell mottaker" });
+        const advarsel = component.getByRole("status").filter({ hasText: "Personoppslag feilet" });
+        const ident = component.getByText(eldreReellMottaker.ident, { exact: true });
+        const identRad = ident.locator("xpath=../..");
+        const modia = identRad.getByRole("link", { name: "Åpne personen i Modia" });
+        await expect(ident).toBeVisible();
+        await expect(identRad.getByRole("button", { name: "Kopier" })).toBeVisible();
+        await expect(modia).toHaveAttribute("href", `/modia/person?sokFnr=${eldreReellMottaker.ident}`);
+        await expect(rediger).toBeInViewport();
+        await expect(advarsel).toBeInViewport();
+        const identBunn = await ident.evaluate((element) => element.getBoundingClientRect().bottom);
+        const modiaTopp = await modia.evaluate((element) => element.getBoundingClientRect().top);
+        expect(modiaTopp).toBeLessThan(identBunn);
+        const redigerVenstre = await rediger.evaluate((element) => element.getBoundingClientRect().left);
+        const identTopp = await ident.evaluate((element) => element.getBoundingClientRect().top);
+        const advarselRamme = await advarsel.evaluate((element) => {
+            const { right, bottom } = element.getBoundingClientRect();
+            return { right, bottom };
+        });
+        expect(advarselRamme.right).toBeLessThanOrEqual(redigerVenstre);
+        expect(advarselRamme.bottom).toBeLessThanOrEqual(identTopp);
+        expect(oppslag).toHaveLength(4);
+        expect(tilgangsoppslag).toHaveLength(0);
+    });
+
+    test("viser manglende tilgang til mottakernavn uten advarsel når personoppslaget svarer 403", async ({
+        mount,
+        page,
+    }) => {
+        const oppslag = await mockAvvistMottakeroppslag(page, 403);
+        const component = await mount(STORY);
+
+        await expect(component.getByText("Skjermet", { exact: true })).toBeVisible();
+        await expect(component.getByText(eldreReellMottaker.visningsnavn, { exact: true })).toHaveCount(0);
+        await expect(component.getByText(eldreReellMottaker.ident, { exact: true })).toHaveCount(0);
+        await expect(component.getByRole("status").filter({ hasText: "Personoppslag feilet" })).toHaveCount(0);
+        await expect(component.getByRole("button", { name: "Endre reell mottaker" })).toBeVisible();
+        expect(oppslag).toHaveLength(1);
+    });
+
+    test("prøver ikke personoppslaget på nytt ved 401", async ({ mount, page }) => {
+        const oppslag = await mockAvvistMottakeroppslag(page, 401);
+        const component = await mount(STORY);
+
+        await expect(component.getByText("Personoppslag feilet", { exact: true })).toBeVisible();
+        await expect(component.getByText(eldreReellMottaker.ident, { exact: true })).toHaveCount(0);
+        expect(oppslag).toHaveLength(1);
     });
 
     test("🔴 barnet søkt opp som samhandler blir barnet selv, uten verge", async ({ mount, page }) => {
