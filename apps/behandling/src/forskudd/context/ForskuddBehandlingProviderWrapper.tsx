@@ -73,14 +73,16 @@ function ForskuddBehandlingProviderWrapper({ children }: PropsWithChildren) {
         {
             step: ForskuddStepper.BOFORHOLD,
             visible: true,
-            interactive: harBoforholdsdata ||
-                !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
+            interactive:
+                harBoforholdsdata ||
+                (!behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR),
         },
         {
             step: ForskuddStepper.INNTEKT,
             visible: true,
-            interactive: harInntektsdata ||
-                !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
+            interactive:
+                harInntektsdata ||
+                (!behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR),
         },
         {
             step: ForskuddStepper.VEDTAK,
