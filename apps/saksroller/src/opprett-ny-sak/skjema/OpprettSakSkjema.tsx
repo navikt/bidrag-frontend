@@ -1,3 +1,4 @@
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { BodyLong, Box, Loader, VStack } from "@navikt/ds-react";
 import { type ComponentProps, Suspense } from "react";
 import { RedigeringsvisningProvider } from "../../felles/RedigeringsRamme";
@@ -26,9 +27,11 @@ export default function OpprettSakSkjema(props: Omit<ComponentProps<typeof Oppre
         <OpprettSakStartProvider {...props}>
             {oppretter && <OppretterSak />}
             <RedigeringsvisningProvider>
-                <Suspense fallback={<LasterSkeleton tekst="Laster data..." />}>
-                    <FlytKomponent />
-                </Suspense>
+                <IdentitetFeilgrense>
+                    <Suspense fallback={<LasterSkeleton tekst="Laster data..." />}>
+                        <FlytKomponent />
+                    </Suspense>
+                </IdentitetFeilgrense>
             </RedigeringsvisningProvider>
         </OpprettSakStartProvider>
     );

@@ -4,6 +4,7 @@ import {
     BestemKanalResponseDistribusjonskanalEnum,
 } from "@bidrag/api/BidragDokumentArkivApi";
 import type { HentDokumentValgRequest } from "@bidrag/api/BidragForsendelseApi";
+import { erSammePerson, useKanoniskPersonidentitet } from "@bidrag/common";
 import { type UseSuspenseQueryResult, useSuspenseQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useBidragDokumentApi, useBidragDokumentArkivApi, useBidragForsendelseApi } from "../api/api";
@@ -192,8 +193,10 @@ export const useHentJournalInngående = () => {
         .map((skjema) => skjema.kode)
         .filter((kode) => !kode.toLowerCase().startsWith("nave"));
     const journalposter = useHentJournal();
+    // Journalposten kan være lagret på en tidligere ident for samme person.
+    const gjelderIdentitet = useKanoniskPersonidentitet(forsendelse.gjelderIdent);
     return journalposter.data
-        .filter((jp) => jp.gjelderAktor?.ident === forsendelse.gjelderIdent)
+        .filter((jp) => erSammePerson(gjelderIdentitet, jp.gjelderAktor?.ident))
         .filter((jp) => jp.dokumentType === "I")
         .filter((jp) => jp.dokumenter.some((d) => skjemaIder.includes(d.dokumentmalId)));
 };

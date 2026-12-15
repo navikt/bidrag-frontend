@@ -1,11 +1,17 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
+import { eksaktSammePerson, type SammePerson } from "../../felles/person/useSammePerson";
 import { erSammeForelder } from "../../felles/saksregler";
 import type { Rolle } from "../../felles/sakvisning-schema";
 
 type RolleIdent = { type: string; fodselsnummer?: string | null };
 
-export function erNyForeldrerolle(roller: RolleIdent[], type: "BP" | "BM", ident: string): boolean {
-    return !!ident && !roller.some((rolle) => rolle.type === type && rolle.fodselsnummer === ident);
+export function erNyForeldrerolle(
+    roller: RolleIdent[],
+    type: "BP" | "BM",
+    ident: string,
+    sammePerson: SammePerson = eksaktSammePerson,
+): boolean {
+    return !!ident && !roller.some((rolle) => rolle.type === type && sammePerson(rolle.fodselsnummer, ident));
 }
 
 export function fjernForeldrerolle<T extends RolleIdent>(

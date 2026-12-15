@@ -1,9 +1,7 @@
 import type { JournalpostDto } from "@bidrag/api/BidragDokumentApi";
 import { DokumentStatusDto, JournalpostStatus } from "@bidrag/api/BidragDokumentApi";
-import { BidragCommonsProviderMock } from "@bidrag/common/playwright/testing/BidragCommonsProviderMock.tsx";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { StoryRamme } from "@bidrag/common/playwright/testing/StoryRamme.tsx";
 import { DokumentTre } from "./DokumentTre";
 import { useDokumentState } from "./hooks/useDokumentState";
 
@@ -60,18 +58,8 @@ function ListeMedValg() {
     );
 }
 
-export const ListeMedVedlegg = () => {
-    const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
-    });
-
-    return (
-        <MemoryRouter>
-            <QueryClientProvider client={queryClient}>
-                <BidragCommonsProviderMock>
-                    <ListeMedValg />
-                </BidragCommonsProviderMock>
-            </QueryClientProvider>
-        </MemoryRouter>
-    );
-};
+export const ListeMedVedlegg = () => (
+    <StoryRamme>
+        <ListeMedValg />
+    </StoryRamme>
+);

@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useSammePerson } from "../../felles/person/useSammePerson.ts";
 import { useRelasjonsregler } from "../../felles/relasjon/useRelasjonsregler.ts";
 import { type Sakstype, sakstypeForArbeidsfordeling } from "../../felles/saksregler.ts";
 import { finnRolleadvarsler, lagSakRedigeringSchema, type SakRedigeringData } from "../../felles/sakvisning-schema.ts";
@@ -80,9 +81,10 @@ export function useSaksrollerVisning(saksnummer: string) {
         muligeBarnPerMotpart,
     });
 
-    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => r.fodselsnummer === fnr);
+    const sammePerson = useSammePerson(sak.roller.map((r) => r.fodselsnummer));
+    const funnetPersonISak = (fnr: string) => sak.roller.some((r) => sammePerson(r.fodselsnummer, fnr));
     const erNyPerson = (fnr: string | undefined, type: "BP" | "BM") =>
-        fnr ? erNyForeldrerolle(sak.roller, type, fnr) : undefined;
+        fnr ? erNyForeldrerolle(sak.roller, type, fnr, sammePerson) : undefined;
     const harNyForelder = [
         { forelder: bp, type: "BP" as const },
         { forelder: bm, type: "BM" as const },

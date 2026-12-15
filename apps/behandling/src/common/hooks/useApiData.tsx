@@ -60,7 +60,14 @@ import {
 import type { VedtakNotatDto as NotatPayload } from "@bidrag/api/BidragDokumentProduksjonApi";
 import type { VedtakDto } from "@bidrag/api/BidragVedtakApi";
 import type { ForelderBarnRelasjon, PersonDto } from "@bidrag/api/PersonApi";
-import { LoggerService, nullSafeNumber, numberAsString, RolleTypeFullName } from "@bidrag/common";
+import {
+    erSammePerson,
+    LoggerService,
+    nullSafeNumber,
+    numberAsString,
+    RolleTypeFullName,
+    useKanoniskPersonidentitet,
+} from "@bidrag/common";
 import { useMutation, useQuery, useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { useFlag } from "@unleash/proxy-client-react";
 import { AxiosError } from "axios";
@@ -568,11 +575,19 @@ export const useGetSakerForBp = (gjelderBarnIdent: string): Sak[] => {
     const { roller } = useGetBehandlingV2();
     const foreldre = useHentPersonForeldre(gjelderBarnIdent);
     const bpIdent = roller.find((r) => r.rolletype === Rolletype.BP)?.ident;
+    // Rollene i saken kan være lagret på en tidligere ident for samme person, så sammenligningene bruker alle identene.
+    const bpIdentitet = useKanoniskPersonidentitet(bpIdent);
     const motsattRolle = foreldre.data.find(
-        (relasjon) => relasjon.relatertPersonsIdent !== bpIdent,
+        (relasjon) => !erSammePerson(bpIdentitet, relasjon.relatertPersonsIdent),
     )?.relatertPersonsIdent;
+    const motsattRolleIdentitet = useKanoniskPersonidentitet(motsattRolle);
     const { data: response } = useSuspenseQuery<Sak[]>({
-        queryKey: QueryKeys.hentSakerForIdent(bpIdent, gjelderBarnIdent),
+        // Identene er med i nøkkelen, slik at et identbytte gir et nytt oppslag, selv om resultatet ellers caches for hele økten.
+        queryKey: [
+            ...QueryKeys.hentSakerForIdent(bpIdent, gjelderBarnIdent),
+            bpIdentitet?.gjeldende,
+            motsattRolleIdentitet?.gjeldende,
+        ],
         queryFn: async () => {
             try {
                 const saker = (await SAK_API.person.finnForFodselsnummer(JSON.stringify(bpIdent))).data;
@@ -580,20 +595,22 @@ export const useGetSakerForBp = (gjelderBarnIdent: string): Sak[] => {
                 return await Promise.all(
                     saker
                         .filter(
-                            (sak) => sak.roller.find((rolle) => rolle.fodselsnummer === bpIdent)?.type === Rolletype.BP,
+                            (sak) =>
+                                sak.roller.find((rolle) => erSammePerson(bpIdentitet, rolle.fodselsnummer))?.type ===
+                                Rolletype.BP,
                         )
                         .filter((sak) => {
                             return (
                                 motsattRolle === undefined ||
-                                sak.roller.some((rolle) => rolle.fodselsnummer === motsattRolle)
+                                sak.roller.some((rolle) => erSammePerson(motsattRolleIdentitet, rolle.fodselsnummer))
                             );
                         })
                         .map(async (sak) => {
                             const enhetInfo = await hentOrganisasjonDetaljer(sak.eierfogd);
-                            const bpRolle = sak.roller.find((rolle) => rolle.fodselsnummer === bpIdent);
+                            const bpRolle = sak.roller.find((rolle) => erSammePerson(bpIdentitet, rolle.fodselsnummer));
                             const motsattRolle = sak.roller
                                 .filter((r) => ![Rolletype.BA, Rolletype.FR, Rolletype.RM].includes(r.type))
-                                .find((rolle) => rolle.fodselsnummer !== bpIdent);
+                                .find((rolle) => !erSammePerson(bpIdentitet, rolle.fodselsnummer));
                             const motsattRolleInfo = await hentPersonDetaljer(motsattRolle.fodselsnummer);
                             return {
                                 ...sak,

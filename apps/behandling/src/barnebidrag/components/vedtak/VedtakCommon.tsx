@@ -308,20 +308,14 @@ export const ForholdsmessigFordelingVarsel = () => {
     }
     if (!bidragBeregningV2 || !bidragFlereBarn) return null;
 
-    const minstEnPeriodeHarSlåttUtTilFF = beregning?.resultat?.minstEnPeriodeHarSlåttUtTilFF;
+    const resultat = beregning?.resultat;
+    const perioderSlåttUtTilFF = resultat?.perioderSlåttUtTilFF;
+    const minstEnPeriodeHarSlåttUtTilFF = resultat?.minstEnPeriodeHarSlåttUtTilFF && !!perioderSlåttUtTilFF?.length;
+    if (!minstEnPeriodeHarSlåttUtTilFF) return null;
 
-    const enPeriodeHarSlåttUtTilFFPga25Prosent = beregning?.resultat?.perioderSlåttUtTilFF?.some(
+    const enPeriodeHarSlåttUtTilFFPga25Prosent = perioderSlåttUtTilFF.some(
         (b) => b.erEvneJustertNedTil25ProsentAvInntekt,
     );
-    const enPeriodeHarSlåttUtTilFFPgaRedusertEvne = beregning?.resultat?.perioderSlåttUtTilFF?.some(
-        (b) => !b.erEvneJustertNedTil25ProsentAvInntekt,
-    );
-    if (
-        !minstEnPeriodeHarSlåttUtTilFF ||
-        !(enPeriodeHarSlåttUtTilFFPga25Prosent || enPeriodeHarSlåttUtTilFFPgaRedusertEvne)
-    ) {
-        return null;
-    }
 
     return (
         <InfoCard data-color="info" size="small">

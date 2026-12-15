@@ -53,10 +53,9 @@ function ForskuddBehandlingProviderWrapper({ children }: PropsWithChildren) {
     }
     const harInntektsdata = !!behandling.inntekterV2?.some(
         (inntekt) =>
-            inntekt.inntekter.barnetillegg.length > 0 ||
+            inntekt.inntekter.barnetillegg.flatMap((ks) => ks.inntekter).length > 0 ||
             inntekt.inntekter.utvidetBarnetrygd.length > 0 ||
-            inntekt.inntekter.kontantstøtte.length > 0 ||
-            inntekt.inntekter.månedsinntekter.length > 0 ||
+            inntekt.inntekter.kontantstøtte.flatMap((ks) => ks.inntekter).length > 0 ||
             inntekt.inntekter.småbarnstillegg.length > 0 ||
             inntekt.inntekter.årsinntekter.length > 0,
     );
@@ -74,14 +73,16 @@ function ForskuddBehandlingProviderWrapper({ children }: PropsWithChildren) {
         {
             step: ForskuddStepper.BOFORHOLD,
             visible: true,
-            interactive: harBoforholdsdata ||
-                !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
+            interactive:
+                harBoforholdsdata ||
+                (!behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR),
         },
         {
             step: ForskuddStepper.INNTEKT,
             visible: true,
-            interactive: harInntektsdata ||
-                !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
+            interactive:
+                harInntektsdata ||
+                (!behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR),
         },
         {
             step: ForskuddStepper.VEDTAK,

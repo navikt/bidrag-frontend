@@ -27,4 +27,19 @@ describe("harUfullstendigRelasjon", () => {
     ])("$foreldre gir $forventet", ({ foreldre, forventet }) => {
         expect(harUfullstendigRelasjon(lagRelasjon(foreldre), bidragsmottaker, bidragspliktig)).toBe(forventet);
     });
+
+    it("finner forelder som er lagret i saken på en tidligere ident", () => {
+        const tidligereIdent = "51111111111";
+        const sammePerson = (lagret?: string | null, annen?: string | null) =>
+            lagret === annen || (lagret === tidligereIdent && annen === bidragsmottaker);
+
+        expect(
+            harUfullstendigRelasjon(
+                lagRelasjon([bidragsmottaker, bidragspliktig]),
+                tidligereIdent,
+                bidragspliktig,
+                sammePerson,
+            ),
+        ).toBe(false);
+    });
 });
