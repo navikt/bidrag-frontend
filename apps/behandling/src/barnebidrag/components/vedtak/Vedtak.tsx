@@ -4,7 +4,8 @@ import {
     type UgyldigBeregningDto,
     Vedtakstype,
 } from "@bidrag/api/BidragBehandlingApiV1";
-import { Alert, BodyShort, Heading, HStack, Skeleton, Table, VStack } from "@navikt/ds-react";
+import { InformationSquareIcon } from "@navikt/aksel-icons";
+import { BodyShort, Heading, HStack, InfoCard, LocalAlert, Skeleton, Table, VStack } from "@navikt/ds-react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -21,13 +22,13 @@ import { QueryKeys, useGetBehandlingV2, useGetBeregningBidrag } from "../../../c
 import { DateToDDMMYYYYString, dateOrNull, deductDays } from "../../../utils/date-utils";
 import { formatterBeløpForBeregning } from "../../../utils/number-utils";
 import { STEPS } from "../../constants/steps";
+import { BidragsevneOppsummering } from "./BidragsevneOppsummering";
 import { GebyrOppsummering } from "./GebyrOppsummering";
 import {
     ForholdsmessigFordelingVarsel,
     GammelVersjonAvBeregningVarsel,
     GrunnlagFraVedtakButton,
     NesteIndeksår,
-    SaksreskontroPåminnelseVarsel,
     VedtakProvider,
     VedtakResultatBarn,
     VedtakTableBody,
@@ -49,6 +50,10 @@ const Vedtak = () => {
     const beregning = useGetBeregningBidrag(false).data;
     const isBeregningError = queryClient.getQueryState(QueryKeys.beregnBarnebidrag(false))?.status === "error";
     const isFetching = useIsFetching({ queryKey: ["beregning_barnebidrag"] }) > 0;
+    const resultat = beregning?.resultat;
+    const visOppsummeringForRevurderingsbarn =
+        beregning?.resultat?.kanFatteVedtakForRevurderingsbarn ||
+        !!beregning?.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse;
     const [fatteVedtakRevurderingsbarn, setFatteVedtakRevurderingsbarn] = useState<FatteVedtakRevurderingsbarn>();
     const [erRevurderingsbarnOverstyringUgyldig, setErRevurderingsbarnOverstyringUgyldig] = useState(false);
 
@@ -71,7 +76,13 @@ const Vedtak = () => {
 
     return (
         <VedtakProvider className="grid gap-y-8  w-[1150px]">
-            {erVedtakFattet && !lesemodus && <Alert variant="warning">Vedtak er fattet for behandling</Alert>}
+            {erVedtakFattet && !lesemodus && (
+                <LocalAlert status="warning">
+                    <LocalAlert.Header>
+                        <LocalAlert.Title as="h2">Vedtak er fattet for behandling</LocalAlert.Title>
+                    </LocalAlert.Header>
+                </LocalAlert>
+            )}
             <div className="grid gap-y-2">
                 <Heading level="2" size="medium">
                     {text.title.vedtak}
@@ -91,20 +102,29 @@ const Vedtak = () => {
                 <VedtakUgyldigBeregning resultat={beregning?.resultat?.ugyldigBeregning} />
                 <VedtakResultat />
                 <GebyrOppsummering />
-                <SaksreskontroPåminnelseVarsel />
             </div>
+            <VStack gap="space-16" className="empty:hidden">
+                {!isFetching && !isBeregningError && !beregning?.feil && resultat && (
+                    <BidragsevneOppsummering
+                        resultatBarn={resultat.resultatBarn}
+                        minstEnPeriodeHarSlåttUtTilFF={resultat.minstEnPeriodeHarSlåttUtTilFF}
+                        vedtakstidspunkt={lesemodusBehandling?.fattetTidspunkt}
+                        visUtregning={visOppsummeringForRevurderingsbarn}
+                    />
+                )}
 
-            {kanViseFatteVedtakKnapp && !isFetching && (
-                <OverstyrFatteVedtakRevurderingSwitch
-                    onChange={setFatteVedtakRevurderingsbarn}
-                    onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
-                    kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
-                    skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
-                    manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
-                        beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
-                    }
-                />
-            )}
+                {kanViseFatteVedtakKnapp && !isFetching && (
+                    <OverstyrFatteVedtakRevurderingSwitch
+                        onChange={setFatteVedtakRevurderingsbarn}
+                        onValidationChange={setErRevurderingsbarnOverstyringUgyldig}
+                        kanFatteVedtakForRevurderingsbarn={beregning.resultat?.kanFatteVedtakForRevurderingsbarn}
+                        skalFatteVedtakForRevurderingsbarn={beregning.resultat?.skalFatteVedtakForRevurderingsbarn}
+                        manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse={
+                            beregning.resultat?.manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse
+                        }
+                    />
+                )}
+            </VStack>
             {kanViseFatteVedtakKnapp && (!lesemodus || erDelvedtakFattet) && (
                 <FatteVedtakButtons
                     isBeregningError={isBeregningError}
@@ -124,10 +144,12 @@ const Vedtak = () => {
 const VedtakUgyldigBeregning = ({ resultat }: { resultat?: UgyldigBeregningDto }) => {
     if (!resultat) return null;
     return (
-        <Alert variant="warning" size="small" className="mb-2">
-            <Heading size="xsmall">Kan ikke fatte vedtak</Heading>
-            <BodyShort size="small">{resultat.begrunnelse}</BodyShort>
-        </Alert>
+        <LocalAlert status="warning" size="small" className="mb-2">
+            <LocalAlert.Header>
+                <LocalAlert.Title as="h3">Kan ikke fatte vedtak</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>{resultat.begrunnelse}</LocalAlert.Content>
+        </LocalAlert>
     );
 };
 
@@ -230,30 +252,37 @@ const BeregningTabellBarn = ({
     }
     if (resultatBarn.erAvvisning && !resultatBarn.erAvvistRevurdering) {
         return (
-            <Alert variant="info">
-                <BodyShort size="small">
-                    Vedtaket er avslag på behandling og har derfor ingen perioder. Vedtaket vil ikke føre til noe
-                    endringer i regnskapet.
-                </BodyShort>
-            </Alert>
+            <InfoCard data-color="info">
+                <InfoCard.Message icon={<InformationSquareIcon aria-hidden />}>
+                    <BodyShort size="small">
+                        Vedtaket er avslag på behandling og har derfor ingen perioder. Vedtaket vil ikke føre til noe
+                        endringer i regnskapet.
+                    </BodyShort>
+                </InfoCard.Message>
+            </InfoCard>
         );
     } else if (resultatBarn.erAvvistRevurdering && resultatBarn.perioder.length === 0) {
         return (
-            <Alert variant="info">
-                <BodyShort size="small">
-                    Ingen perioder har slått ut til FF. Det vil derfor ikke fattes noe vedtak for revurderingsbarnet.
-                </BodyShort>
-            </Alert>
+            <InfoCard data-color="info">
+                <InfoCard.Message icon={<InformationSquareIcon aria-hidden />}>
+                    <BodyShort size="small">
+                        Ingen perioder har slått ut til FF. Det vil derfor ikke fattes noe vedtak for
+                        revurderingsbarnet.
+                    </BodyShort>
+                </InfoCard.Message>
+            </InfoCard>
         );
     }
     return (
         <>
             {bleManueltOverstyrtTilÅIkkeFatteVedtak && (
-                <Alert variant="info" className="mb-4">
-                    <BodyShort size="small">
-                        Det ble manuelt overstyrt til å ikke fatte vedtak for revurderingsbarnet.
-                    </BodyShort>
-                </Alert>
+                <InfoCard data-color="info" className="mb-4">
+                    <InfoCard.Message icon={<InformationSquareIcon aria-hidden />}>
+                        <BodyShort size="small">
+                            Det ble manuelt overstyrt til å ikke fatte vedtak for revurderingsbarnet.
+                        </BodyShort>
+                    </InfoCard.Message>
+                </InfoCard>
             )}
 
             <Table size="small">

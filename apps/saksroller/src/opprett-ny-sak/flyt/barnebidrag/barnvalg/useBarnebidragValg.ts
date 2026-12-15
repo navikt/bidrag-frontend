@@ -123,9 +123,11 @@ function beregnNyeValg(
     låstIdent: string | null,
     erOppfostringsbidrag: boolean,
 ) {
-    const beholdt = nåværende.filter((_, indeks) =>
-        erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
-    );
+    const beholdt = erOppfostringsbidrag
+        ? []
+        : nåværende.filter((_, indeks) =>
+              erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
+          );
     const tilpassedeRoller = foreldreEtterBarn(nåværendeRoller, identer, låstIdent);
     const nyeRoller = erOppfostringsbidrag
         ? nåværendeRoller.map((rolle, indeks) =>
@@ -144,6 +146,7 @@ export function useBarnebidragValg(
 ) {
     const form = skjema as UseFormReturn<BarnebidragSkjemaData>;
     const erOppfostringsbidrag = sakstype === "Oppfostringsbidrag";
+    const erBidrag = sakstype === "Barnebidrag";
     const { replace } = useFieldArray({ control: form.control, name: "valgteBarn" });
     const queryClient = useQueryClient();
     const { låstIdent, partISaken } = useOpprettSakStart();
@@ -246,7 +249,7 @@ export function useBarnebidragValg(
             tillegging,
             partISaken,
             låstIdent,
-            erOppfostringsbidrag,
+            erBidrag,
         });
         setValgsfeil(feil);
         return !feil;

@@ -11,9 +11,11 @@ import { ANNEN_FORELDER_FLAGG } from "../../../felles/relasjon/useRelasjonsregle
 export const ForelderMedBarn = ({
     person = testpersoner.bidragspliktig,
     relasjoner = barnkurver,
+    flagg,
 }: {
     person?: PersonDto;
     relasjoner?: MotpartBarnRelasjon[];
+    flagg?: string[];
 } = {}) => (
     <OpprettSakSkjemaStory
         scenario={{
@@ -22,6 +24,7 @@ export const ForelderMedBarn = ({
             rolle: "bidragspliktig",
             relasjoner,
         }}
+        flagg={flagg}
     />
 );
 

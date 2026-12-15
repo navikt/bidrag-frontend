@@ -51,7 +51,20 @@ function ForskuddBehandlingProviderWrapper({ children }: PropsWithChildren) {
             };
         }
     }
-
+    const harInntektsdata = !!behandling.inntekterV2?.some(
+        (inntekt) =>
+            inntekt.inntekter.barnetillegg.length > 0 ||
+            inntekt.inntekter.utvidetBarnetrygd.length > 0 ||
+            inntekt.inntekter.kontantstøtte.length > 0 ||
+            inntekt.inntekter.månedsinntekter.length > 0 ||
+            inntekt.inntekter.småbarnstillegg.length > 0 ||
+            inntekt.inntekter.årsinntekter.length > 0,
+    );
+    const harBoforholdsdata =
+        behandling.boforhold.husstandsmedlem.length > 0 ||
+        behandling.boforhold.andreVoksneIHusstanden.length > 0 ||
+        behandling.boforhold.sivilstand.length > 0 ||
+        behandling.boforhold.beregnetBoforhold.length > 0;
     const sideMenu = [
         {
             step: ForskuddStepper.VIRKNINGSTIDSPUNKT,
@@ -61,13 +74,13 @@ function ForskuddBehandlingProviderWrapper({ children }: PropsWithChildren) {
         {
             step: ForskuddStepper.BOFORHOLD,
             visible: true,
-            interactive:
+            interactive: harBoforholdsdata ||
                 !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
         },
         {
             step: ForskuddStepper.INNTEKT,
             visible: true,
-            interactive:
+            interactive: harInntektsdata ||
                 !behandling.virkningstidspunktV3.erAvslagForAlle && behandling.vedtakstype !== Vedtakstype.OPPHOR,
         },
         {

@@ -23,6 +23,14 @@ export function barnkurverForForeldre(
     return grupperBarnIKurver(kurver, forelder);
 }
 
+/** Kurvene der forelderen har barn med ukjent annen forelder. */
+export function barnkurverMedUkjentForelder(
+    relasjoner: MotpartBarnRelasjon[],
+    forelder: Barnkurv["forelder"],
+): Barnkurv[] {
+    return grupperBarnIKurver(utledBarnkurverForForelder(relasjoner.filter((relasjon) => !relasjon.motpart)), forelder);
+}
+
 function slåSammenUnikeBarn(eksisterende: MotpartBarnRelasjon["fellesBarn"], nye: MotpartBarnRelasjon["fellesBarn"]) {
     const identer = new Set(eksisterende.map((barn) => barn.ident));
     return [

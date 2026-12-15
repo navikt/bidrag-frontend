@@ -86,10 +86,12 @@ export function validerSak(parter: SakParter, sakstype: Sakstype, kontekst: Saks
         gjelder: "barnliste",
         melding: "Du må velge minst ett barn.",
     });
-    krev(kontekst === "endre" || sakstype !== "Farskap" || antallBarn <= 1, {
-        gjelder: "barnliste",
-        melding: "En farskapssak kan bare gjelde ett barn.",
-    });
+    if (sakstype === "Farskap" && kontekst === "opprett") {
+        krev(antallBarn <= 1, { gjelder: "barnliste", melding: "En farskapssak kan bare gjelde ett barn." });
+    }
+    if (sakstype === "Oppfostringsbidrag" && kontekst === "opprett") {
+        krev(antallBarn <= 1, { gjelder: "barnliste", melding: "En oppfostringsbidragssak kan bare gjelde ett barn." });
+    }
     feil.push(...validerReellMottakere(parter, sakstype, kontekst));
 
     return feil;
@@ -108,7 +110,12 @@ export function finnSaksadvarsler(parter: SakParter, sakstype: Sakstype, konteks
         (sakstype === "Farskap" || sakstype === "Oppfostringsbidrag") && antallBarn === 0,
         kontekst === "opprett" ? "Du har ikke valgt barn. Saken blir opprettet uten barn." : "Saken har ingen barn.",
     );
-    advar(kontekst === "endre" && sakstype === "Farskap" && antallBarn > 1, "En farskapssak bør bare gjelde ett barn.");
+    if (sakstype === "Farskap" && kontekst === "endre") {
+        advar(antallBarn > 1, "En farskapssak bør bare gjelde ett barn.");
+    }
+    if (sakstype === "Oppfostringsbidrag" && kontekst === "endre") {
+        advar(antallBarn > 1, "En oppfostringsbidragssak bør bare gjelde ett barn.");
+    }
     for (const barn of parter.barn) {
         const barnetsNavn = barn.navn ?? barn.ident;
         advar(

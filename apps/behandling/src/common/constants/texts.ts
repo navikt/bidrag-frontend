@@ -270,6 +270,7 @@ const tekster = {
         type: "Type",
         skattesats: "Skattesats",
         underholdskostnad: "U",
+        utenlandsak: "Utenlandsak",
         utlandsbidrag: "Utenlandskbidrag",
         utvidetBarnetrygd: "Utvidet barnetrygd",
         utgift: "Utgift",

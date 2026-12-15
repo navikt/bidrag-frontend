@@ -1,5 +1,6 @@
 import type { FatteVedtakRevurderingsbarn } from "@bidrag/api/BidragBehandlingApiV1";
-import { Alert, BodyShort, Box, Heading, Switch, Textarea } from "@navikt/ds-react";
+import { InformationSquareIcon } from "@navikt/aksel-icons";
+import { BodyShort, Box, InfoCard, Switch, Textarea } from "@navikt/ds-react";
 import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 import { useGetBehandlingV2, useGetBeregningBidrag } from "../../hooks/useApiData";
 
@@ -133,18 +134,20 @@ export const OverstyrFatteVedtakRevurderingSwitch = ({
     if (!kanFatteVedtakForRevurderingsbarn && !manueltOverstyrtFatteVedtakRevurderingsbarnBegrunnelse) return null;
 
     return (
-        <Box className="mb-4">
-            <Alert variant="info" size="small" className="mb-4">
-                <Heading size="xsmall">
-                    {skalFatteVedtakForRevurderingsbarn
-                        ? "Beregningen fatter vedtak for revurderingsbarna"
-                        : "Beregningen fatter ikke vedtak for revurderingsbarna"}
-                </Heading>
-                <BodyShort size="small" className="">
-                    {renderInfoText()}
-                </BodyShort>
-            </Alert>
-            <Box background="neutral-soft" padding="space-8" className="mb-4 mt-4">
+        <Box>
+            <InfoCard data-color="info" size="small">
+                <InfoCard.Header icon={<InformationSquareIcon aria-hidden />}>
+                    <InfoCard.Title as="h3">
+                        {skalFatteVedtakForRevurderingsbarn
+                            ? "Beregningen fatter vedtak for revurderingsbarna"
+                            : "Beregningen fatter ikke vedtak for revurderingsbarna"}
+                    </InfoCard.Title>
+                </InfoCard.Header>
+                <InfoCard.Content>
+                    <BodyShort size="small">{renderInfoText()}</BodyShort>
+                </InfoCard.Content>
+            </InfoCard>
+            <Box background="neutral-moderate" padding="space-8" borderRadius="8" marginBlock="space-40 space-8">
                 <Switch checked={overstyrtFatteVedtak} readOnly={erLesemodus} onChange={handleToggle} size="small">
                     {skalFatteVedtakForRevurderingsbarn
                         ? "Overstyr beregningen: Jeg vil ikke fatte vedtak for revurderingsbarna"
