@@ -40,6 +40,7 @@ export default function BarnVisning({
     const {
         visReellMottaker,
         harReellMottaker,
+        reellMottakerNavn,
         reellMottakerInfo,
         mottakernavnAdvarsel,
         handleFjernBarn,
@@ -91,7 +92,7 @@ export default function BarnVisning({
                     <ReellMottakerVelger
                         barnNavn={rolle.navn || "Barnet"}
                         barnIdent={rolle.fodselsnummer}
-                        verdi={tilReellMottakerValg(rolle)}
+                        verdi={tilReellMottakerValg(rolle, reellMottakerNavn)}
                         opprinneligValg={opprinneligValg}
                         onAvbryt={handleLukkReellMottaker}
                         onBekreft={handleBekreftReellMottaker}

@@ -196,6 +196,7 @@ export function useBarnReellMottaker({
     return {
         visReellMottaker,
         harReellMottaker: Boolean(rolle.reellMottaker),
+        reellMottakerNavn: rolle.reellMottakerNavn ?? personInfo?.visningsnavn,
         reellMottakerInfo: getReellMottakerInfo(),
         mottakernavnAdvarsel: manglerTilgangTilNavn ? undefined : mottakernavnAdvarsel,
         handleFjernBarn: () => fjernRolle(form, rolle.fodselsnummer),

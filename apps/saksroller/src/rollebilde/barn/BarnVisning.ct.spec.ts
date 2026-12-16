@@ -2,6 +2,7 @@ import { expect, test } from "@bidrag/common/playwright/testing/ctTest.ts";
 import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 
 const STORY_UTEN_RM = "rollebilde/barn/BarnVisning/UtenReellMottaker";
+const STORY_REELL_MOTTAKER_UTEN_NAVN = "rollebilde/barn/BarnVisning/ReellMottakerUtenNavn";
 const STORY_NYTT_BARN = "rollebilde/barn/BarnVisning/NyttBarnKanFjernes";
 const STORY_PÅKREVD_RM = "rollebilde/barn/BarnVisning/PåkrevdReellMottaker";
 
@@ -26,6 +27,31 @@ test.describe("BarnVisning", () => {
 
         const mottakerValg = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
         await expect(mottakerValg.getByRole("option", { name: "Bidragsmottaker" })).toBeDisabled();
+    });
+
+    test("viser valgt mottaker når personoppslaget fullføres etter at redigeringen åpnes", async ({ mount, page }) => {
+        let fullførPersonoppslag!: () => void;
+        const ventPåPersonoppslag = new Promise<void>((resolve) => {
+            fullførPersonoppslag = resolve;
+        });
+        await page.route("**/proxy/bidrag-person/informasjon/", async (route) => {
+            const { ident } = route.request().postDataJSON() as { ident: string };
+            await ventPåPersonoppslag;
+            await route.fulfill({ json: { ident, visningsnavn: "Funnet Mottaker" } });
+        });
+        const personoppslag = page.waitForRequest("**/proxy/bidrag-person/informasjon/");
+
+        const component = await mount(STORY_REELL_MOTTAKER_UTEN_NAVN);
+        await personoppslag;
+        await component.getByRole("button", { name: "Endre reell mottaker" }).click();
+
+        const redigering = component.getByRole("dialog", { name: "Endre reell mottaker" });
+        await expect(redigering.getByRole("searchbox", { name: "Person- eller samhandlerident" })).toBeVisible();
+        await expect(redigering.getByText("Funnet Mottaker")).toHaveCount(0);
+
+        fullførPersonoppslag();
+
+        await expect(redigering.getByText("Funnet Mottaker")).toBeVisible();
     });
 
     test("viser samhandler etter et mislykket søk etterfulgt av et vellykket søk", async ({ mount, page }) => {
