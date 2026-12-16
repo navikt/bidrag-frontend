@@ -1,5 +1,5 @@
-import { PersonNavn } from "@bidrag/common";
 import type { ForholdsmessigFordelingBidragTilFordeling } from "@bidrag/api/BidragBehandlingApiV1";
+import { PersonNavn } from "@bidrag/common";
 import { BodyShort, Box, Heading, Table, VStack } from "@navikt/ds-react";
 
 import {
@@ -11,6 +11,7 @@ import { ResultatDescription } from "../../../common/components/vedtak/ResultatD
 import { useGetBehandlingV2 } from "../../../common/hooks/useApiData";
 import { formatterBeløpForBeregning, formatterProsent } from "../../../utils/number-utils";
 import { useBidragBeregningPeriode } from "./DetaljertBeregningBidrag";
+
 function hentUnderholdskostnadVedFordeling(fordeling: ForholdsmessigFordelingBidragTilFordeling) {
     return {
         total: fordeling.sumBidragTilFordeling,
@@ -18,55 +19,6 @@ function hentUnderholdskostnadVedFordeling(fordeling: ForholdsmessigFordelingBid
         andreBarn: fordeling.sumBidragTilFordelingIkkeSøknadsbarn + fordeling.sumBidragTilFordelingPrivatAvtale,
     };
 }
-interface IForholdsmessigFordelingEvnevurderingProps {
-    anbefalesÅFatteVedtakForRevurderingsbarn: boolean;
-    erSistePeriode: boolean;
-    evne: number;
-    harForholdsmessigFordeling: boolean;
-    harNokEvne: boolean;
-    kanFatteVedtakForRevurderingsbarn: boolean;
-    redusertTil25ProsentAvInntekt: boolean;
-    sumBidragTilFordeling: number;
-}
-
-/**
- * Viser den fullstendige vurderingen av evnen og eventuelt utfallet for revurderingsbarn.
- */
-export function ForholdsmessigFordelingEvnevurdering({
-    anbefalesÅFatteVedtakForRevurderingsbarn,
-    erSistePeriode,
-    evne,
-    harForholdsmessigFordeling,
-    harNokEvne,
-    kanFatteVedtakForRevurderingsbarn,
-    redusertTil25ProsentAvInntekt,
-    sumBidragTilFordeling,
-}: IForholdsmessigFordelingEvnevurderingProps) {
-    let vedtakstekst: string | undefined;
-    if (!harForholdsmessigFordeling) {
-        if (redusertTil25ProsentAvInntekt && harNokEvne) {
-            vedtakstekst =
-                "Det nye beregnede bidraget overstiger 25 prosent av inntekten. Bidraget vil derfor forholdsmessig fordeles.";
-        } else if (harNokEvne) {
-            vedtakstekst = "Bidraget vil derfor ikke forholdsmessig fordeles.";
-        } else {
-            vedtakstekst = "Bidraget vil derfor forholdsmessig fordeles.";
-        }
-    } else if (kanFatteVedtakForRevurderingsbarn && anbefalesÅFatteVedtakForRevurderingsbarn) {
-        vedtakstekst = "Det vil derfor fattes vedtak for revurderingsbarn.";
-    } else if (kanFatteVedtakForRevurderingsbarn && !anbefalesÅFatteVedtakForRevurderingsbarn) {
-        vedtakstekst = "Det vil derfor ikke fattes vedtak for revurderingsbarn.";
-    }
-
-    return (
-        <BodyShort size="small" className="mt-2">
-            Evnen på {formatterBeløpForBeregning(evne)} er {harNokEvne ? "tilstrekkelig" : "ikke tilstrekkelig"} for å
-            dekke total andel av U på {formatterBeløpForBeregning(sumBidragTilFordeling)}.
-            {erSistePeriode && vedtakstekst && ` ${vedtakstekst}`}
-        </BodyShort>
-    );
-}
-
 // I en begrenset revurdering vurderes evnen mot sumBidragTilEvnevurdering, der bidrag som bare kan endres etter forskotteringsloven § 3
 // er redusert til forskuddet. Ellers vurderes evnen mot total andel av U.
 const tekstEvneMotBidrag = (
@@ -107,24 +59,6 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
         evne >=
         (beregningFordelingAvBidrag.sumBidragTilEvnevurdering ?? beregningFordelingAvBidrag.sumBidragTilFordeling);
     const redusertTil25ProsentAvInntekt = sluttberegning?.bidragJustertNedTil25ProsentAvInntekt;
-    function renderTekst() {
-        const evneTekst = tekstEvneMotBidrag(evne, beregningFordelingAvBidrag, harNokEvne);
-        const tekstForholdsmessigFordeles =
-            redusertTil25ProsentAvInntekt && harNokEvne
-                ? "Det nye beregnede bidraget overstiger 25 prosent av inntekten. Bidraget vil derfor forholdsmessig fordeles."
-                : harNokEvne
-                  ? "Bidraget vil derfor ikke forholdsmessig fordeles."
-                  : beregningFordelingAvBidrag.sumBidragTilEvnevurdering != null
-                    ? `Bidraget vil derfor forholdsmessig fordeles etter total andel av U på ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}.`
-                    : "Bidraget vil derfor forholdsmessig fordeles.";
-        return (
-            <BodyShort size="small" className="mt-2">
-                {!harNokEvne
-                    ? `${evneTekst}${erSistePeriode ? ` ${tekstForholdsmessigFordeles}` : ""}`
-                    : `${evneTekst}${erSistePeriode ? ` ${tekstForholdsmessigFordeles}` : ""}`}
-            </BodyShort>
-        );
-    }
 
     function renderFFBeregning() {
         if (!kanFatteVedtakForRevurderingsbarn) {
@@ -192,6 +126,7 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
                     kanFatteVedtakForRevurderingsbarn={kanFatteVedtakForRevurderingsbarn}
                     redusertTil25ProsentAvInntekt={Boolean(redusertTil25ProsentAvInntekt)}
                     sumBidragTilFordeling={beregningFordelingAvBidrag.sumBidragTilFordeling}
+                    sumBidragTilEvnevurdering={beregningFordelingAvBidrag.sumBidragTilEvnevurdering}
                 />
             </>
         );
@@ -397,6 +332,58 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
         </>
     );
 };
+
+interface IForholdsmessigFordelingEvnevurderingProps {
+    anbefalesÅFatteVedtakForRevurderingsbarn: boolean;
+    erSistePeriode: boolean;
+    evne: number;
+    harForholdsmessigFordeling: boolean;
+    harNokEvne: boolean;
+    kanFatteVedtakForRevurderingsbarn: boolean;
+    redusertTil25ProsentAvInntekt: boolean;
+    sumBidragTilFordeling: number;
+    sumBidragTilEvnevurdering?: number;
+}
+
+/**
+ * Viser den fullstendige vurderingen av evnen og eventuelt utfallet for revurderingsbarn.
+ */
+export function ForholdsmessigFordelingEvnevurdering({
+    anbefalesÅFatteVedtakForRevurderingsbarn,
+    erSistePeriode,
+    evne,
+    harForholdsmessigFordeling,
+    harNokEvne,
+    kanFatteVedtakForRevurderingsbarn,
+    redusertTil25ProsentAvInntekt,
+    sumBidragTilFordeling,
+    sumBidragTilEvnevurdering,
+}: IForholdsmessigFordelingEvnevurderingProps) {
+    let vedtakstekst: string | undefined;
+    if (!harForholdsmessigFordeling) {
+        if (redusertTil25ProsentAvInntekt && harNokEvne) {
+            vedtakstekst =
+                "Det nye beregnede bidraget overstiger 25 prosent av inntekten. Bidraget vil derfor forholdsmessig fordeles.";
+        } else if (harNokEvne) {
+            vedtakstekst = "Bidraget vil derfor ikke forholdsmessig fordeles.";
+        } else if (sumBidragTilEvnevurdering != null) {
+            vedtakstekst = `Bidraget vil derfor forholdsmessig fordeles etter total andel av U på ${formatterBeløpForBeregning(sumBidragTilFordeling)}.`;
+        } else {
+            vedtakstekst = "Bidraget vil derfor forholdsmessig fordeles.";
+        }
+    } else if (kanFatteVedtakForRevurderingsbarn && anbefalesÅFatteVedtakForRevurderingsbarn) {
+        vedtakstekst = "Det vil derfor fattes vedtak for revurderingsbarn.";
+    } else if (kanFatteVedtakForRevurderingsbarn && !anbefalesÅFatteVedtakForRevurderingsbarn) {
+        vedtakstekst = "Det vil derfor ikke fattes vedtak for revurderingsbarn.";
+    }
+
+    return (
+        <BodyShort size="small" className="mt-2">
+            {tekstEvneMotBidrag(evne, { sumBidragTilFordeling, sumBidragTilEvnevurdering }, harNokEvne)}
+            {erSistePeriode && vedtakstekst && ` ${vedtakstekst}`}
+        </BodyShort>
+    );
+}
 
 const ForholdsmessigFordelingBeregningAndreBarn = ({
     nyBeregningRevurdering,
