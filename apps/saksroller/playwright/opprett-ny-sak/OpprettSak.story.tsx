@@ -133,7 +133,7 @@ function StoryRouter({ content, flagg }: { content: ReactNode; flagg?: string[] 
     const queryClient = useMemo(() => {
         const client = new QueryClient({
             defaultOptions: {
-                queries: { retry: false, staleTime: Infinity },
+                queries: { retry: false, retryDelay: 0, staleTime: Infinity },
                 mutations: { retry: false },
             },
         });

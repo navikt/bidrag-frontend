@@ -73,6 +73,43 @@ function forventetRequest(valgteBarn: { ident: string; reellMottager?: string }[
     };
 }
 
+test("behandling bruker gammelt skjema når sakshendelser er av", async ({ mount, page }) => {
+    await mockApi(page);
+    const component = await mount<typeof Behandling>("routes/sak/saksroller/opprett-sak/OpprettSakLegacy/Behandling", {
+        ...props,
+        nyFlyt: true,
+        sakshendelser: false,
+    });
+
+    await component.getByRole("button", { name: "Opprett sak" }).click();
+
+    await expect(page.getByRole("dialog").getByTestId("test-opprettsak-mainperson-role")).toHaveValue("BM");
+});
+
+test("dokument bruker gammelt skjema når sakshendelser er av", async ({ mount, page }) => {
+    await mockApi(page);
+    const component = await mount<typeof Behandling>("routes/sak/saksroller/opprett-sak/OpprettSakLegacy/Dokument", {
+        ...props,
+        nyFlyt: true,
+        sakshendelser: false,
+    });
+
+    await component.getByRole("button", { name: "Åpne opprett sak" }).click();
+
+    await expect(page.getByRole("dialog").getByTestId("test-opprettsak-mainperson-role")).toHaveValue("BM");
+});
+
+test("web bruker gammelt skjema når sakshendelser er av", async ({ mount, page }) => {
+    await mockApi(page);
+    await mount<typeof Behandling>("routes/sak/saksroller/opprett-sak/OpprettSakLegacy/Web", {
+        ...props,
+        nyFlyt: true,
+        sakshendelser: false,
+    });
+
+    await expect(page.getByRole("dialog").getByTestId("test-opprettsak-mainperson-role")).toHaveValue("BM");
+});
+
 for (const inngang of ["Behandling", "Dokument", "Web"] as const) {
     test.describe(`Legacy opprett sak fra ${inngang}, flagg av`, () => {
         test("åpner ekte skjema og oppretter sak med forhåndsutfylte roller", async ({ mount, page }) => {

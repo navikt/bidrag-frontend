@@ -120,16 +120,41 @@ function PersonIdentLine({
     "ident" | "navn" | "samhandlerNavn" | "erSamhandlerIdent" | "personAlder" | "visKopieringsknapp" | "visModiaLenke"
 >) {
     return (
+        <PersonIdentMedHandlinger
+            ident={ident}
+            personAlder={personAlder}
+            visKopieringsknapp={visKopieringsknapp}
+            visModiaLenke={visModiaLenke && !erSamhandlerIdent}
+        >
+            {erSamhandlerIdent ? (
+                <SamhandlerIdent ident={ident} navn={navn} samhandlerNavn={samhandlerNavn} />
+            ) : (
+                <PersonNavnIdent variant="ident" ident={ident} />
+            )}
+        </PersonIdentMedHandlinger>
+    );
+}
+
+export function PersonIdentMedHandlinger({
+    ident,
+    children,
+    personAlder,
+    visKopieringsknapp,
+    visModiaLenke,
+}: {
+    ident: string;
+    children: ReactNode;
+    personAlder?: number;
+    visKopieringsknapp?: boolean;
+    visModiaLenke?: boolean;
+}) {
+    return (
         <HStack asChild align="center">
             <BodyShort as="div" textColor="subtle" size="small">
-                {erSamhandlerIdent ? (
-                    <SamhandlerIdent ident={ident} navn={navn} samhandlerNavn={samhandlerNavn} />
-                ) : (
-                    <PersonNavnIdent variant="ident" ident={ident} />
-                )}
+                {children}
                 {personAlder !== undefined && ` (${personAlder} år)`}
                 {visKopieringsknapp && <CopyButton copyText={ident} size="small" />}
-                {visModiaLenke && !erSamhandlerIdent && <ModiaLink ident={ident} />}
+                {visModiaLenke && <ModiaLink ident={ident} />}
             </BodyShort>
         </HStack>
     );

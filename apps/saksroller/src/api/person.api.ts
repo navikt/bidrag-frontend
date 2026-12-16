@@ -2,7 +2,7 @@ import { BIDRAG_PERSON_API, TilgangsFeilError } from "@bidrag/api";
 import type { MotpartBarnRelasjonDto, PersonDto, PersonRequest } from "@bidrag/api/PersonApi";
 import { SecureLoggerService, StringUtils } from "@bidrag/common";
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
+import { type AxiosError, isAxiosError } from "axios";
 import { InnloggingsFeilError } from "./innloggingsfeil";
 import { QueryKeys } from "./sak.api";
 
@@ -18,6 +18,10 @@ export const useHentPersonData = (ident?: string) => {
         },
         enabled: !!ident && !StringUtils.isEmpty(ident),
         staleTime: Infinity,
+        retry: (failureCount, error) => {
+            if (isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) return false;
+            return failureCount < 3;
+        },
         throwOnError: false,
     });
 };

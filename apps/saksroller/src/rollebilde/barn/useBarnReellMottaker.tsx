@@ -1,10 +1,13 @@
-import { IdentUtils, SecureLoggerService } from "@bidrag/common";
+import { IdentUtils, PersonIdent, SecureLoggerService } from "@bidrag/common";
 import { BodyShort } from "@navikt/ds-react";
+import { isAxiosError } from "axios";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
+import { useHentPersonData } from "../../api/person.api";
 import { useHentSamhandler } from "../../api/samhandler.api";
 import { FunnetPersonInnhold } from "../../felles/person/FunnetPersonInfo.tsx";
+import { PersonIdentMedHandlinger } from "../../felles/person/PersonInfo.tsx";
 import SamhandlerInfo from "../../felles/person/SamhandlerInfo.tsx";
 import type { ReellMottakerValg } from "../../felles/reell-mottaker/ReellMottakerValgGruppe.tsx";
 import {
@@ -36,6 +39,28 @@ export function useBarnReellMottaker({
     const visReellMottaker = åpnetVedSignal === closeEditorSignal;
     const åpneReellMottaker = () => setÅpnetVedSignal(closeEditorSignal);
     const lukkReellMottaker = () => setÅpnetVedSignal(null);
+    const mottakerIdent = rolle.reellMottaker?.trim();
+    const skalHentePerson =
+        mottakerIdent &&
+        erAnnenReellMottaker(rolle.reellMottakerType) &&
+        !rolle.reellMottakerNavn &&
+        !IdentUtils.isSamhandlerId(mottakerIdent) &&
+        IdentUtils.isFnr(mottakerIdent);
+    const {
+        data: personInfo,
+        isLoading: lasterPerson,
+        error: personoppslagFeil,
+    } = useHentPersonData(skalHentePerson ? mottakerIdent : undefined);
+    const personoppslagStatus = isAxiosError(personoppslagFeil) ? personoppslagFeil.response?.status : undefined;
+    const tekniskPersonoppslagFeil =
+        isAxiosError(personoppslagFeil) && (personoppslagStatus === undefined || personoppslagStatus >= 500);
+    const manglerTilgangTilNavn = personoppslagStatus === 403;
+    const mottakernavnAdvarsel = personoppslagFeil
+        ? "Personoppslag feilet"
+        : skalHentePerson && !lasterPerson && !personInfo?.visningsnavn
+          ? "Fant ikke navn"
+          : undefined;
+
     const skalHenteSamhandler =
         rolle.reellMottakerType === "samhandler" && rolle.reellMottaker?.trim() !== "" && !rolle.reellMottakerNavn;
     const {
@@ -140,9 +165,18 @@ export function useBarnReellMottaker({
     }, [index, visReellMottaker, hentOgNullstillSamhandler]);
 
     const getReellMottakerInfo = (): ReactNode => {
-        if (lasterSamhandler) {
+        if (lasterPerson || lasterSamhandler) {
             return "Laster...";
         }
+        if (manglerTilgangTilNavn) return "Skjermet";
+        if (tekniskPersonoppslagFeil && mottakerIdent) {
+            return (
+                <PersonIdentMedHandlinger ident={mottakerIdent} visKopieringsknapp visModiaLenke>
+                    <PersonIdent ident={mottakerIdent} />
+                </PersonIdentMedHandlinger>
+            );
+        }
+        if (mottakernavnAdvarsel) return null;
         if (samhandlerError) {
             return "Feil ved henting av samhandler";
         }
@@ -150,7 +184,10 @@ export function useBarnReellMottaker({
             return "Barnet selv";
         }
         if (erAnnenReellMottaker(rolle.reellMottakerType)) {
-            const navn = rolle.reellMottakerNavn ?? (samhandlerInfo ? (samhandlerInfo.navn ?? "") : undefined);
+            const navn =
+                rolle.reellMottakerNavn ??
+                personInfo?.visningsnavn ??
+                (samhandlerInfo ? (samhandlerInfo.navn ?? "") : undefined);
             return registrertReellMottakerInfo(rolle, navn);
         }
         return "Ikke registrert";
@@ -159,7 +196,9 @@ export function useBarnReellMottaker({
     return {
         visReellMottaker,
         harReellMottaker: Boolean(rolle.reellMottaker),
+        reellMottakerNavn: rolle.reellMottakerNavn ?? personInfo?.visningsnavn,
         reellMottakerInfo: getReellMottakerInfo(),
+        mottakernavnAdvarsel: manglerTilgangTilNavn ? undefined : mottakernavnAdvarsel,
         handleFjernBarn: () => fjernRolle(form, rolle.fodselsnummer),
         handleÅpneReellMottaker: åpneReellMottaker,
         handleLukkReellMottaker: lukkReellMottaker,

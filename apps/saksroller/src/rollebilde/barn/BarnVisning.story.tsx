@@ -58,6 +58,18 @@ function BarnVisningScenario({ initialRoller, erNyttBarnIndex }: BarnVisningScen
 
 export const UtenReellMottaker = () => <BarnVisningScenario initialRoller={[lagBarn()]} />;
 
+export const ReellMottakerUtenNavn = () => (
+    <BarnVisningScenario
+        initialRoller={[
+            lagBarn({
+                reellMottaker: genererFnr(),
+                reellMottakerType: "person",
+                reellMottakerEntitetstype: "PERSON",
+            }),
+        ]}
+    />
+);
+
 export const NyttBarnKanFjernes = () => (
     <BarnVisningScenario
         initialRoller={[lagBarn({ navn: "Nytt Barn" }), lagBarn({ navn: "Eksisterende Barn" })]}
