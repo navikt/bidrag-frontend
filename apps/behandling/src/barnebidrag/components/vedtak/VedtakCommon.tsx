@@ -316,6 +316,21 @@ export const ForholdsmessigFordelingVarsel = () => {
     const enPeriodeHarSlåttUtTilFFPga25Prosent = perioderSlåttUtTilFF.some(
         (b) => b.erEvneJustertNedTil25ProsentAvInntekt,
     );
+    const årsak = enPeriodeHarSlåttUtTilFFPga25Prosent
+        ? "BPs totale andel av U overstiger 25 % av inntekten. Bidraget er derfor forholdsmessig fordelt i minst en av periodene."
+        : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk.";
+    const harRevurderingsbarn = resultat?.resultatBarn?.some(({ barn }) => barn.erRevurderingsbarn);
+
+    if (!harRevurderingsbarn) {
+        return (
+            <InfoCard data-color="info" size="small">
+                <InfoCard.Message icon={<InformationSquareIcon aria-hidden />}>
+                    <InfoCard.Title as="h3">Forholdsmessig fordeling</InfoCard.Title>
+                    {årsak}
+                </InfoCard.Message>
+            </InfoCard>
+        );
+    }
 
     return (
         <InfoCard data-color="info" size="small">
@@ -325,16 +340,8 @@ export const ForholdsmessigFordelingVarsel = () => {
             <InfoCard.Content>
                 <VStack gap="space-24">
                     <BodyLong size="small">
-                        {enPeriodeHarSlåttUtTilFFPga25Prosent
-                            ? "BPs totale andel av U overstiger 25 % av inntekten. " +
-                              "Bidraget er derfor forholdsmessig fordelt i minst en av periodene. " +
-                              "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
-                              "vedtak for revurderingsbarn. "
-                            : "Forholdsmessig fordeling er utløst som følge av bidragsevnesprekk. " +
-                              "Vurder om bidragspliktiges andel av underholskostnaden (U) gir grunnlag for å fatte " +
-                              "vedtak for revurderingsbarn. "}
-                        Vurder om bidragspliktiges andel av underholdskostnaden (U) gir grunnlag for å fatte vedtak for
-                        revurderingsbarn.
+                        {årsak} Vurder om bidragspliktiges andel av underholdskostnaden (U) gir grunnlag for å fatte
+                        vedtak for revurderingsbarn.
                     </BodyLong>
                     <BodyLong size="small">
                         <strong>
