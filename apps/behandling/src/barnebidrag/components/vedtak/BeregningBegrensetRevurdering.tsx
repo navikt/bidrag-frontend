@@ -18,11 +18,11 @@ export const BeregningBegrensetRevurdering = () => {
                     labelBold: true,
                     value: `${formatterBeløpForBeregning(sluttberegning.løpendeForskudd ?? 0)}`,
                 },
-                {
+                sluttberegning.løpendeBidrag != null && {
                     label: "Løpende bidrag",
                     textRight: false,
                     labelBold: true,
-                    value: `${formatterBeløpForBeregning(sluttberegning.løpendeBidrag ?? 0)}`,
+                    value: `${formatterBeløpForBeregning(sluttberegning.løpendeBidrag)}`,
                 },
                 {
                     label: "Foreløpig bidrag",

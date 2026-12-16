@@ -46,6 +46,7 @@ import urlSearchParams from "../../../../common/constants/behandlingQueryKeys";
 import { SOKNAD_LABELS } from "../../../../common/constants/soknadFraLabels";
 import text from "../../../../common/constants/texts";
 import { useBehandlingProvider } from "../../../../common/context/BehandlingContext";
+import { medBegrunnelserFraCache } from "../../../../common/helpers/behandlingCacheHelpers";
 import {
     getFirstDayOfMonthAfterEighteenYears,
     isOver18YearsOld,
@@ -75,6 +76,7 @@ import { useOnUpdateOpphørsdato } from "../../../hooks/useOnUpdateOpphørsdato"
 import PersonIdentSak from "../../PersonIdentSak";
 import { VedtaksListeVirkningstidspunkt } from "../../Vedtakliste";
 import { BegrunnelseSidemeny } from "../BegrunnelseSidemeny";
+import { VarsletHjemmelVelger } from "./VarsletHjemmelVelger";
 
 const årsakListe = [
     TypeArsakstype.FRABARNETSFODSEL,
@@ -366,23 +368,7 @@ const Opphør = ({
             {
                 onSuccess: (response) => {
                     oppdaterOpphørsdato.queryClientUpdater((currentData) => {
-                        return {
-                            ...currentData,
-                            ...response,
-                            virkningstidspunktV3: {
-                                ...response.virkningstidspunktV3,
-                                barn: response.virkningstidspunktV3.barn.map((barn) => {
-                                    const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
-                                        ({ rolle }) => rolle.id === barn.rolle.id,
-                                    );
-                                    return {
-                                        ...barn,
-                                        begrunnelse: currentBarn?.begrunnelse,
-                                        begrunnelseVurderingAvSkolegang: currentBarn?.begrunnelseVurderingAvSkolegang,
-                                    };
-                                }),
-                            },
-                        };
+                        return medBegrunnelserFraCache(currentData, response);
                     });
                     setVurderSeparatSamværForSaker(response.samværV2.erSammeForAlleSaker);
 
@@ -736,24 +722,7 @@ const VirkningstidspunktBarn = ({
                                 response.virkningstidspunktV3.erLikForAlleBasertPåSak,
                             );
                             setVurderSeparatSamværForSaker(response.samværV2.erSammeForAlleSaker);
-                            return {
-                                ...currentData,
-                                ...response,
-                                virkningstidspunktV3: {
-                                    ...response.virkningstidspunktV3,
-                                    barn: response.virkningstidspunktV3.barn.map((barn) => {
-                                        const currentBarn = currentData?.virkningstidspunktV3?.barn.find(
-                                            ({ rolle }) => rolle.id === barn.rolle.id,
-                                        );
-                                        return {
-                                            ...barn,
-                                            begrunnelse: currentBarn?.begrunnelse,
-                                            begrunnelseVurderingAvSkolegang:
-                                                currentBarn?.begrunnelseVurderingAvSkolegang,
-                                        };
-                                    }),
-                                },
-                            };
+                            return medBegrunnelserFraCache(currentData, response);
                         });
                         const updatedValues = createInitialValues(
                             response.virkningstidspunktV3,
@@ -1114,6 +1083,8 @@ const VirkningstidspunktBarn = ({
                 previousValues={previousValues}
                 setPreviousValues={setPreviousValues}
             />
+
+            <VarsletHjemmelVelger rolleId={item.rolle.id} gjelderAlleBarn={!vurderSeparat} />
 
             {behandling.erKlageEllerOmgjøring && selectedVirkningstidspunkt.avslag == null && (
                 <Beregningsperiode barnIndex={barnIndex} />
