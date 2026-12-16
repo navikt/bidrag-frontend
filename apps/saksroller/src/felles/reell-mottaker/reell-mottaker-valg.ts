@@ -7,11 +7,11 @@ type Barn = {
     navn: string;
 };
 
-export function tilReellMottakerValg(verdi: ReellMottakerSkjemaverdi): ReellMottakerValg {
+export function tilReellMottakerValg(verdi: ReellMottakerSkjemaverdi, oppslåttNavn?: string): ReellMottakerValg {
     return {
         type: verdi.reellMottakerType,
         ident: verdi.reellMottaker,
-        navn: verdi.reellMottakerNavn,
+        navn: verdi.reellMottakerNavn ?? oppslåttNavn,
         mottakertype: verdi.reellMottakerType === "barnet_selv" ? "PERSON" : verdi.reellMottakerEntitetstype,
         verge: verdi.reellMottakerErVerge,
     };
