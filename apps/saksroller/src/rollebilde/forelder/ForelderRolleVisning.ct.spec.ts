@@ -15,6 +15,64 @@ async function mockPersonInformasjonForIdentFørMount(page: Page, ident: string,
 }
 
 test.describe("ForelderRolleVisning", () => {
+    test("viser teknisk feil når personoppslag for bidragsmottaker feiler", async ({ mount, page }) => {
+        await page.route("**/proxy/bidrag-person/informasjon/", (route) => route.fulfill({ status: 500 }));
+        const component = await mount(STORY_BM_MANGLER);
+        await component.getByRole("button", { name: "Legg til person" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        await søkefelt.fill(genererFnr());
+        await søkefelt.press("Enter");
+
+        await expect(component.getByText("Kunne ikke hente personen. Prøv igjen senere.")).toBeVisible();
+        await expect(component.getByText("Ingen treff på oppgitt ident")).toHaveCount(0);
+    });
+
+    test("viser innloggingsfeil når personoppslag ikke er autentisert", async ({ mount, page }) => {
+        await page.route("**/proxy/bidrag-person/informasjon/", (route) => route.fulfill({ status: 401 }));
+        const component = await mount(STORY_BM_MANGLER);
+        await component.getByRole("button", { name: "Legg til person" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        await søkefelt.fill(genererFnr());
+        await søkefelt.press("Enter");
+
+        await expect(component.getByText(/Du er ikke logget inn/)).toBeVisible();
+    });
+
+    test("viser tilgangsfeil når personoppslag for bidragsmottaker avvises", async ({ mount, page }) => {
+        await page.route("**/proxy/bidrag-person/informasjon/", (route) => route.fulfill({ status: 403 }));
+        const component = await mount(STORY_BM_MANGLER);
+        await component.getByRole("button", { name: "Legg til person" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        await søkefelt.fill(genererFnr());
+        await søkefelt.press("Enter");
+
+        await expect(component.getByText(/Du har ikke tilgang til informasjon om denne personen/)).toBeVisible();
+    });
+
+    test("beholder plasseringen av handlingene mens personoppslaget pågår", async ({ mount, page }) => {
+        let fullførOppslag!: () => void;
+        const ventPåOppslag = new Promise<void>((resolve) => {
+            fullførOppslag = resolve;
+        });
+        await page.route("**/proxy/bidrag-person/informasjon/", async (route) => {
+            await ventPåOppslag;
+            await route.fulfill({ status: 404 });
+        });
+        const component = await mount(STORY_BM_MANGLER);
+        await component.getByRole("button", { name: "Legg til person" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter bidragsmottaker" });
+        const avbryt = component.getByRole("button", { name: "Avbryt" });
+        await søkefelt.fill(genererFnr());
+        await avbryt.hover();
+        const plassering = await avbryt.evaluate((element) => element.getBoundingClientRect().y);
+        await søkefelt.press("Enter");
+        await expect(component.locator('[aria-busy="true"]')).toBeVisible();
+        const nyPlassering = await avbryt.evaluate((element) => element.getBoundingClientRect().y);
+        expect(Math.abs(nyPlassering - plassering)).toBeLessThan(3);
+        fullførOppslag();
+        await expect(component.getByText("Ingen treff på oppgitt ident")).toBeVisible();
+    });
+
     test("viser begge roller side om side i samme grid når begge er kjent fra start", async ({ mount }) => {
         const component = await mount(STORY_BEGGE_KJENT);
 

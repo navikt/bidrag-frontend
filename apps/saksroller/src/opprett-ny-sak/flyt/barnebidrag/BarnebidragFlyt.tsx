@@ -1,12 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button } from "@navikt/ds-react";
+import { Button, LocalAlert } from "@navikt/ds-react";
 import { FormProvider, useForm } from "react-hook-form";
-import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
 import { useHentPersonMotpartBarnRelasjonSuspense } from "../../../api/person.api";
 import { barnMedStandardMottaker } from "../../../felles/reell-mottaker/reell-mottaker-valg";
 import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
 import { MYNDYG_BARN_ALDER, reellMottakerRegel } from "../../../felles/saksregler";
 import BarnSection from "../../barn/BarnSection";
+import BarnvalgFeilAlert from "../../barn/BarnvalgFeilAlert";
 import BMUtenBarnAlert from "../../barn/BMUtenBarnAlert";
 import ParterSeksjon from "../../parter/ParterSeksjon";
 import { type OpprettSakStart, useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
@@ -107,10 +107,15 @@ function BarnebidragForForelder({ partISaken }: { partISaken: PartISaken }) {
 
 function ForelderRelasjonFeil({ navn }: { navn: string }) {
     return (
-        <Alert variant="error" size="small">
-            Samme motpart er registrert med flere forelderroller (f.eks. både mor og far) for{" "}
-            <span className="personnavn">{navn}</span>. Kontakt support for å få hjelp.
-        </Alert>
+        <LocalAlert status="error" size="small" as="div">
+            <LocalAlert.Header>
+                <LocalAlert.Title>Ulike forelderroller</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>
+                Samme motpart er registrert med flere forelderroller (f.eks. både mor og far) for{" "}
+                <span className="personnavn">{navn}</span>. Kontakt support for å få hjelp.
+            </LocalAlert.Content>
+        </LocalAlert>
     );
 }
 
@@ -157,7 +162,6 @@ function BarnebidragFlytInnhold() {
         barnMedAnnenForelder,
         status,
     } = useBarnebidragFlyt();
-
     if (meldinger.ugyldigForelderrelasjon) {
         return <ForelderRelasjonFeil navn={status.partISakenNavn} />;
     }
@@ -166,19 +170,15 @@ function BarnebidragFlytInnhold() {
         <RolleFlytSide
             onSubmit={onSubmit}
             status={status}
-            prioritertFeil={
-                relasjonsregler.harInnloggingsfeil || måKontrollereInnlogging
-                    ? new InnloggingsFeilError().message
-                    : relasjonsregler.harOppslagsfeil
-                      ? "Kunne ikke kontrollere relasjonene. Prøv igjen senere."
-                      : undefined
-            }
+            harFlytfeil={relasjonsregler.harInnsendingsfeil || måKontrollereInnlogging || !!valgsfeil}
             meldinger={
                 <>
                     {meldinger.forslagsfeil && (
-                        <Alert variant="warning" size="small">
-                            {meldinger.forslagsfeil}
-                        </Alert>
+                        <LocalAlert status="warning" size="small" as="div" role="status">
+                            <LocalAlert.Header>
+                                <LocalAlert.Title as="div">{meldinger.forslagsfeil}</LocalAlert.Title>
+                            </LocalAlert.Header>
+                        </LocalAlert>
                     )}
                     <Relasjonsmeldinger
                         regler={relasjonsregler}
@@ -188,11 +188,7 @@ function BarnebidragFlytInnhold() {
                         handling="opprettes"
                     />
                     {meldinger.bidragsmottakerUtenBarn && <BMUtenBarnAlert />}
-                    {valgsfeil && (
-                        <Alert variant="error" size="small">
-                            {valgsfeil}
-                        </Alert>
-                    )}
+                    <BarnvalgFeilAlert melding={valgsfeil} harInnloggingsfeil={relasjonsregler.harInnloggingsfeil} />
                 </>
             }
             innsending={innsending}

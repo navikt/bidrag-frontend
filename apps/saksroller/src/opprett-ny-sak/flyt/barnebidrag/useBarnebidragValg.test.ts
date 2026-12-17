@@ -57,9 +57,9 @@ vi.mock("../../../api/person.api", () => ({
     }),
 }));
 
-const far = { ident: genererFnr(), visningsnavn: "Test Far" };
-const mor = { ident: genererFnr(), visningsnavn: "Test Mor" };
-const annen = { ident: genererFnr(), visningsnavn: "Test Annen" };
+const far = { ident: genererFnr(), visningsnavn: "Test Far", forelderrolle: "FAR" as const };
+const mor = { ident: genererFnr(), visningsnavn: "Test Mor", forelderrolle: "MOR" as const };
+const annen = { ident: genererFnr(), visningsnavn: "Test Annen", forelderrolle: "MOR" as const };
 const kandidat = { ident: genererFnr(), visningsnavn: "Test Kandidat", fødselsdato: "2017-01-01" };
 const gammeltBarn = { ident: genererFnr(), navn: "Test Gammelt Barn", alder: 8, erMyndig: false };
 
@@ -146,7 +146,7 @@ describe("tillegging før valgtsettet endres", () => {
     it("Barnebidrag avviser barn med ulike registrerte foreldre når den andre forelderen er ukjent", () => {
         const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
         mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far]);
-        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [annen]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [{ ...annen, forelderrolle: "FAR" }]);
         const { form, valg } = oppsett("Barnebidrag");
         form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
         form.setValue("roller", [
@@ -174,6 +174,16 @@ describe("tillegging før valgtsettet endres", () => {
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
         expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
         expect(form.getValues("roller")[1]?.erKjent).toBe(false);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("oppfostringsbidrag erstatter barnet selv om barna har ulikt antall registrerte foreldre", async () => {
+        mocks.foreldre.set(gammeltBarn.ident, [far]);
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        const { form, valg } = oppsett("Oppfostringsbidrag");
+
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
         expect(valg.kontrollerValg()).toBe(true);
     });
     it("oppfostringsbidrag stopper innsending av flere barn med samme kjente forelder når den andre er ukjent", () => {
@@ -247,14 +257,13 @@ describe("tillegging før valgtsettet endres", () => {
 
         await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toBe(skrivefeil);
     });
-    it("erstatter annen flokk og tømmer bare uforenlig forelder", async () => {
+    it("avviser barn med ulik registrert mor uten å endre tidligere valg", async () => {
         mocks.foreldre.set(kandidat.ident, [far, annen]);
         mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
         const { form, valg } = oppsett();
-        expect(await valg.onLeggTilBarn(kandidat, new AbortController().signal)).toBe(true);
-        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
-        expect(form.getValues("roller").find(({ type }) => type === "BP")?.ident).toBe(far.ident);
-        expect(form.getValues("roller").find(({ type }) => type === "BM")?.erKjent).toBeUndefined();
+        const før = form.getValues();
+        await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toThrow(/søskenflokk/);
+        expect(form.getValues()).toEqual(før);
     });
     it("beholder dokumentert helsøsken", async () => {
         mocks.foreldre.set(kandidat.ident, [far, mor]);
@@ -262,6 +271,84 @@ describe("tillegging før valgtsettet endres", () => {
         const { form, valg } = oppsett();
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
         expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+    });
+    it("beholder manuelt valgte barn når det nye barnet mangler relasjon", async () => {
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [{ ...gammeltBarn, manuellLagtTil: true }]);
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+    });
+    it("beholder manuelt valgte barn uten registrerte foreldre", async () => {
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        mocks.foreldre.set(gammeltBarn.ident, []);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [{ ...gammeltBarn, manuellLagtTil: true }]);
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+    });
+    it("godtar innsending når et manuelt valgt barn mangler registrert relasjon", async () => {
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [{ ...gammeltBarn, manuellLagtTil: true }]);
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far, mor]);
+
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("stopper innsending når ett barn har én og et annet har to registrerte foreldre", () => {
+        const nyttBarn = {
+            ident: kandidat.ident,
+            navn: kandidat.visningsnavn,
+            alder: 8,
+            erMyndig: false,
+            manuellLagtTil: true,
+        };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far, mor]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [far]);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
+
+        expect(valg.kontrollerValg()).toBe(false);
+    });
+    it("avviser manuelt barn med to foreldre når valgt barn har én registrert forelder", async () => {
+        mocks.foreldre.set(gammeltBarn.ident, [far]);
+        mocks.foreldre.set(kandidat.ident, [far, mor]);
+        const { form, valg } = oppsett();
+        const før = form.getValues();
+
+        await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toThrow(
+            /ett barn har én registrert forelder og et annet har to/,
+        );
+        expect(form.getValues()).toEqual(før);
+    });
+    it("avviser manuelt barn med én forelder når valgt barn har to registrerte foreldre", async () => {
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        mocks.foreldre.set(kandidat.ident, [far]);
+        const { form, valg } = oppsett();
+        const før = form.getValues();
+
+        await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toThrow(
+            /ett barn har én registrert forelder og et annet har to/,
+        );
+        expect(form.getValues()).toEqual(før);
+    });
+    it("avviser et manuelt barn når registrert forelder utelukker søskenflokken", () => {
+        const nyttBarn = {
+            ident: kandidat.ident,
+            navn: kandidat.visningsnavn,
+            alder: 8,
+            erMyndig: false,
+            manuellLagtTil: true,
+        };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], [far, mor]);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [annen]);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn]);
+
+        expect(valg.kontrollerValg()).toBe(false);
     });
     it("avviser registrerte foreldre som utelukker låst startforelder", async () => {
         mocks.start = {
@@ -274,7 +361,7 @@ describe("tillegging før valgtsettet endres", () => {
         await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toThrow(/låste startpersonen/);
         expect(form.getValues()).toEqual(før);
     });
-    it("beholder låst forelder ved tomt svar og erstatter tidligere barn uten søskenbevis", async () => {
+    it("beholder låst forelder og tidligere barn ved tomt svar", async () => {
         mocks.start = {
             låstIdent: far.ident,
             partISaken: { ident: far.ident, navn: far.visningsnavn, rolle: "bidragspliktig" },
@@ -282,13 +369,53 @@ describe("tillegging før valgtsettet endres", () => {
         const { form, valg } = oppsett();
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
         expect(form.getValues("roller")[0]?.ident).toBe(far.ident);
-        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+    });
+    it("beholder tidligere barn når bare ett barn har en registrert forelder", async () => {
+        mocks.foreldre.set(kandidat.ident, [far]);
+        mocks.foreldre.set(gammeltBarn.ident, []);
+        const { form, valg } = oppsett();
+
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("avviser ulike registrerte mødre selv om fedrene mangler", async () => {
+        mocks.foreldre.set(kandidat.ident, [annen]);
+        mocks.foreldre.set(gammeltBarn.ident, [mor]);
+        const { form, valg } = oppsett();
+        const før = form.getValues();
+
+        await expect(valg.onLeggTilBarn(kandidat, new AbortController().signal)).rejects.toThrow(/søskenflokk/);
+        expect(form.getValues()).toEqual(før);
+    });
+    it("godtar manglende relasjon når barna har ulike registrerte foreldreroller", async () => {
+        mocks.foreldre.set(kandidat.ident, [mor]);
+        mocks.foreldre.set(gammeltBarn.ident, [far]);
+        const { form, valg } = oppsett();
+
+        await valg.onLeggTilBarn(kandidat, new AbortController().signal);
+
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
+        expect(valg.kontrollerValg()).toBe(true);
+    });
+    it("avviser ulike registrerte mødre ved innsending selv når et tredje barn mangler relasjon", () => {
+        const tredje = { ident: genererFnr(), navn: "Tredje Barn", alder: 8, erMyndig: false };
+        const nyttBarn = { ident: kandidat.ident, navn: kandidat.visningsnavn, alder: 8, erMyndig: false };
+        mocks.client?.setQueryData(["foreldre", gammeltBarn.ident], []);
+        mocks.client?.setQueryData(["foreldre", nyttBarn.ident], [mor]);
+        mocks.client?.setQueryData(["foreldre", tredje.ident], [annen]);
+        const { form, valg } = oppsett();
+        form.setValue("valgteBarn", [gammeltBarn, nyttBarn, tredje]);
+
+        expect(valg.kontrollerValg()).toBe(false);
     });
     it("beholder 403 som feiltilstand for den eksisterende bekreftelsesveien", async () => {
         mocks.foreldre.set(kandidat.ident, new TilgangsFeilError("Forelder kan ikke vises"));
         const { form, valg } = oppsett();
         await valg.onLeggTilBarn(kandidat, new AbortController().signal);
-        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([kandidat.ident]);
+        expect(form.getValues("valgteBarn").map(({ ident }) => ident)).toEqual([gammeltBarn.ident, kandidat.ident]);
         expect(mocks.client?.getQueryState(["foreldre", kandidat.ident])?.status).toBe("error");
     });
     for (const avbryt of [true, false]) {

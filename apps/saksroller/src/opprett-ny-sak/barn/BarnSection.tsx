@@ -1,12 +1,11 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import { Alert, InlineMessage, Tag } from "@navikt/ds-react";
+import { ErrorMessage, InlineMessage, Tag } from "@navikt/ds-react";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { alderForBarn, tilBarn, validerNyttBarn } from "../../felles/barn/barn-regler";
 import { LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk";
 import { barnMedStandardMottaker } from "../../felles/reell-mottaker/reell-mottaker-valg";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
-import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { type Barnkurv, type BarnMedAlder, BarnMedAlderSchema } from "../skjema/opprett-sak-schema";
 import SkjemaSeksjon from "../skjema/SkjemaSeksjon";
@@ -148,18 +147,15 @@ function useLeggTilBarn({
 }
 
 function SøskenoppslagFeilet({ feilet }: { feilet: boolean }) {
-    const { visBareFeil } = useInnsendingsvisning();
-    if (visBareFeil || !feilet) return null;
+    if (!feilet) return null;
     return (
-        <Alert variant="warning" size="small">
+        <InlineMessage status="warning" size="small">
             Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
-        </Alert>
+        </InlineMessage>
     );
 }
 
 function Advarsler({ advarsler }: { advarsler: string[] }) {
-    const { visBareFeil } = useInnsendingsvisning();
-    if (visBareFeil) return null;
     return advarsler.map((melding) => (
         <InlineMessage key={melding} status="warning" size="small">
             <span className="personinfo">{melding}</span>
@@ -170,8 +166,8 @@ function Advarsler({ advarsler }: { advarsler: string[] }) {
 function ManglerBarnFeil({ antallValgt, melding }: { antallValgt: number; melding?: string }) {
     if (antallValgt > 0 || melding === undefined) return null;
     return (
-        <Alert variant="error" size="small">
+        <ErrorMessage size="small" role="alert">
             {melding}
-        </Alert>
+        </ErrorMessage>
     );
 }

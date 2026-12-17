@@ -63,12 +63,12 @@ export default function BarnkurvListe({
         if (!valg) return;
 
         const nyeValg = maksEttBarn ? begrensTilSisteValg(valg.valgteBarn, nåværendeBarn) : valg.valgteBarn;
-        const valgteBarnMedStandardForNye = nyeValg.map((barn) =>
+        const valgteBarnMedStandardMottakerForNye = nyeValg.map((barn) =>
             nåværendeBarn.some((valgt) => valgt.ident === barn.ident)
                 ? barn
                 : barnMedStandardMottaker(barn, reellMottakerRegel(barn.erMyndig)),
         );
-        form.setValue("valgteBarn", valgteBarnMedStandardForNye);
+        form.setValue("valgteBarn", valgteBarnMedStandardMottakerForNye);
         settÅpneKurver([kurvId]);
         const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, nyeValg);
         if (kurvbytte !== undefined) onKurvByttet?.(kurvbytte);

@@ -23,11 +23,11 @@ export function useSaksrollerStatus(harÅpneRedigeringer: boolean) {
     }, [harÅpneRedigeringer, nullstillStatusmeldinger]);
 
     useEffect(() => {
-        if ((feilmelding || suksessmelding) && statusRef.current) {
+        if (suksessmelding && statusRef.current) {
             statusRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
             statusRef.current.focus();
         }
-    }, [feilmelding, suksessmelding]);
+    }, [suksessmelding]);
 
     return {
         feilmelding,

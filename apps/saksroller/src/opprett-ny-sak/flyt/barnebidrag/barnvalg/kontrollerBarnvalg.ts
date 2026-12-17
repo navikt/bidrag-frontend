@@ -1,15 +1,15 @@
 import { TilgangsFeilError } from "@bidrag/api";
-import type { PersonDto } from "@bidrag/api/PersonApi";
 import type { QueryClient, QueryState } from "@tanstack/react-query";
 import type { MutableRefObject } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import {
+    type ForelderMedRolle,
     hentForeldreinformasjonForBarnQueryOptions,
     hentPersonMotpartBarnRelasjonQueryOptions,
     InnloggingsFeilError,
 } from "../../../../api/person.api";
 import type { BarnebidragSkjemaData, PartISaken } from "../../../skjema/opprett-sak-schema";
-import { erSøskenMedUkjentForelder, harEnSøskenflokk, harLåstStartperson } from "../barnebidrag-valg";
+import { feilVedUliktAntallForeldre, harLåstStartperson, harMotstridendeForeldre } from "../barnebidrag-valg";
 
 type Parametere = {
     form: UseFormReturn<BarnebidragSkjemaData>;
@@ -25,7 +25,7 @@ const VENTER_PÅ_RELASJONER = "Relasjonene kontrolleres. Vent til oppslaget er f
 
 type Oppslagsstatus = QueryState<unknown, Error> | undefined;
 
-type Foreldreoppslag = QueryState<PersonDto[], Error> | undefined;
+type Foreldreoppslag = QueryState<ForelderMedRolle[], Error> | undefined;
 
 export function kontrollerBarnvalg(parametere: Parametere): string | undefined {
     const { form, queryClient, innloggingsfeil, tillegging } = parametere;
@@ -35,7 +35,7 @@ export function kontrollerBarnvalg(parametere: Parametere): string | undefined {
     const states = form
         .getValues("valgteBarn")
         .map(({ ident }) =>
-            queryClient.getQueryState<PersonDto[], Error>(
+            queryClient.getQueryState<ForelderMedRolle[], Error>(
                 hentForeldreinformasjonForBarnQueryOptions({ ident }).queryKey,
             ),
         );
@@ -78,12 +78,12 @@ function kontrollerValgregler(
     const barn = form.getValues("valgteBarn");
     if (!harLåstStartperson(roller, barn, partISaken, låstIdent))
         return "Den låste startpersonen må fortsatt være med i saken.";
-    const foreldrePerBarn = states.map((state) =>
-        state?.status === "success" ? (state.data?.map(({ ident }) => ident) ?? []) : [],
-    );
-    const erSammeSøskenflokk =
-        harEnSøskenflokk(barn, foreldrePerBarn) || erSøskenMedUkjentForelder(foreldrePerBarn, roller);
-    if (!erSammeSøskenflokk) return "Velg barn fra bare én registrert søskenflokk.";
+    const foreldrePerBarn = states.map((state) => (state?.status === "success" ? (state.data ?? []) : []));
+    if (harMotstridendeForeldre(foreldrePerBarn)) return "Velg barn fra bare én registrert søskenflokk.";
+    if (erBidrag) {
+        const antallForeldreFeil = feilVedUliktAntallForeldre(foreldrePerBarn);
+        if (antallForeldreFeil) return antallForeldreFeil;
+    }
     if (!erBidrag && barn.length > 1) return "Du kan bare velge ett barn.";
     return undefined;
 }
