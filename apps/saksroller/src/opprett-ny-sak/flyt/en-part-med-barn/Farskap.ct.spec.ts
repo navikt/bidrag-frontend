@@ -111,6 +111,10 @@ test("bare ett barn kan velges fra kurven med ukjent forelder", async ({ mount, 
     await expect(barnOver18).toBeChecked();
     await expect(barnNummerTo).not.toBeChecked();
     await expect(component.getByText("1 valgt", { exact: true })).toBeVisible();
+    const mottaker = ukjentKurv.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+    await expect(mottaker).toHaveValue("barnet_selv");
+    await mottaker.selectOption("ingen");
+    await expect(mottaker).toHaveValue("ingen");
 });
 
 test("viser helsøsken sammen med manuelt valgt barn", async ({ mount, page }) => {

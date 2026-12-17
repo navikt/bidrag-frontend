@@ -63,6 +63,12 @@ describe("validerSak", () => {
         },
         {
             sakstype: "Barnebidrag",
+            beskrivelse: "ukjent BM og myndig barn uten RM",
+            sak: parter({ bp: BP, barn: [MYNDIG_BARN] }),
+            forventet: ["barn: Reell mottaker må registreres når bidragsmottaker er ukjent"],
+        },
+        {
+            sakstype: "Barnebidrag",
             beskrivelse: "ukjent BM og flere barn med RM",
             sak: parter({ bp: BP, barn: [BARN_MED_REGISTRERT_SAMHANDLER, MYNDIG_BARN_MED_RM] }),
             forventet: [],
@@ -71,7 +77,7 @@ describe("validerSak", () => {
             sakstype: "Barnebidrag",
             beskrivelse: "myndig barn uten RM",
             sak: parter({ bp: BP, bm: BM, barn: [MYNDIG_BARN] }),
-            forventet: ["barn: Reell mottaker må registreres for barn over 18 år"],
+            forventet: [],
         },
         {
             sakstype: "Barnebidrag",
@@ -120,7 +126,7 @@ describe("validerSak", () => {
             sakstype: "Farskap",
             beskrivelse: "myndig barn uten RM",
             sak: parter({ bm: BM, barn: [MYNDIG_BARN] }),
-            forventet: ["barn: Reell mottaker må registreres for barn over 18 år"],
+            forventet: [],
         },
         {
             sakstype: "Oppfostringsbidrag",
@@ -178,18 +184,14 @@ describe("validerSak ved endring", () => {
         expect(validerSak(sak, "Farskap", "endre")).toEqual([]);
     });
 
-    it("øvrige sperrer gjelder fortsatt", () => {
+    it("farskap med myndig barn uten RM sperrer ikke", () => {
         const sak = parter({ bm: BM, barn: [BARN, MYNDIG_BARN] });
-        expect(validerSak(sak, "Farskap", "endre").map((f) => f.melding)).toEqual([
-            "Reell mottaker må registreres for barn over 18 år",
-        ]);
+        expect(validerSak(sak, "Farskap", "endre")).toEqual([]);
     });
 
-    it("barnebidrag uten BM sperrer bare myndige barn uten RM", () => {
+    it("barnebidrag uten BM sperrer ikke barn uten RM ved endring", () => {
         const sak = parter({ bp: BP, barn: [BARN, MYNDIG_BARN] });
-        expect(validerSak(sak, "Barnebidrag", "endre").map((f) => f.melding)).toEqual([
-            "Reell mottaker må registreres for barn over 18 år",
-        ]);
+        expect(validerSak(sak, "Barnebidrag", "endre")).toEqual([]);
     });
 });
 
@@ -272,9 +274,9 @@ describe("finnSaksadvarsler", () => {
 describe("reellMottakerRegel", () => {
     it.each<{ sakstype: Sakstype; erMyndig: boolean; forventet: string | undefined }>([
         { sakstype: "Barnebidrag", erMyndig: false, forventet: "valgfri" },
-        { sakstype: "Barnebidrag", erMyndig: true, forventet: "påkrevd" },
+        { sakstype: "Barnebidrag", erMyndig: true, forventet: "valgfri-med-barnet-som-standard" },
         { sakstype: "Farskap", erMyndig: false, forventet: undefined },
-        { sakstype: "Farskap", erMyndig: true, forventet: "påkrevd" },
+        { sakstype: "Farskap", erMyndig: true, forventet: "valgfri-med-barnet-som-standard" },
         { sakstype: "Oppfostringsbidrag", erMyndig: false, forventet: "kun-samhandler" },
         { sakstype: "Oppfostringsbidrag", erMyndig: true, forventet: "kun-samhandler" },
         { sakstype: "Ektefellebidrag", erMyndig: true, forventet: undefined },

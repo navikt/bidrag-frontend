@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { alderForBarn, tilBarn, validerNyttBarn } from "../../felles/barn/barn-regler";
 import { LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk";
+import { barnMedStandardMottaker } from "../../felles/reell-mottaker/reell-mottaker-valg";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
 import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
@@ -53,6 +54,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
         synligeBarnkurver,
         maksEttBarn,
         onLeggTilBarn,
+        reellMottakerRegel,
     });
 
     return (
@@ -91,11 +93,13 @@ function useLeggTilBarn({
     synligeBarnkurver,
     maksEttBarn,
     onLeggTilBarn,
+    reellMottakerRegel,
 }: {
     barnForm: BarnForm;
     synligeBarnkurver: Barnkurv[];
     maksEttBarn: boolean;
     onLeggTilBarn?: BarnSectionProps<{ valgteBarn: BarnMedAlder[] }>["onLeggTilBarn"];
+    reellMottakerRegel: ReellMottakerRegel;
 }) {
     const { låstIdent, partISaken } = useOpprettSakStart();
     const erBarnSomStartperson = partISaken?.rolle === "barn_under_18" || partISaken?.rolle === "barn_over_18";
@@ -107,9 +111,8 @@ function useLeggTilBarn({
         if (!barnValidation.success) {
             throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
         }
-        const valgteBarn = maksEttBarn
-            ? [barnValidation.data]
-            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
+        const barn = barnMedStandardMottaker(barnValidation.data, reellMottakerRegel(barnValidation.data.erMyndig));
+        const valgteBarn = maksEttBarn ? [barn] : [...barnForm.getValues("valgteBarn"), barn];
         barnForm.setValue("valgteBarn", valgteBarn, {
             shouldValidate: barnForm.formState.isSubmitted,
             shouldDirty: true,

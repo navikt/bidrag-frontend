@@ -35,15 +35,10 @@ describe("lagSakRedigeringSchema", () => {
         expect(valider("Barnebidrag", [rolle("BM", BM), rolle("BP", BP), rolle("BA", BARN)])).toEqual([]);
     });
 
-    it("krever reell mottaker for myndig barn, men ikke når bare BM mangler", () => {
+    it("godtar barn uten reell mottaker ved endring når BM mangler", () => {
         expect(
             valider("Barnebidrag", [rolle("BM", ""), rolle("BA", BARN), rolle("BA", BARN_2, { erMyndig: true })]),
-        ).toEqual([
-            {
-                path: ["roller", 2, "reellMottaker"],
-                message: "Reell mottaker må registreres for barn over 18 år",
-            },
-        ]);
+        ).toEqual([]);
     });
 
     it("krever minst ett barn i barnebidrag uten BM", () => {

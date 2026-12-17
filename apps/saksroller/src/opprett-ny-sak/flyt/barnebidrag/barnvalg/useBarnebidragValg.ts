@@ -9,6 +9,8 @@ import {
     InnloggingsFeilError,
 } from "../../../../api/person.api";
 import { tilBarn } from "../../../../felles/barn/barn-regler";
+import { barnMedStandardMottaker } from "../../../../felles/reell-mottaker/reell-mottaker-valg";
+import { reellMottakerRegel } from "../../../../felles/saksregler";
 import { innsendingsvalgnøkkel } from "../../../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../../../skjema/OpprettSakStartContext";
 import {
@@ -234,7 +236,7 @@ export function useBarnebidragValg(
                 nyeRoller.map(({ type, ident, erKjent }) => [type, ident, erKjent]),
             );
             form.setValue("roller", nyeRoller, { shouldDirty: true });
-            replace([...beholdt, kandidat]);
+            replace([...beholdt, barnMedStandardMottaker(kandidat, reellMottakerRegel(sakstype)(kandidat.erMyndig))]);
             return true;
         } finally {
             ryddTillegging();

@@ -52,6 +52,48 @@ async function velgForelder(
 }
 
 test.describe("Start fra forelder med barn", () => {
+    test("beholder valgt BM når et søsken velges", async ({ mount, page }) => {
+        await mockOpprettSakApi(page);
+        const første = { ...testpersoner.barnOver18, visningsnavn: "Første myndige barn" };
+        const andre = { ...testpersoner.barnOver18, ident: genererFnr(), visningsnavn: "Andre myndige barn" };
+        const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+            person: bp,
+            relasjoner: [{ forelderrolleMotpart: "MOR", motpart: bm, fellesBarn: [første, andre] }],
+        });
+        await åpneSøskenflokker(component);
+
+        await component.getByRole("checkbox", { name: `Velg ${første.visningsnavn}` }).check();
+        const førsteMottaker = component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first();
+        await førsteMottaker.selectOption("ingen");
+        await component.getByRole("checkbox", { name: `Velg ${andre.visningsnavn}` }).check();
+        await expect(førsteMottaker).toHaveValue("ingen");
+        await expect(component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).last()).toHaveValue(
+            "barnet_selv",
+        );
+    });
+
+    test("nytt myndig barn får standardvalg etter at et annet barn er fjernet", async ({ mount, page }) => {
+        await mockOpprettSakApi(page);
+        const første = { ...testpersoner.barnOver18, visningsnavn: "Første myndige barn" };
+        const andre = { ...testpersoner.barnOver18, ident: genererFnr(), visningsnavn: "Andre myndige barn" };
+        const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+            person: bp,
+            relasjoner: [{ forelderrolleMotpart: "MOR", motpart: bm, fellesBarn: [første, andre] }],
+        });
+        await åpneSøskenflokker(component);
+
+        const førsteValg = component.getByRole("checkbox", { name: `Velg ${første.visningsnavn}` });
+        await førsteValg.check();
+        await expect(component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).first()).toHaveValue(
+            "barnet_selv",
+        );
+        await førsteValg.uncheck();
+        await component.getByRole("checkbox", { name: `Velg ${andre.visningsnavn}` }).check();
+        await expect(component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).last()).toHaveValue(
+            "barnet_selv",
+        );
+    });
+
     for (const status of [401, 500]) {
         test(`nytt manuelt barn avvises ved ${status} uten å fjerne eksisterende barn og foreldre`, async ({
             mount,
@@ -1070,6 +1112,75 @@ test.describe("Start fra forelder uten registrerte barn", () => {
 });
 
 test.describe("Start fra barn", () => {
+    test("myndig barn er standard mottaker når saken opprettes med kjent BM", async ({ mount, page }) => {
+        const requests = await mockOpprettSakApi(page);
+        await barnetsForeldre(page, [bp.ident, bm.ident]);
+        const component = await mount(`${STORY}/BarnOver18`);
+        await åpneSøskenflokker(component);
+
+        const barnIdent = await component
+            .getByRole("checkbox", { name: `Velg ${testpersoner.barnOver18.visningsnavn}` })
+            .getAttribute("value");
+        expect(barnIdent).toBeTruthy();
+        const mottaker = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottaker).toHaveValue("barnet_selv");
+        await velgForelder(component.getByRole("group", { name: "Bidragspliktig" }), "bidragspliktig", bp.visningsnavn);
+        await velgForelder(
+            component.getByRole("group", { name: "Bidragsmottaker" }),
+            "bidragsmottaker",
+            bm.visningsnavn,
+        );
+        await expect(mottaker).toHaveValue("barnet_selv");
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+
+        await expect
+            .poll(() => requests.create?.roller)
+            .toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        type: "BA",
+                        fodselsnummer: barnIdent,
+                        reellMottaker: { ident: barnIdent, verge: false },
+                    }),
+                ]),
+            );
+    });
+
+    test("valgt BM beholdes som mottaker for myndig barn ved opprettelse", async ({ mount, page }) => {
+        const requests = await mockOpprettSakApi(page);
+        await barnetsForeldre(page, [bp.ident, bm.ident]);
+        const component = await mount(`${STORY}/BarnOver18`);
+        await åpneSøskenflokker(component);
+
+        const barnIdent = await component
+            .getByRole("checkbox", { name: `Velg ${testpersoner.barnOver18.visningsnavn}` })
+            .getAttribute("value");
+        expect(barnIdent).toBeTruthy();
+        await velgForelder(component.getByRole("group", { name: "Bidragspliktig" }), "bidragspliktig", bp.visningsnavn);
+        await velgForelder(
+            component.getByRole("group", { name: "Bidragsmottaker" }),
+            "bidragsmottaker",
+            bm.visningsnavn,
+        );
+        const mottaker = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottaker).toHaveValue("barnet_selv");
+        await mottaker.selectOption("ingen");
+        await expect(mottaker).toHaveValue("ingen");
+        await component.getByRole("button", { name: /Opprett$/ }).click();
+
+        await expect
+            .poll(() => requests.create?.roller)
+            .toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        type: "BA",
+                        fodselsnummer: barnIdent,
+                        reellMottaker: null,
+                    }),
+                ]),
+            );
+    });
+
     test("bortvalgt startbarn må legges til igjen, og begge foreldre velges eksplisitt", async ({ mount, page }) => {
         const requests = await mockOpprettSakApi(page);
         await barnetsForeldre(page, [bp.ident, bm.ident]);

@@ -100,6 +100,24 @@ beforeEach(() => {
 });
 
 describe("tillegging før valgtsettet endres", () => {
+    it("setter myndig barn som mottaker ved manuelt søk uten å endre eksisterende valg", async () => {
+        const myndigBarn = { ...kandidat, fødselsdato: "2002-01-01" };
+        mocks.foreldre.set(myndigBarn.ident, [far, mor]);
+        mocks.foreldre.set(gammeltBarn.ident, [far, mor]);
+        const { form, valg } = oppsett();
+
+        await valg.onLeggTilBarn(myndigBarn, new AbortController().signal);
+
+        expect(form.getValues("valgteBarn")).toEqual([
+            gammeltBarn,
+            expect.objectContaining({
+                ident: myndigBarn.ident,
+                reellMottakerType: "barnet_selv",
+                reellMottaker: myndigBarn.ident,
+            }),
+        ]);
+    });
+
     it("Barnebidrag tillater flere helsøsken selv om BM ikke inngår i saken", async () => {
         mocks.foreldre.set(kandidat.ident, [far, mor]);
         mocks.foreldre.set(gammeltBarn.ident, [far, mor]);

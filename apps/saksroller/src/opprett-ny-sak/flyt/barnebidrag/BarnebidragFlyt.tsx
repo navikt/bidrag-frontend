@@ -3,8 +3,9 @@ import { Alert, Button } from "@navikt/ds-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
 import { useHentPersonMotpartBarnRelasjonSuspense } from "../../../api/person.api";
+import { barnMedStandardMottaker } from "../../../felles/reell-mottaker/reell-mottaker-valg";
 import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
-import { MYNDYG_BARN_ALDER } from "../../../felles/saksregler";
+import { MYNDYG_BARN_ALDER, reellMottakerRegel } from "../../../felles/saksregler";
 import BarnSection from "../../barn/BarnSection";
 import BMUtenBarnAlert from "../../barn/BMUtenBarnAlert";
 import ParterSeksjon from "../../parter/ParterSeksjon";
@@ -64,15 +65,19 @@ function lagStartverdier(
 
 function lagStartbarn(part: PartISaken, alder: number | null, fødselsdato: string | undefined): BarnMedAlder {
     const barnetsAlder = alder ?? 0;
-    return {
-        ident: part.ident,
-        navn: part.navn,
-        fødselsdato,
-        alder: barnetsAlder,
-        erMyndig: part.rolle === "barn_over_18" || barnetsAlder >= MYNDYG_BARN_ALDER,
-        manuellLagtTil: true,
-        diskresjonskode: part.diskresjonskode,
-    };
+    const erMyndig = part.rolle === "barn_over_18" || barnetsAlder >= MYNDYG_BARN_ALDER;
+    return barnMedStandardMottaker(
+        {
+            ident: part.ident,
+            navn: part.navn,
+            fødselsdato,
+            alder: barnetsAlder,
+            erMyndig,
+            manuellLagtTil: true,
+            diskresjonskode: part.diskresjonskode,
+        },
+        reellMottakerRegel("Barnebidrag")(erMyndig),
+    );
 }
 
 /**

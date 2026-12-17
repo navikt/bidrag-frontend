@@ -110,6 +110,29 @@ test.describe("LeggTilBarn", () => {
         await expect(dialog).toBeVisible();
     });
 
+    test("velger barnet selv som standard for myndig barn, men tillater BM", async ({ mount, page }) => {
+        const barnIdent = genererFnr();
+        await mockPersonInformasjonFørMount(page, {
+            [barnIdent]: {
+                ident: barnIdent,
+                visningsnavn: "Voksent Barn",
+                fødselsdato: `${new Date().getFullYear() - 19}-01-01`,
+            },
+        });
+        const component = await mount(STORY);
+        const dialog = component.getByRole("dialog", { name: "Legg til nytt barn i saken" });
+
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).fill(barnIdent);
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).press("Enter");
+        const mottaker = dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottaker).toHaveValue("barnet_selv");
+        await mottaker.selectOption("ingen");
+        await expect(mottaker).toHaveValue("ingen");
+        await dialog.getByRole("button", { name: "Legg til", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+    });
+
     test("krever ident på samhandler før myndig barn legges til", async ({ mount, page }) => {
         const barnIdent = genererFnr();
         await mockPersonInformasjonFørMount(page, {
