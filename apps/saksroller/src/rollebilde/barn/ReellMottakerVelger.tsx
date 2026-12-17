@@ -38,6 +38,10 @@ export default function ReellMottakerVelger({
     const [utkast, setUtkast] = useState<ReellMottakerValg>(() =>
         initialiserValg(verdi, regel, { ident: barnIdent ?? "", navn: barnNavn }),
     );
+    const utkastForVisning =
+        utkast.ident && utkast.ident === verdi.ident && !utkast.navn && verdi.navn
+            ? { ...utkast, navn: verdi.navn }
+            : utkast;
 
     const handleBekreft = () => {
         if (erSammeReellMottakerValg(utkast, verdi)) {
@@ -76,7 +80,7 @@ export default function ReellMottakerVelger({
             <ReellMottakerValgGruppe
                 barnNavn={barnNavn}
                 barnIdent={barnIdent ?? ""}
-                valg={utkast}
+                valg={utkastForVisning}
                 onValg={handleValg}
                 regel={regel}
                 feil={valideringsfeil}
