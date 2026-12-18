@@ -1,5 +1,5 @@
 import { BIDRAG_PERSON_API, TilgangsFeilError } from "@bidrag/api";
-import type { MotpartBarnRelasjonDto, PersonDto, PersonRequest } from "@bidrag/api/PersonApi";
+import type { ForelderBarnRelasjon, MotpartBarnRelasjonDto, PersonDto, PersonRequest } from "@bidrag/api/PersonApi";
 import { SecureLoggerService, StringUtils } from "@bidrag/common";
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { type AxiosError, isAxiosError } from "axios";
@@ -7,6 +7,8 @@ import { InnloggingsFeilError } from "./innloggingsfeil";
 import { QueryKeys } from "./sak.api";
 
 export { InnloggingsFeilError };
+
+export type ForelderMedRolle = PersonDto & { forelderrolle?: ForelderBarnRelasjon["relatertPersonsRolle"] };
 
 export const useHentPersonData = (ident?: string) => {
     return useQuery({
@@ -117,20 +119,25 @@ export function hentForeldreinformasjonForBarnQueryOptions(request: PersonReques
             if (!request?.ident) return [];
 
             const relasjoner = await hentForeldrerelasjonerForBarn(request);
-            const foreldreIdenter = relasjoner.forelderBarnRelasjon
-                .filter((relasjon) => relasjon.minRolleForPerson === "BARN")
-                .map((relasjon) => relasjon.relatertPersonsIdent)
-                .filter((ident): ident is string => ident !== undefined);
+            const foreldreRelasjoner = relasjoner.forelderBarnRelasjon.filter(
+                (relasjon): relasjon is ForelderBarnRelasjon & { relatertPersonsIdent: string } =>
+                    relasjon.minRolleForPerson === "BARN" && !!relasjon.relatertPersonsIdent,
+            );
 
-            if (foreldreIdenter.length === 0) {
+            if (foreldreRelasjoner.length === 0) {
                 return [];
             }
 
             SecureLoggerService.info(
-                `Hentet foreldre for barn med ident ${request.ident}. Antall foreldre: ${foreldreIdenter.length}`,
+                `Hentet foreldre for barn med ident ${request.ident}. Antall foreldre: ${foreldreRelasjoner.length}`,
             ).catch(console.error);
 
-            const foreldre = await Promise.all(foreldreIdenter.map(hentForelderPerson));
+            const foreldre = await Promise.all(
+                foreldreRelasjoner.map(async ({ relatertPersonsIdent, relatertPersonsRolle }) => ({
+                    ...(await hentForelderPerson(relatertPersonsIdent)),
+                    forelderrolle: relatertPersonsRolle,
+                })),
+            );
 
             return foreldre;
         },

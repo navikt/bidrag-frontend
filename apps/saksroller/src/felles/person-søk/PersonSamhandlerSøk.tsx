@@ -1,5 +1,5 @@
 import { PersonSokButton, SamhandlerSokButton } from "@bidrag/common";
-import { BodyShort, Box, HStack, InlineMessage, Loader, Search, VStack } from "@navikt/ds-react";
+import { BodyShort, Box, InlineMessage, Search, VStack } from "@navikt/ds-react";
 import type { KeyboardEvent } from "react";
 import type { ISamhandlerPersonInfo } from "../../api/samhandler.api";
 import { NyttFødselsnummerMelding } from "../person/PersonRolleKort.tsx";
@@ -54,7 +54,7 @@ export default function PersonSamhandlerSøk({
     }
 
     return (
-        <VStack gap="space-8" width="100%" minWidth="0">
+        <VStack gap="space-8" width="100%" minWidth="0" aria-busy={samhandlerPersonFn.isPending}>
             <Box width="100%" minWidth="0">
                 <Search
                     autoComplete="off"
@@ -90,12 +90,6 @@ export default function PersonSamhandlerSøk({
                     </>
                 )}
             </BodyShort>
-            {samhandlerPersonFn.isPending && (
-                <HStack gap="space-8">
-                    <Loader size="small" title="Søker…" />
-                    <BodyShort size="small">Søker…</BodyShort>
-                </HStack>
-            )}
             {searchErrorMessage ? (
                 <InlineMessage status="warning" size="small">
                     {searchErrorMessage}

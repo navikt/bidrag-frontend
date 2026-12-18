@@ -14,6 +14,7 @@ import {
     fraReellMottakerValg,
     initialiserValg,
     MANGLER_REELL_MOTTAKER_MELDING,
+    standardMottakervalgForBarn,
 } from "../../felles/reell-mottaker/reell-mottaker-valg.ts";
 import { MYNDYG_BARN_ALDER, reellMottakerRegel, type Sakstype } from "../../felles/saksregler.ts";
 import type { SakRedigeringData } from "../../felles/sakvisning-schema.ts";
@@ -90,12 +91,7 @@ export default function LeggTilBarn({ søsken = [], sakstype, visSøk, setVisSø
         }
 
         const regel = finnReellMottakerValgregel(person);
-        const barn = { ident: person.ident, navn: person.visningsnavn };
-        const valg = initialiserValg(
-            valgtReellMottaker?.barnIdent === person.ident ? valgtReellMottaker.valg : {},
-            regel ?? "valgfri",
-            barn,
-        );
+        const valg = finnValgForNyttBarn(person, regel, valgtReellMottaker);
         if (!kanBekrefteReellMottaker(valg, regel)) {
             setReellMottakerFeil({ barnIdent: person.ident, melding: MANGLER_REELL_MOTTAKER_MELDING });
             return;
@@ -174,12 +170,8 @@ function NyttBarnReellMottaker({
     onValg: (valg: ReellMottakerValg) => void;
     onFeil: (feil: string) => void;
 }) {
-    const lagretValg = valgtReellMottaker?.barnIdent === barn.ident ? valgtReellMottaker.valg : {};
     const feil = reellMottakerFeil?.barnIdent === barn.ident ? reellMottakerFeil.melding : undefined;
-    const valg = initialiserValg(lagretValg, regel, {
-        ident: barn.ident,
-        navn: barn.visningsnavn,
-    });
+    const valg = finnValgForNyttBarn(barn, regel, valgtReellMottaker);
 
     const handleValg = (nyttValg: ReellMottakerValg) => {
         onValg(nyttValg);
@@ -196,6 +188,17 @@ function NyttBarnReellMottaker({
             feil={feil}
         />
     );
+}
+
+function finnValgForNyttBarn(
+    barn: PersonDto,
+    regel: ReellMottakerValgregel | undefined,
+    valgtMottaker?: BarnReellMottakerValg,
+): ReellMottakerValg {
+    const valgt = valgtMottaker?.barnIdent === barn.ident ? valgtMottaker.valg : undefined;
+    const barnInfo = { ident: barn.ident, navn: barn.visningsnavn };
+    const standard = standardMottakervalgForBarn(barnInfo, regel);
+    return initialiserValg(valgt ?? standard ?? {}, regel ?? "valgfri", barnInfo);
 }
 
 function SøskenListe({

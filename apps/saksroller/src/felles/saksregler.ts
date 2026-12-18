@@ -92,6 +92,15 @@ export function validerSak(parter: SakParter, sakstype: Sakstype, kontekst: Saks
     if (sakstype === "Oppfostringsbidrag" && kontekst === "opprett") {
         krev(antallBarn <= 1, { gjelder: "barnliste", melding: "En oppfostringsbidragssak kan bare gjelde ett barn." });
     }
+    parter.barn.forEach((barn, indeks) => {
+        const mottakerIdent = barn.reellMottaker?.trim();
+        krev(!mottakerIdent || ![bp, bm].includes(mottakerIdent), {
+            gjelder: "barn",
+            indeks,
+            felt: "reellMottaker",
+            melding: "Bidragspliktig og bidragsmottaker kan ikke registreres som reell mottaker.",
+        });
+    });
     feil.push(...validerReellMottakere(parter, sakstype, kontekst));
 
     return feil;
@@ -139,17 +148,17 @@ export function erSammeForelder(bp: string | undefined, bm: string | undefined):
 /** Valget saksbehandler får for reell mottaker på et barn, eller `undefined` når valget ikke er aktuelt. */
 export type ReellMottakerRegel = (barnErMyndig: boolean) => ReellMottakerValgregel | undefined;
 
-/** 🔴 Reell mottaker per sakstype. Farskap følger bidrag-sak, som krever reell mottaker for myndige barn. */
+/** 🔴 Reell mottaker per sakstype. */
 export function reellMottakerRegel(sakstype: Sakstype): ReellMottakerRegel {
     switch (sakstype) {
         case "Ektefellebidrag":
             return () => undefined;
         case "Farskap":
-            return (erMyndig) => (erMyndig ? "påkrevd" : undefined);
+            return (erMyndig) => (erMyndig ? "valgfri-med-barnet-som-standard" : undefined);
         case "Oppfostringsbidrag":
             return () => "kun-samhandler";
         case "Barnebidrag":
-            return (erMyndig) => (erMyndig ? "påkrevd" : "valgfri");
+            return (erMyndig) => (erMyndig ? "valgfri-med-barnet-som-standard" : "valgfri");
     }
 }
 
@@ -179,5 +188,5 @@ function reellMottakerGrunn(regel: ReellMottakerRegel, erMyndig: boolean): Reell
     const valgregel = regel(erMyndig);
     if (valgregel === "kun-samhandler") return "alltid";
     if (valgregel !== "påkrevd") return null;
-    return erMyndig ? "myndig-barn" : "ukjent-bidragsmottaker";
+    return "ukjent-bidragsmottaker";
 }

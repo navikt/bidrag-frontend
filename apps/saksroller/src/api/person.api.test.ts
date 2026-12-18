@@ -42,6 +42,27 @@ beforeEach(() => {
 });
 
 describe("hentForeldreinformasjonForBarnQueryOptions", () => {
+    it("beholder den registrerte foreldrerollen sammen med personen", async () => {
+        const mor = { ident: genererFnr(), visningsnavn: "Test Mor" };
+        const far = { ident: genererFnr(), visningsnavn: "Test Far" };
+        mocks.hentForelderBarnRelasjon1.mockResolvedValue({
+            data: {
+                forelderBarnRelasjon: [
+                    { minRolleForPerson: "BARN", relatertPersonsIdent: mor.ident, relatertPersonsRolle: "MOR" },
+                    { minRolleForPerson: "BARN", relatertPersonsIdent: far.ident, relatertPersonsRolle: "FAR" },
+                ],
+            },
+        });
+        mocks.hentPersonPost.mockImplementation(async ({ ident }: { ident: string }) => ({
+            data: ident === mor.ident ? mor : far,
+        }));
+
+        await expect(hentForeldreinformasjonForBarnQueryOptions({ ident: genererFnr() }).queryFn()).resolves.toEqual([
+            { ...mor, forelderrolle: "MOR" },
+            { ...far, forelderrolle: "FAR" },
+        ]);
+    });
+
     it("lar feil fra relasjonsoppslaget fortsette som sperrende feil", async () => {
         const feil = statusFeil(403);
         mocks.hentForelderBarnRelasjon1.mockRejectedValue(feil);

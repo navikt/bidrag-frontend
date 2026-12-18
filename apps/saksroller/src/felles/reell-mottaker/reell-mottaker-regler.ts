@@ -4,7 +4,7 @@ import type { ReellMottakerValg, ReellMottakerValgregel } from "./ReellMottakerV
 
 export type ReellMottakerSkjemaverdi = z.infer<typeof ReellMottakerFelterSchema>;
 
-export type ReellMottakerValideringsgrunn = "myndig-barn" | "ukjent-bidragsmottaker" | "alltid";
+export type ReellMottakerValideringsgrunn = "ukjent-bidragsmottaker" | "alltid";
 
 export type ReellMottakerFeil = {
     felt: "reellMottakerType" | "reellMottaker" | "reellMottakerEntitetstype";
@@ -50,12 +50,11 @@ export function kanBekrefteReellMottaker(
     if (erAnnenReellMottaker(valg.type)) {
         return Boolean(valg.ident);
     }
-    const påkrevd = regel !== undefined && regel !== "valgfri";
+    const påkrevd = regel === "påkrevd";
     return !påkrevd || (valg.type === "barnet_selv" && Boolean(valg.ident));
 }
 
 const PÅKREVD_MELDING: Record<ReellMottakerValideringsgrunn, string> = {
-    "myndig-barn": "Reell mottaker må registreres for barn over 18 år",
     "ukjent-bidragsmottaker": "Reell mottaker må registreres når bidragsmottaker er ukjent",
     alltid: "Reell mottaker må registreres for hvert barn",
 };
@@ -69,6 +68,7 @@ export function validerReellMottaker(
     return [
         ...feilForSamhandlermerking(verdi),
         ...feilForBarnetsIdent(verdi, barnIdent),
+        ...feilForUfullstendigMottakervalg(verdi),
         ...(grunn ? feilForPåkrevdMottaker(verdi, grunn, tillatUendretLagretMottaker) : []),
     ];
 }
@@ -97,6 +97,11 @@ function feilForBarnetsIdent(verdi: ReellMottakerSkjemaverdi, barnIdent?: string
     return [];
 }
 
+function feilForUfullstendigMottakervalg(verdi: ReellMottakerSkjemaverdi): ReellMottakerFeil[] {
+    if (!erAnnenReellMottaker(verdi.reellMottakerType) || verdi.reellMottaker?.trim()) return [];
+    return [{ felt: "reellMottaker", melding: "Du må registrere reell mottaker" }];
+}
+
 function feilForPåkrevdMottaker(
     verdi: ReellMottakerSkjemaverdi,
     grunn: ReellMottakerValideringsgrunn,
@@ -106,9 +111,6 @@ function feilForPåkrevdMottaker(
     const harIdent = Boolean(verdi.reellMottaker?.trim());
     if (!verdi.reellMottakerType) {
         feil.push({ felt: "reellMottakerType", melding: PÅKREVD_MELDING[grunn] });
-    }
-    if (erAnnenReellMottaker(verdi.reellMottakerType) && !harIdent) {
-        feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
     }
     const måVæreSamhandler = grunn === "alltid" && harIdent && !erBarnetFeilaktigMerketSamhandler(verdi);
     if (måVæreSamhandler && !erRegistrertSamhandler(verdi, tillatUendretLagretMottaker)) {

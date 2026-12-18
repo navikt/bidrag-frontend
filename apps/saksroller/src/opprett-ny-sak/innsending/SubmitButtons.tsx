@@ -1,5 +1,5 @@
 import { TilgangsFeilError } from "@bidrag/api";
-import { Alert, VStack } from "@navikt/ds-react";
+import { LocalAlert, VStack } from "@navikt/ds-react";
 import axios, { type AxiosError } from "axios";
 import { type MouseEvent, type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { useFormContext } from "react-hook-form";
@@ -15,7 +15,7 @@ type Props = {
     isLoading?: boolean;
     error?: AxiosError<string> | TilgangsFeilError | null;
     saksnummer?: string | null;
-    harEksisterendeSak?: boolean;
+    venterPåOppslag?: boolean;
 };
 
 export function feilmeldingTekst(error: Error | null | undefined) {
@@ -46,7 +46,7 @@ function useRedirectEtterOpprettelse(saksnummer: string | null | undefined, redi
     }, [saksnummer]);
 }
 
-function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, harEksisterendeSak }: Props) {
+function useSubmitHandling({ blocked = false, isLoading = false, saksnummer }: Props) {
     const afterSubmitRedirect = useRef<Redirectmål>(null);
     const form = useFormContext();
     const { onAvbryt, onOpprettet } = useOpprettSakStart();
@@ -64,11 +64,6 @@ function useSubmitHandling({ blocked = false, isLoading = false, saksnummer, har
             visForsøk();
             event.preventDefault();
             void form.trigger();
-            if (harEksisterendeSak) {
-                const varsel = event.currentTarget.form?.querySelector<HTMLElement>("[data-eksisterende-sak-varsel]");
-                varsel?.scrollIntoView({ behavior: "smooth", block: "center" });
-                varsel?.focus();
-            }
             return;
         }
         visForsøk();
@@ -104,41 +99,64 @@ export default function SubmitButtons({
     isLoading = false,
     error,
     saksnummer,
-    harEksisterendeSak,
+    venterPåOppslag,
 }: Props) {
     const errorRef = useRef<HTMLDivElement>(null);
-    const { visBareFeil } = useInnsendingsvisning();
+    const { visOppsummering, forsøksnummer } = useInnsendingsvisning();
     const { afterSubmitRedirect, velgHandling, onAvbryt, onOpprettet, modal } = useSubmitHandling({
         blocked,
         isLoading,
         saksnummer,
-        harEksisterendeSak,
     });
-    const visFeil = !visBareFeil && Boolean(error);
 
     useEffect(
         function visInnsendingsfeil() {
-            if (visFeil && errorRef.current) {
+            if (visOppsummering && errorRef.current) {
                 errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
                 errorRef.current.focus();
             }
         },
-        [visFeil, error],
+        [visOppsummering, forsøksnummer],
     );
 
     return (
         <VStack gap="space-8">
-            {visFeil && (
-                <Alert variant="error" size="small" ref={errorRef} tabIndex={-1}>
-                    {feilmeldingTekst(error)}
-                </Alert>
+            {error && (
+                <LocalAlert status="error" size="small" as="div">
+                    <LocalAlert.Header>
+                        <LocalAlert.Title>Feil ved oppretting</LocalAlert.Title>
+                    </LocalAlert.Header>
+                    <LocalAlert.Content>{feilmeldingTekst(error)}</LocalAlert.Content>
+                </LocalAlert>
+            )}
+            {visOppsummering && (
+                <LocalAlert
+                    status="error"
+                    size="small"
+                    as="div"
+                    ref={errorRef}
+                    tabIndex={-1}
+                    data-testid="innsendingsfeil"
+                >
+                    <LocalAlert.Header>
+                        <LocalAlert.Title>
+                            {venterPåOppslag
+                                ? "Saken kan ikke opprettes ennå. Vent til oppslagene er ferdige."
+                                : "Saken kan ikke opprettes. Se feilene over."}
+                        </LocalAlert.Title>
+                    </LocalAlert.Header>
+                </LocalAlert>
             )}
             {saksnummer ? (
-                <Alert variant="success" size="small" role="status">
-                    {!onOpprettet && afterSubmitRedirect.current !== null
-                        ? `Sak opprettet med saksnummer ${saksnummer}. Omdirigerer...`
-                        : `Sak opprettet med saksnummer ${saksnummer}.`}
-                </Alert>
+                <LocalAlert status="success" size="small" as="div" role="status">
+                    <LocalAlert.Header>
+                        <LocalAlert.Title>
+                            {!onOpprettet && afterSubmitRedirect.current !== null
+                                ? `Sak opprettet med saksnummer ${saksnummer}. Omdirigerer...`
+                                : `Sak opprettet med saksnummer ${saksnummer}.`}
+                        </LocalAlert.Title>
+                    </LocalAlert.Header>
+                </LocalAlert>
             ) : modal ? null : (
                 <OpprettSakSideknapper
                     isLoading={isLoading}

@@ -1,7 +1,6 @@
 import type { TilgangsFeilError } from "@bidrag/api";
-import { Alert } from "@navikt/ds-react";
+import { LocalAlert } from "@navikt/ds-react";
 import type { AxiosError } from "axios";
-import LasterSkeleton from "../skjema/LasterSkeleton";
 
 type Props = {
     isLoading: boolean;
@@ -9,15 +8,14 @@ type Props = {
 };
 
 export default function EnhetInfoAlert({ isLoading, error }: Props) {
-    if (isLoading) {
-        return <LasterSkeleton tekst="Henter enhet for person..." />;
-    }
-
-    if (error) {
+    if (!isLoading && error) {
         return (
-            <Alert variant="error" size="small">
-                {error.message}
-            </Alert>
+            <LocalAlert status="error" size="small" as="div">
+                <LocalAlert.Header>
+                    <LocalAlert.Title>Kunne ikke bestemme enhet</LocalAlert.Title>
+                </LocalAlert.Header>
+                <LocalAlert.Content>{error.message}</LocalAlert.Content>
+            </LocalAlert>
         );
     }
 

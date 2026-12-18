@@ -47,6 +47,7 @@ function useTilgangUtenBm(
     return {
         blokkert: erUkjent && (isLoading || kanOpprette !== true),
         mangler: erUkjent && !isLoading && kanOpprette === false,
+        laster: erUkjent && isLoading,
     };
 }
 
@@ -144,9 +145,13 @@ export function useFlowSubmission<T extends FormMedKategori>({
         eksisterendeSak,
         isLoading: isLoadingHentSak,
         harFeil: eksisterendeSakFeilet,
-        infoMelding,
+        statusmelding,
+        sakerUtenMotpart,
+        barnOppslagFeilet,
+        barnesaker,
     } = useEksisterendeSakSjekk({
         ...eksisterendeSakParter(valgtBidragspliktig, valgtBidragsmottaker),
+        valgteBarn,
         erEktefellebidrag,
     });
 
@@ -175,15 +180,22 @@ export function useFlowSubmission<T extends FormMedKategori>({
         enhetError,
         blocked,
         manglerTilgangUtenBm: tilgangUtenBm.mangler,
+        venterPåOppslag: isLoadingHentSak || isLoadingEnhet || tilgangUtenBm.laster || lasterRelasjoner,
         submitError: opprettSak.error,
         isLoading: opprettSak.isLoading,
         saksnummer: opprettSak.saksnummer,
-        harEksisterendeSak,
     };
 
     return {
         onSubmit,
-        sakStatus: { infoMelding, harEksisterendeSak, eksisterendeSak, isLoading: isLoadingHentSak },
+        sakStatus: {
+            statusmelding,
+            sakerUtenMotpart,
+            barnOppslagFeilet,
+            eksisterendeSak,
+            isLoading: isLoadingHentSak,
+            barnesaker,
+        },
         innsending,
     };
 }
