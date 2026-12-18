@@ -9,7 +9,7 @@ import {
 } from "@bidrag/api/BidragBehandlingApiV1";
 import { ObjectUtils } from "@bidrag/common";
 import { FloppydiskIcon, PencilIcon, TrashIcon } from "@navikt/aksel-icons";
-import { BodyShort, Button, Heading, Table } from "@navikt/ds-react";
+import { Alert, BodyShort, Button, Heading, Table } from "@navikt/ds-react";
 import { useMemo, useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { BehandlingAlert } from "../../../../common/components/BehandlingAlert";
@@ -22,6 +22,7 @@ import text from "../../../../common/constants/texts";
 import { useBehandlingProvider } from "../../../../common/context/BehandlingContext";
 import { actionOnEnter } from "../../../../common/helpers/keyboardHelpers";
 import { useGetBehandlingV2, useRefetchFFInfoFn } from "../../../../common/hooks/useApiData";
+import { getValutakodeOptions, useValutakoder } from "../../../../common/hooks/useValutakoder";
 import { hentVisningsnavn } from "../../../../common/hooks/useVisningsnavn";
 import {
     addMonthsIgnoreDay,
@@ -151,25 +152,36 @@ const Valuta = ({
     editableRow: boolean;
 }) => {
     const { lesemodus } = useBehandlingProvider();
+    const { data: valutakoder, isError } = useValutakoder(item.fom, item.tom, gjelderUtland);
+    const valgtValutakodeVisningsnavn = item.valutakode
+        ? (valutakoder?.find(({ kode }) => kode === item.valutakode)?.visningsnavn ?? hentVisningsnavn(item.valutakode))
+        : "";
+    const valutakodeOptions = useMemo(
+        () => getValutakodeOptions(valutakoder, item.valutakode, valgtValutakodeVisningsnavn),
+        [valutakoder, item.valutakode, valgtValutakodeVisningsnavn],
+    );
+
     return (
         <>
+            {isError && gjelderUtland && <Alert variant="error">{text.error.hentingAvValutakoder}</Alert>}
             {!lesemodus && editableRow && gjelderUtland && (
                 <FormControlledSelectField
                     name={field}
                     label={text.label.valuta}
                     className="w-max max-h-[10px]"
                     hideLabel
+                    disabled={!valutakoder || isError}
                 >
                     <option value="">{text.select.velgValuta}</option>
-                    {Object.keys(Valutakode).map((value) => (
-                        <option key={value} value={value}>
-                            {hentVisningsnavn(value)}
+                    {valutakodeOptions.map(({ kode, visningsnavn }) => (
+                        <option key={kode} value={kode}>
+                            {visningsnavn}
                         </option>
                     ))}
                 </FormControlledSelectField>
             )}{" "}
             {(lesemodus || !editableRow) && gjelderUtland && item.valutakode && (
-                <div className="h-6 flex items-center justify-start">{hentVisningsnavn(item.valutakode)}</div>
+                <div className="h-6 flex items-center justify-start">{valgtValutakodeVisningsnavn}</div>
             )}
             {!gjelderUtland && (
                 <div className="h-6 flex items-center justify-start">{hentVisningsnavn(Valutakode.NOK)}</div>

@@ -112,6 +112,7 @@ const tekster = {
         feilmelding: "Det har skjedd en feil",
         feilVedOppdatering: "Det har skjedd en feil ved oppdatering",
         hentingAvNotat: "Det skjedde en feil ved henting av notat",
+        hentingAvValutakoder: "Kunne ikke hente valutakoder. Prøv å laste siden på nytt.",
         hentingAvVedtak: "Det skjedde en feil ved henting av vedtak",
         hullIPerioder: "Det er perioder uten status.",
         manglerBegrunnelse: "Begrunnelse må fylles ut",
