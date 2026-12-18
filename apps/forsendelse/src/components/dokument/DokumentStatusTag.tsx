@@ -3,17 +3,35 @@ import { DokumentStatus, DokumentStatusDisplayName, DokumentStatusTags } from ".
 
 interface DokumentStatusTagProps {
     status: DokumentStatus;
+    bestillingHindretAv?: "BBM_BESTILLING_DEAKTIVERT" | null;
+    automatiskeBestillingsforsøkAvsluttet?: boolean;
 }
-export default function DokumentStatusTag({ status }: DokumentStatusTagProps) {
-    const erUnderProduksjon = [
-        DokumentStatus.UNDER_PRODUKSJON,
-        DokumentStatus.BESTILLING_FEILET,
-        DokumentStatus.IKKE_BESTILT,
-    ].includes(status);
+export default function DokumentStatusTag({
+    status,
+    bestillingHindretAv,
+    automatiskeBestillingsforsøkAvsluttet,
+}: DokumentStatusTagProps) {
+    const statusTekst = bestillingHindretAv
+        ? "Bestilling stoppet"
+        : automatiskeBestillingsforsøkAvsluttet && status === DokumentStatus.UNDER_PRODUKSJON
+          ? "Venter på svar"
+          : (DokumentStatusDisplayName[status] ?? "Ukjent");
+    const erUnderProduksjon =
+        [DokumentStatus.UNDER_PRODUKSJON, DokumentStatus.IKKE_BESTILT].includes(status) &&
+        !bestillingHindretAv &&
+        !automatiskeBestillingsforsøkAvsluttet;
     return (
         <span className="flex flex-row gap-[5px] align-center">
-            <Tag variant={DokumentStatusTags[status]} size="xsmall" className="w-max p-[0.3rem] rounded-md">
-                {DokumentStatusDisplayName[status] ?? "Ukjent"}
+            <Tag
+                variant={
+                    bestillingHindretAv || automatiskeBestillingsforsøkAvsluttet
+                        ? "warning"
+                        : DokumentStatusTags[status]
+                }
+                size="xsmall"
+                className="w-max p-[0.3rem] rounded-md"
+            >
+                {statusTekst}
             </Tag>
             {erUnderProduksjon && <Loader size="xsmall" />}
         </span>
