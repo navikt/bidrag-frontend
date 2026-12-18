@@ -47,6 +47,46 @@ describe.each(["opprett", "endre"] as const)("felles regler ved %s", (kontekst) 
         },
     );
 
+    it("avviser bidragspliktig som eksplisitt reell mottaker", () => {
+        const sak = parter({
+            bp: BP,
+            bm: BM,
+            barn: [barn(BARN.ident, { reellMottakerType: "person", reellMottaker: BP })],
+        });
+
+        expect(validerSak(sak, "Barnebidrag", kontekst)).toEqual(
+            expect.arrayContaining([expect.objectContaining({ gjelder: "barn", indeks: 0, felt: "reellMottaker" })]),
+        );
+    });
+
+    it("avviser bidragsmottaker som eksplisitt reell mottaker", () => {
+        const sak = parter({
+            bp: BP,
+            bm: BM,
+            barn: [barn(BARN.ident, { reellMottakerType: "person", reellMottaker: BM })],
+        });
+
+        expect(validerSak(sak, "Barnebidrag", kontekst)).toEqual(
+            expect.arrayContaining([expect.objectContaining({ gjelder: "barn", indeks: 0, felt: "reellMottaker" })]),
+        );
+    });
+
+    it("tillater bidragsmottaker som standard uten eksplisitt reell mottaker", () => {
+        const sak = parter({ bp: BP, bm: BM, barn: [BARN] });
+
+        expect(validerSak(sak, "Barnebidrag", kontekst)).toEqual([]);
+    });
+
+    it("tillater en annen person som reell mottaker", () => {
+        const sak = parter({
+            bp: BP,
+            bm: BM,
+            barn: [barn(BARN.ident, { reellMottakerType: "person", reellMottaker: "annen-ident" })],
+        });
+
+        expect(validerSak(sak, "Barnebidrag", kontekst)).toEqual([]);
+    });
+
     it("varsler om nytt barn over 24 år", () => {
         const sak = parter({ bp: BP, bm: BM, barn: [barn(BARN.ident, { alder: 25, navn: "Ola" })] });
         expect(finnSaksadvarsler(sak, "Barnebidrag", kontekst)).toEqual([

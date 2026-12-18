@@ -92,6 +92,15 @@ export function validerSak(parter: SakParter, sakstype: Sakstype, kontekst: Saks
     if (sakstype === "Oppfostringsbidrag" && kontekst === "opprett") {
         krev(antallBarn <= 1, { gjelder: "barnliste", melding: "En oppfostringsbidragssak kan bare gjelde ett barn." });
     }
+    parter.barn.forEach((barn, indeks) => {
+        const mottakerIdent = barn.reellMottaker?.trim();
+        krev(!mottakerIdent || ![bp, bm].includes(mottakerIdent), {
+            gjelder: "barn",
+            indeks,
+            felt: "reellMottaker",
+            melding: "Bidragspliktig og bidragsmottaker kan ikke registreres som reell mottaker.",
+        });
+    });
     feil.push(...validerReellMottakere(parter, sakstype, kontekst));
 
     return feil;

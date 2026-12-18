@@ -34,7 +34,8 @@ export function useRelasjonsregler({
     const annenForelderStopper = !annenForelderTillatt && annenForelder.length > 0;
     const harOppslagsfeil = oppslagsfeil.length > 0;
     const harInnloggingsfeil = innloggingsfeil.length > 0;
-    const harInnsendingsfeil = annenForelderStopper ||
+    const harInnsendingsfeil =
+        annenForelderStopper ||
         harOppslagsfeil ||
         harInnloggingsfeil ||
         relasjonsbekreftelse.visFeil ||

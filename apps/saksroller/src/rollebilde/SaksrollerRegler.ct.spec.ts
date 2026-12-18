@@ -20,6 +20,23 @@ const utenBidragspliktig = [
     lagRolle({ fodselsnummer: testpersoner.barn.ident, type: "BA", rolleType: "BA" }),
 ];
 
+test("avviser BP valgt som reell mottaker ved lagring", async ({ mount, page }) => {
+    const { requests } = await mockSaksrollerApi(page);
+    const component = await mount(STORY);
+    await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
+    await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
+    const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+    await søk.fill(testpersoner.bidragspliktig.ident);
+    await søk.press("Enter");
+    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" }).click();
+
+    await expect(
+        component.getByText("Bidragspliktig og bidragsmottaker kan ikke registreres som reell mottaker.").first(),
+    ).toBeVisible();
+    expect(requests.update).toBeUndefined();
+});
+
 async function leggTilBidragspliktig(component: import("@playwright/test").Locator, ident: string) {
     await component.getByRole("button", { name: "Legg til person" }).click();
     await component.getByRole("searchbox", { name: "Søk etter bidragspliktig" }).fill(ident);

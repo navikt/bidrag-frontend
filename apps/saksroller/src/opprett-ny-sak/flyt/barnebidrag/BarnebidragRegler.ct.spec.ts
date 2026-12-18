@@ -73,6 +73,26 @@ test("valgt BM beholdes som mottaker for myndig barn ved opprettelse", async ({ 
         );
 });
 
+test("avviser BM valgt som annen reell mottaker ved opprettelse", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm } = testpersoner;
+    const requests = await mockOpprettSakApi(page);
+    await mockBarnetsForeldre(page, [bp.ident, bm.ident]);
+    const component = await mount(`${STORY}/BarnOver18`);
+    await åpneSøskenflokker(component);
+    await component.getByRole("combobox", { name: "Velg bidragspliktig" }).selectOption({ label: bp.visningsnavn });
+    await component.getByRole("combobox", { name: "Velg bidragsmottaker" }).selectOption({ label: bm.visningsnavn });
+    await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
+    const søk = component.getByRole("searchbox", { name: "Person- eller samhandlerident" });
+    await søk.fill(bm.ident);
+    await søk.press("Enter");
+    await component.getByRole("button", { name: /Opprett$/ }).click();
+
+    await expect(
+        component.getByText("Bidragspliktig og bidragsmottaker kan ikke registreres som reell mottaker."),
+    ).toBeVisible();
+    expect(requests.create).toBeUndefined();
+});
+
 test("beholder valgt BM når et søsken velges", async ({ mount, page }) => {
     await mockOpprettSakApi(page);
     const { bidragspliktig: bp, bidragsmottaker: bm } = testpersoner;
