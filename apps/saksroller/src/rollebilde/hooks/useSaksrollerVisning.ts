@@ -154,6 +154,7 @@ export function useSaksrollerVisning(saksnummer: string) {
         samletFeilmelding,
         statusRef,
         sakButtons: {
+            saksnummer,
             onSubmit: handleSubmitAsync,
             onRefetch: refetch,
             feilmelding: samletFeilmelding || undefined,
@@ -161,6 +162,7 @@ export function useSaksrollerVisning(saksnummer: string) {
             krevBekreftelse: relasjonsregler.kanFortsette,
             lasterRelasjoner: relasjonskontroll.isLoading,
             harEndringer,
+            harÅpneRedigeringer,
             suksessmelding,
             statusRef,
             statusResetKey,

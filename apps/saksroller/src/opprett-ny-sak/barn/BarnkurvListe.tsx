@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { BarnKortInnhold } from "../../felles/person/BarnKort";
 import { KortRamme } from "../../felles/person/PersonRolleKort";
+import { barnMedStandardMottaker } from "../../felles/reell-mottaker/reell-mottaker-valg";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
 import LåstPartTag from "../parter/LåstPartTag";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
@@ -62,7 +63,12 @@ export default function BarnkurvListe({
         if (!valg) return;
 
         const nyeValg = maksEttBarn ? begrensTilSisteValg(valg.valgteBarn, nåværendeBarn) : valg.valgteBarn;
-        form.setValue("valgteBarn", nyeValg);
+        const valgteBarnMedStandardMottakerForNye = nyeValg.map((barn) =>
+            nåværendeBarn.some((valgt) => valgt.ident === barn.ident)
+                ? barn
+                : barnMedStandardMottaker(barn, reellMottakerRegel(barn.erMyndig)),
+        );
+        form.setValue("valgteBarn", valgteBarnMedStandardMottakerForNye);
         settÅpneKurver([kurvId]);
         const kurvbytte = finnKurvbytte(valg.kurv, valg.aktivKurv, nyeValg);
         if (kurvbytte !== undefined) onKurvByttet?.(kurvbytte);

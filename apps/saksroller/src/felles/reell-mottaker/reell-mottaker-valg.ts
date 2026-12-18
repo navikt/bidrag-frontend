@@ -33,7 +33,7 @@ export function fraReellMottakerValg(valg: ReellMottakerValg): ReellMottakerSkje
 
 /** Startvalg når regelen krever reell mottaker. Beholder valget når det allerede oppfyller regelen. */
 export function initialiserValg(valg: ReellMottakerValg, regel: ReellMottakerValgregel, barn: Barn): ReellMottakerValg {
-    if (regel === "valgfri") {
+    if (regel === "valgfri" || regel === "valgfri-med-barnet-som-standard") {
         return valg;
     }
 
@@ -42,6 +42,22 @@ export function initialiserValg(valg: ReellMottakerValg, regel: ReellMottakerVal
     }
 
     return valg.type ? valg : { type: "barnet_selv", ident: barn.ident, navn: barn.navn };
+}
+
+export function standardMottakervalgForBarn(
+    barn: Barn,
+    regel: ReellMottakerValgregel | undefined,
+): ReellMottakerValg | undefined {
+    if (regel !== "valgfri-med-barnet-som-standard") return undefined;
+    return { type: "barnet_selv", ident: barn.ident, navn: barn.navn };
+}
+
+export function barnMedStandardMottaker<T extends Barn>(
+    barn: T,
+    regel: ReellMottakerValgregel | undefined,
+): T & ReellMottakerSkjemaverdi {
+    const standard = standardMottakervalgForBarn(barn, regel);
+    return standard ? { ...barn, ...fraReellMottakerValg(standard) } : barn;
 }
 
 export const MANGLER_REELL_MOTTAKER_MELDING = "Velg eller søk opp en reell mottaker før du legger til.";

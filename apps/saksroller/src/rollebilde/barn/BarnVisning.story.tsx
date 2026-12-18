@@ -77,6 +77,6 @@ export const NyttBarnKanFjernes = () => (
     />
 );
 
-export const PåkrevdReellMottaker = () => (
+export const MyndigBarn = () => (
     <BarnVisningScenario initialRoller={[lagBarn({ navn: "Myndig Barn", alder: 19, erMyndig: true })]} />
 );

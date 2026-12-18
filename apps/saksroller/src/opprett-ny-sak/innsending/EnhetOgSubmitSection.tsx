@@ -1,5 +1,4 @@
 import { InlineMessage, VStack } from "@navikt/ds-react";
-import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import EnhetInfoAlert from "./EnhetInfoAlert";
 import KanIkkeOppretteSakAlert from "./KanIkkeOppretteSakAlert";
@@ -14,8 +13,8 @@ export interface EnhetOgSubmitSectionProps {
     isLoading?: boolean;
     submitError: Error | null;
     saksnummer: string | null;
-    harEksisterendeSak?: boolean;
     manglerTilgangUtenBm?: boolean;
+    venterPåOppslag?: boolean;
 }
 
 /**
@@ -31,18 +30,17 @@ export default function EnhetOgSubmitSection({
     isLoading,
     submitError,
     saksnummer,
-    harEksisterendeSak,
     manglerTilgangUtenBm = false,
+    venterPåOppslag,
 }: EnhetOgSubmitSectionProps) {
     const eierfogd = useOpprettSakStart().inngang?.eierfogd;
-    const { visBareFeil } = useInnsendingsvisning();
     const avvikerFraEierfogd = !isLoadingEnhet && !!enhet && !!eierfogd && enhet !== eierfogd;
 
     return (
         <VStack gap="space-12">
-            {!visBareFeil && manglerTilgangUtenBm && <KanIkkeOppretteSakAlert />}
-            {!visBareFeil && <EnhetInfoAlert isLoading={isLoadingEnhet} error={enhetError} />}
-            {!visBareFeil && avvikerFraEierfogd && (
+            {manglerTilgangUtenBm && <KanIkkeOppretteSakAlert />}
+            <EnhetInfoAlert isLoading={isLoadingEnhet} error={enhetError} />
+            {avvikerFraEierfogd && (
                 <InlineMessage status="warning" size="small">
                     Arbeidsfordelingen gir en annen enhet enn {eierfogd}. Saken sendes til {enhetNavn} ({enhet}).
                 </InlineMessage>
@@ -53,7 +51,7 @@ export default function EnhetOgSubmitSection({
                 isLoading={isLoading}
                 error={submitError}
                 saksnummer={saksnummer}
-                harEksisterendeSak={harEksisterendeSak}
+                venterPåOppslag={venterPåOppslag}
             />
         </VStack>
     );

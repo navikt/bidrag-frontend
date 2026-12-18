@@ -1,14 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, InlineMessage } from "@navikt/ds-react";
+import { Button, InlineMessage } from "@navikt/ds-react";
 import { FormProvider, type UseFormReturn, useForm } from "react-hook-form";
-import { InnloggingsFeilError } from "../../../api/innloggingsfeil";
 import Relasjonsmeldinger from "../../../felles/relasjon/Relasjonsmeldinger";
 import { reellMottakerRegel, type Sakstype } from "../../../felles/saksregler";
 import type { Diskresjonskode } from "../../../felles/sakvisning-schema";
 import BarnSection from "../../barn/BarnSection";
+import BarnvalgFeilAlert from "../../barn/BarnvalgFeilAlert";
 import ParterSeksjon from "../../parter/ParterSeksjon";
 import { hentForelderRolleLabel } from "../../parter/part-utils";
-import LasterSkeleton from "../../skjema/LasterSkeleton";
 import { useOpprettSakStart } from "../../skjema/OpprettSakStartContext";
 import {
     type EnPartMedBarnRolle,
@@ -110,8 +109,12 @@ function EnPartMedBarnInnhold({ type, kontroll }: { type: Flyttype; kontroll?: O
     return (
         <RolleFlytSide
             onSubmit={onSubmit}
-            status={{ ...status, partISakenNavn: status.partISakenNavn ?? "", lastetekst: "Henter barn..." }}
-            prioritertFeil={prioritertFeilForKontroll(kontroll)}
+            status={{ ...status, partISakenNavn: status.partISakenNavn ?? "" }}
+            harFlytfeil={
+                kontroll?.relasjonsregler.harInnsendingsfeil ||
+                kontroll?.valg.måKontrollereInnlogging ||
+                !!kontroll?.valg.valgsfeil
+            }
             meldinger={
                 <>
                     <Kurvfeil kurvfeil={kurvfeil} />
@@ -151,20 +154,16 @@ function EnPartMedBarnInnhold({ type, kontroll }: { type: Flyttype; kontroll?: O
                     Kontroller på nytt
                 </Button>
             )}
-            {lasterKurver ? (
-                <LasterSkeleton tekst="Laster data..." />
-            ) : (
-                <BarnSection
-                    form={form}
-                    barnkurver={barnkurver}
-                    lasterKurver={lasterKurver}
-                    reellMottakerRegel={reellMottakerRegel(sakstype)}
-                    beskrivelse={beskrivelse}
-                    maksEttBarn
-                    onLeggTilBarn={type === "OPPFOSTRINGSBIDRAG" ? kontroll?.valg.onLeggTilBarn : undefined}
-                    advarsler={finnOpprettSakAdvarsler({ roller: form.watch("roller"), valgteBarn }, sakstype)}
-                />
-            )}
+            <BarnSection
+                form={form}
+                barnkurver={barnkurver}
+                lasterKurver={lasterKurver}
+                reellMottakerRegel={reellMottakerRegel(sakstype)}
+                beskrivelse={beskrivelse}
+                maksEttBarn
+                onLeggTilBarn={type === "OPPFOSTRINGSBIDRAG" ? kontroll?.valg.onLeggTilBarn : undefined}
+                advarsler={finnOpprettSakAdvarsler({ roller: form.watch("roller"), valgteBarn }, sakstype)}
+            />
         </RolleFlytSide>
     );
 }
@@ -195,13 +194,6 @@ function useKjentPart(form: UseFormReturn<FarskapsSkjemaSchemaData>, rolle: Fore
     return { partISaken, rolleIndex, settPart };
 }
 
-function prioritertFeilForKontroll(kontroll: Oppfostringskontroll | undefined): string | undefined {
-    if (kontroll?.relasjonsregler.harInnloggingsfeil || kontroll?.valg.måKontrollereInnlogging)
-        return new InnloggingsFeilError().message;
-    if (kontroll?.relasjonsregler.harOppslagsfeil) return "Kunne ikke kontrollere relasjonene. Prøv igjen senere.";
-    return undefined;
-}
-
 function Kurvfeil({ kurvfeil }: { kurvfeil: boolean }) {
     if (!kurvfeil) return null;
     return (
@@ -221,11 +213,10 @@ function Kontrollmeldinger({ kontroll }: { kontroll: Oppfostringskontroll }) {
                 skjultForelderNavn={kontroll.skjultForelder.map(({ navn }) => navn)}
                 handling="opprettes"
             />
-            {kontroll.valg.valgsfeil && (
-                <Alert variant="error" size="small">
-                    {kontroll.valg.valgsfeil}
-                </Alert>
-            )}
+            <BarnvalgFeilAlert
+                melding={kontroll.valg.valgsfeil}
+                harInnloggingsfeil={kontroll.relasjonsregler.harInnloggingsfeil}
+            />
         </>
     );
 }

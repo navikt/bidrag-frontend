@@ -25,6 +25,61 @@ async function velgBidragsmottaker(dialog: Locator) {
 }
 
 test.describe("Opprett sak som modal fra behandling og dokument", () => {
+    test("viser at kontrollen av eksisterende saker feilet", async ({ mount, page }) => {
+        await mockOpprettSakApi(page);
+        await page.route(/\/proxy\/bidrag-sak\/person\/sak$/, (route) => route.fulfill({ status: 500 }));
+        const component = await mount<typeof Modal>(STORY, { ident: bm.ident, rolle: "BM" });
+        const dialog = await åpneModal(page, component);
+        await dialog.getByRole("combobox", { name: "Velg bidragspliktig" }).selectOption({ label: "Ukjent" });
+
+        await expect(
+            dialog.getByRole("heading", { name: "Kunne ikke kontrollere eksisterende saker", level: 2 }),
+        ).toBeVisible();
+    });
+
+    test("viser varsel med ikon når bidragsmottaker har en sak uten motpart", async ({ mount, page }) => {
+        await mockOpprettSakApi(page, {
+            existingCases: [{ saksnummer: "7654321", roller: [{ type: "BM", fodselsnummer: bm.ident }] }],
+        });
+        const component = await mount<typeof Modal>(STORY, { ident: bm.ident, rolle: "BM" });
+        const dialog = await åpneModal(page, component);
+        await dialog.getByRole("combobox", { name: "Velg bidragspliktig" }).selectOption({ label: "Ukjent" });
+
+        const varsel = dialog.getByRole("alert").filter({ hasText: "7654321" });
+        await expect(varsel.getByRole("heading", { name: "Kontroll av eksisterende sak", level: 2 })).toBeVisible();
+        await expect(varsel.locator("svg").first()).toBeVisible();
+        await expect(varsel).toContainText("uten motpart");
+        const lenke = varsel.getByRole("link", { name: "Åpne sak 7654321 i Bisys" });
+        await expect(lenke).toBeVisible();
+        await expect(lenke).toHaveAttribute("href", "/bisys/sak?saksnr=7654321");
+        await expect(lenke).toHaveAttribute("target", "_blank");
+        await page.context().route("**/bisys/sak?*", (route) => route.fulfill({ body: "Sak" }));
+        const nyFane = page.waitForEvent("popup");
+        await lenke.click();
+        const åpnetSak = await nyFane;
+        await expect(åpnetSak).toHaveURL(/\/bisys\/sak\?saksnr=7654321$/);
+        await åpnetSak.close();
+    });
+
+    test("viser lenker til sakene med ukjent motpart, unntatt saker med begrenset tilgang", async ({ mount, page }) => {
+        await mockOpprettSakApi(page, {
+            existingCases: [
+                { saksnummer: "7654321", roller: [{ type: "BM", fodselsnummer: bm.ident }] },
+                { saksnummer: "7654322", roller: [{ type: "BM", fodselsnummer: bm.ident }] },
+                { saksnummer: "7654323", begrensetTilgang: true, roller: [{ type: "BM", fodselsnummer: bm.ident }] },
+            ],
+        });
+        const component = await mount<typeof Modal>(STORY, { ident: bm.ident, rolle: "BM" });
+        const dialog = await åpneModal(page, component);
+        await dialog.getByRole("combobox", { name: "Velg bidragspliktig" }).selectOption({ label: "Ukjent" });
+
+        const varsel = dialog.getByRole("alert").filter({ hasText: "7654323" });
+        await expect(varsel).toContainText("sakene 7654321, 7654322, 7654323");
+        await expect(varsel.getByRole("link", { name: "Åpne sak 7654321 i Bisys" })).toBeVisible();
+        await expect(varsel.getByRole("link", { name: "Åpne sak 7654322 i Bisys" })).toBeVisible();
+        await expect(varsel.getByRole("link", { name: "Åpne sak 7654323 i Bisys" })).toHaveCount(0);
+    });
+
     test("ukjent BP nullstilles ved bortvalg av siste barn uten å endre låst BM", async ({ mount, page }) => {
         await mockOpprettSakApi(page, { parentRelations: { [barnUnder18.ident]: [bm.ident] } });
         await page.route(/\/proxy\/bidrag-person\/motpartbarnrelasjon$/, async (route) => {
@@ -52,7 +107,7 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await expect(bmKort.getByText("Låst", { exact: true })).toBeVisible();
     });
     for (const status of [401, 500]) {
-        test(`${status} prioriteres foran eksisterende sak etter Opprett-klikk`, async ({ mount, page }) => {
+        test(`viser eksisterende sak og feil ${status} etter Opprett-klikk`, async ({ mount, page }) => {
             const requests = await mockOpprettSakApi(page, {
                 existingCases: [
                     {
@@ -60,7 +115,7 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
                         roller: [
                             { type: "BP", fodselsnummer: bp.ident },
                             { type: "BM", fodselsnummer: bm.ident },
-                            { type: "BA", fodselsnummer: testpersoner.barnUnder18NummerTo.ident },
+                            { type: "BA", fodselsnummer: barnUnder18.ident },
                         ],
                     },
                 ],
@@ -79,18 +134,19 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
             const component = await mount<typeof Modal>(STORY, { ident: bp.ident, rolle: "BP" });
             const dialog = await åpneModal(page, component);
             await dialog.getByRole("checkbox", { name: `Velg ${barnUnder18.visningsnavn}`, exact: true }).check();
-            await expect(dialog.getByRole("heading", { name: "Eksisterende sak funnet" })).toBeVisible();
+            await expect(dialog.getByRole("heading", { name: "Barnet finnes i en annen sak" })).toBeVisible();
             await expect(
                 dialog.getByText(status === 401 ? /Du er ikke logget inn/ : /Vi fikk ikke kontrollert relasjonene/),
             ).toBeVisible();
             await dialog.getByRole("button", { name: "Opprett", exact: true }).click();
-            const feil = dialog.getByRole("alert");
-            await expect(feil).toHaveCount(1);
-            await expect(feil).toContainText(
-                status === 401 ? "Du er ikke logget inn" : "Kunne ikke kontrollere relasjonene",
-            );
+            const feil = dialog.getByTestId("innsendingsfeil");
+            await expect(feil).toContainText("Saken kan ikke opprettes. Se feilene over.");
+            await expect(
+                dialog.getByText(status === 401 ? /Du er ikke logget inn/ : /Vi fikk ikke kontrollert relasjonene/),
+            ).toBeVisible();
             await expect(feil).toBeFocused();
-            await expect(dialog.getByRole("heading", { name: "Eksisterende sak funnet" })).toHaveCount(0);
+            await expect(dialog.getByRole("heading", { name: "Barnet finnes i en annen sak" })).toBeVisible();
+            await expect(dialog.getByRole("link", { name: "Åpne sak 7654321 i Bisys" })).toBeVisible();
             expect(requests.create).toBeUndefined();
         });
     }
@@ -746,6 +802,41 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await expect(component.getByTestId("opprettet-saksnummer")).toHaveValue("");
     });
 
+    test("viser feil fra backend sammen med varsel om eksisterende sak", async ({ mount, page }) => {
+        await mockOpprettSakApi(page, {
+            ...foreldreTilBarn,
+            createStatus: 500,
+            createBody: "Kunne ikke opprette sak",
+            existingCases: [
+                {
+                    saksnummer: "7654321",
+                    roller: [
+                        { type: "BP", fodselsnummer: bp.ident },
+                        { type: "BM", fodselsnummer: bm.ident },
+                        { type: "BA", fodselsnummer: barnUnder18.ident },
+                    ],
+                },
+            ],
+        });
+        const component = await mount<typeof Modal>(STORY, {
+            ident: barnUnder18.ident,
+            rolle: "BA",
+            initialForelderIdent: bp.ident,
+        });
+        const dialog = await åpneModal(page, component);
+        await velgBidragsmottaker(dialog);
+        await åpneSøskenflokker(dialog);
+        await expect(dialog.getByRole("heading", { name: "Barnet finnes i en annen sak" })).toBeVisible();
+
+        await dialog.getByRole("button", { name: /Opprett$/ }).click();
+
+        const feil = dialog.getByTestId("innsendingsfeil");
+        await expect(dialog.getByText("Kunne ikke opprette sak", { exact: true })).toBeVisible();
+        await expect(feil).toContainText("Saken kan ikke opprettes. Se feilene over.");
+        await expect(feil).toBeFocused();
+        await expect(dialog.getByRole("heading", { name: "Barnet finnes i en annen sak" })).toBeVisible();
+    });
+
     test("viser valideringsfeil i modalen uten å sende inn", async ({ mount, page }) => {
         const requests = await mockOpprettSakApi(page);
         const component = await mount<typeof Modal>(STORY, { ident: barnUnder18.ident, rolle: "BA" });
@@ -755,6 +846,28 @@ test.describe("Opprett sak som modal fra behandling og dokument", () => {
         await dialog.getByRole("button", { name: /Opprett$/ }).click();
 
         await expect(dialog.getByText("Du må registrere bidragspliktig eller velge ukjent")).toBeVisible();
+        await expect(dialog.getByTestId("innsendingsfeil")).toContainText("Saken kan ikke opprettes. Se feilene over.");
+        await expect(dialog.getByTestId("innsendingsfeil")).toBeFocused();
+        expect(requests.create).toBeUndefined();
+    });
+
+    test("viser feil for både bidragsmottaker og barn ved opprettingsforsøk", async ({ mount, page }) => {
+        const requests = await mockOpprettSakApi(page);
+        const component = await mount<typeof Modal>(STORY, { ident: bp.ident, rolle: "BP" });
+        const dialog = await åpneModal(page, component);
+        await expect(dialog.getByRole("combobox", { name: "Velg bidragsmottaker" })).toBeVisible();
+        await expect(dialog.getByText("0 valgt", { exact: true })).toBeVisible();
+
+        await dialog.getByRole("button", { name: "Opprett", exact: true }).click();
+
+        await expect(
+            dialog.getByRole("alert").filter({ hasText: "Du må registrere bidragsmottaker eller velge ukjent" }),
+        ).toBeVisible();
+        await expect(dialog.getByRole("alert").filter({ hasText: "Du må velge minst ett barn." })).toBeVisible();
+        await expect(
+            dialog.getByRole("heading", { name: "Saken kan ikke opprettes. Se feilene over.", level: 2 }),
+        ).toBeVisible();
+        await expect(dialog.getByTestId("innsendingsfeil")).toBeFocused();
         expect(requests.create).toBeUndefined();
     });
 

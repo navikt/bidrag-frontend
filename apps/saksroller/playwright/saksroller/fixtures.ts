@@ -51,3 +51,35 @@ export function lagSak(overrides: Record<string, unknown> = {}) {
         ...overrides,
     };
 }
+
+export const barnMedLagretReellMottaker = {
+    ident: genererFnr(),
+    visningsnavn: "Barn med lagret reell mottaker",
+    fødselsdato: "2014-05-01",
+};
+
+export const lagretReellMottaker = {
+    ident: genererFnr(),
+    visningsnavn: "Lagret reell mottaker",
+    fødselsdato: "1980-01-01",
+};
+
+export const oppfostringsbidragPersoner = {
+    [barnMedLagretReellMottaker.ident]: barnMedLagretReellMottaker,
+    [lagretReellMottaker.ident]: lagretReellMottaker,
+};
+
+export function lagOppfostringsbidragSak() {
+    return lagSak({
+        arbeidsfordeling: "OPS",
+        roller: [
+            lagRolle({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP", rolleType: "BP" }),
+            lagRolle({
+                fodselsnummer: barnMedLagretReellMottaker.ident,
+                type: "BA",
+                rolleType: "BA",
+                reellMottaker: { ident: lagretReellMottaker.ident, verge: true },
+            }),
+        ],
+    });
+}

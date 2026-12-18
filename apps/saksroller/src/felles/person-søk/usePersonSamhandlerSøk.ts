@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useEffect, useRef, useState } from "react";
 import type { ISamhandlerPersonInfo } from "../../api/samhandler.api";
 import { useHentSamhandlerEllerPersonForIdent } from "../../api/samhandler.api";
@@ -63,8 +64,10 @@ export function usePersonSamhandlerSøk({
             .catch((err) => {
                 if (søkeversjon.current !== versjon) return;
 
-                const erTilgangsfeil = err instanceof Error && !(err as { isAxiosError?: boolean }).isAxiosError;
-                const feil = erTilgangsfeil ? err.message : "Finnes ingen person eller samhandler med oppgitt ident";
+                const feil =
+                    err instanceof Error && !axios.isAxiosError(err)
+                        ? err.message
+                        : "Kunne ikke hente personen. Prøv igjen senere.";
                 setSearchErrorMessage(feil);
                 setNyttFødselsnummerInfo(undefined);
                 onError(feil);

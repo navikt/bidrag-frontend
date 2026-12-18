@@ -4,11 +4,14 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
 import {
+    type ForelderMedRolle,
     hentForeldreinformasjonForBarnQueryOptions,
     hentPersonMotpartBarnRelasjonQueryOptions,
     InnloggingsFeilError,
 } from "../../../../api/person.api";
 import { tilBarn } from "../../../../felles/barn/barn-regler";
+import { barnMedStandardMottaker } from "../../../../felles/reell-mottaker/reell-mottaker-valg";
+import { reellMottakerRegel } from "../../../../felles/saksregler";
 import { innsendingsvalgnøkkel } from "../../../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../../../skjema/OpprettSakStartContext";
 import {
@@ -19,13 +22,18 @@ import {
     type PartISaken,
 } from "../../../skjema/opprett-sak-schema";
 import type { ForeldreTilBarn } from "../barnebidrag-forelderforslag";
-import { erHelsøsken, foreldreEtterBarn, utelukkerLåstForelder } from "../barnebidrag-valg";
+import {
+    feilVedUliktAntallForeldre,
+    foreldreEtterBarn,
+    harMotstridendeForeldre,
+    utelukkerLåstForelder,
+} from "../barnebidrag-valg";
 import { kontrollerBarnvalg } from "./kontrollerBarnvalg";
 import { useSynkroniserBarnEtterForeldrevalg } from "./useSynkroniserBarnEtterForeldrevalg";
 
 class BarnvalgFeil extends Error {}
 
-async function hentForeldreForBarn(queryClient: QueryClient, ident: string): Promise<PersonDto[]> {
+async function hentForeldreForBarn(queryClient: QueryClient, ident: string): Promise<ForelderMedRolle[]> {
     try {
         return await queryClient.fetchQuery({
             ...hentForeldreinformasjonForBarnQueryOptions({ ident }),
@@ -54,8 +62,9 @@ type BarnvalgGrunnlag =
           status: "klart";
           kandidat: ReturnType<typeof validerKandidat>;
           identer: string[];
+          foreldre: ForelderMedRolle[];
           nåværende: BarnebidragSkjemaData["valgteBarn"];
-          tidligereForeldre: PersonDto[][];
+          tidligereForeldre: ForelderMedRolle[][];
       }
     | { status: "avbrutt" };
 
@@ -66,6 +75,7 @@ async function hentBarnvalgGrunnlag({
     gjeldende,
     partISaken,
     låstIdent,
+    erOppfostringsbidrag,
     vedInnloggingsfeil,
 }: {
     person: PersonDto;
@@ -74,6 +84,7 @@ async function hentBarnvalgGrunnlag({
     gjeldende: () => boolean;
     partISaken: PartISaken | undefined;
     låstIdent: string | null;
+    erOppfostringsbidrag: boolean;
     vedInnloggingsfeil: (error: InnloggingsFeilError) => void;
 }): Promise<BarnvalgGrunnlag> {
     try {
@@ -96,12 +107,11 @@ async function hentBarnvalgGrunnlag({
         );
         if (!gjeldende()) return { status: "avbrutt" };
         const nåværende = form.getValues("valgteBarn");
-        const tidligereForeldre =
-            identer.length === 2
-                ? await Promise.all(nåværende.map(({ ident }) => hentForeldreForBarn(queryClient, ident)))
-                : [];
+        const tidligereForeldre = erOppfostringsbidrag
+            ? []
+            : await Promise.all(nåværende.map(({ ident }) => hentForeldreForBarn(queryClient, ident)));
         if (!gjeldende()) return { status: "avbrutt" };
-        return { status: "klart", kandidat, identer, nåværende, tidligereForeldre };
+        return { status: "klart", kandidat, identer, foreldre, nåværende, tidligereForeldre };
     } catch (error) {
         if (!gjeldende()) return { status: "avbrutt" };
         if (error instanceof InnloggingsFeilError) {
@@ -119,15 +129,10 @@ function beregnNyeValg(
     nåværende: BarnebidragSkjemaData["valgteBarn"],
     nåværendeRoller: BarnebidragSkjemaData["roller"],
     identer: string[],
-    tidligereForeldre: PersonDto[][],
     låstIdent: string | null,
     erOppfostringsbidrag: boolean,
 ) {
-    const beholdt = erOppfostringsbidrag
-        ? []
-        : nåværende.filter((_, indeks) =>
-              erHelsøsken(identer, tidligereForeldre[indeks]?.map(({ ident }) => ident) ?? []),
-          );
+    const beholdt = erOppfostringsbidrag ? [] : nåværende;
     const tilpassedeRoller = foreldreEtterBarn(nåværendeRoller, identer, låstIdent);
     const nyeRoller = erOppfostringsbidrag
         ? nåværendeRoller.map((rolle, indeks) =>
@@ -213,19 +218,23 @@ export function useBarnebidragValg(
                 gjeldende,
                 partISaken,
                 låstIdent,
+                erOppfostringsbidrag,
                 vedInnloggingsfeil: (error) => {
                     innloggingsfeil.current = true;
                     setValgsfeil(error.message);
                 },
             });
             if (!gjeldende() || grunnlag.status === "avbrutt") return false;
-            const { kandidat, identer, nåværende, tidligereForeldre } = grunnlag;
+            const { kandidat, identer, foreldre, nåværende, tidligereForeldre } = grunnlag;
+            if (!erOppfostringsbidrag && harMotstridendeForeldre([...tidligereForeldre, foreldre]))
+                throw new BarnvalgFeil("Velg barn fra bare én registrert søskenflokk.");
+            const antallForeldreFeil = erBidrag && feilVedUliktAntallForeldre([...tidligereForeldre, foreldre]);
+            if (antallForeldreFeil) throw new BarnvalgFeil(antallForeldreFeil);
             const nåværendeRoller = form.getValues("roller");
             const { beholdt, nyeRoller } = beregnNyeValg(
                 nåværende,
                 nåværendeRoller,
                 identer,
-                tidligereForeldre,
                 låstIdent,
                 erOppfostringsbidrag,
             );
@@ -234,7 +243,7 @@ export function useBarnebidragValg(
                 nyeRoller.map(({ type, ident, erKjent }) => [type, ident, erKjent]),
             );
             form.setValue("roller", nyeRoller, { shouldDirty: true });
-            replace([...beholdt, kandidat]);
+            replace([...beholdt, barnMedStandardMottaker(kandidat, reellMottakerRegel(sakstype)(kandidat.erMyndig))]);
             return true;
         } finally {
             ryddTillegging();
