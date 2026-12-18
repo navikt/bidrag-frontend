@@ -14,11 +14,13 @@ import BidragErrorPanel from "../../context/BidragErrorPanel";
 import { useErrorContext } from "../../context/ErrorProvider";
 import DokumentTableInfo from "../../docs/DokumentTable.mdx";
 import useIsDebugMode from "../../hooks/useDebugMode";
+import useFeatureToogle from "../../hooks/useFeatureToggle";
 import { useHentForsendelseQuery } from "../../hooks/useForsendelseApi";
 import { useUpdatePageTitleParam } from "../../hooks/useUpdatePageTitleParam";
 import OpprettForsendelsePage from "../opprettforsendelse/OpprettForsendelsePage";
 import PageWrapper from "../PageWrapper";
 import AvvikshandteringButton from "./avvik/AvvikshandteringButton";
+import BestillingFeiletWarning from "./components/BestillingFeiletWarning";
 import ForsendelseDetaljer from "./components/ForsendelseDetaljer";
 import ForsendelseSakHeader from "./components/ForsendelseSakHeader";
 import ForsendelseTittel from "./components/ForsendelseTittel";
@@ -38,6 +40,7 @@ interface ForsendelsePageProps {
 }
 function ForsendelseView() {
     const forsendelse = useHentForsendelseQuery();
+    const { isAdminEnabled } = useFeatureToogle();
     const { navigateToJournalpost } = useSession();
     const isDebug = useIsDebugMode();
     const { errorSource } = useErrorContext();
@@ -56,6 +59,7 @@ function ForsendelseView() {
         <HGrid>
             <VStack gap={{ xs: "space-12", md: "space-12", lg: "space-8" }}>
                 <ForsendelseNotEditableWarning />
+                <BestillingFeiletWarning dokumenter={forsendelse.dokumenter} isAdmin={isAdminEnabled} />
                 <div className={"leading-ax-xlarge tracking-wide"}>
                     <ForsendelseTittel />
                     <div className={"w-max"}>
