@@ -19,6 +19,11 @@ export interface IDokument extends Omit<DokumentDto, "status"> {
     tittel: string;
     dokumentDato?: string;
     status?: DokumentStatus;
+    bestillingHindretAv?: "BBM_BESTILLING_DEAKTIVERT" | null;
+    antallNyeBestillingsforsøk?: number;
+    sisteNyeBestillingsforsøk?: string | null;
+    automatiskeBestillingsforsøkAvsluttet?: boolean;
+    bestillingsløsning?: "NY_LOSNING_PRODUKSJON" | "NY_LOSNING_BREVSERVER" | "BBM" | null;
     gammelStatus?: DokumentStatus;
     fraSaksnummer?: string;
     fraRolle?: RolleType;
