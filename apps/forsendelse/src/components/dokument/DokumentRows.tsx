@@ -118,7 +118,11 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
                 </Table.DataCell>
                 <Table.DataCell style={{ width: "200px" }}>
                     <span className="flex flex-row gap-[5px]">
-                        <DokumentStatusTag status={status} />
+                        <DokumentStatusTag
+                            status={status}
+                            bestillingHindretAv={dokument.bestillingHindretAv}
+                            automatiskeBestillingsforsøkAvsluttet={dokument.automatiskeBestillingsforsøkAvsluttet}
+                        />
                         {erLenkeTilDokumentIAnnenForsendelse && <DokumentLinkedTag />}
                     </span>
                 </Table.DataCell>
