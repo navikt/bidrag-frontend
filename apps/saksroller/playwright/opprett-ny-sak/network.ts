@@ -13,6 +13,21 @@ type MockOptions = {
     personOverrides?: Record<string, Record<string, unknown>>;
 };
 
+export async function mockBarnetsForeldre(page: Page, foreldre: string[], onBarnIdent?: (ident: string) => void) {
+    await page.route(/\/proxy\/bidrag-person\/forelderbarnrelasjon$/, async (route) => {
+        const { ident } = route.request().postDataJSON() as { ident: string };
+        onBarnIdent?.(ident);
+        await route.fulfill({
+            json: {
+                forelderBarnRelasjon: foreldre.map((relatertPersonsIdent) => ({
+                    minRolleForPerson: "BARN",
+                    relatertPersonsIdent,
+                })),
+            },
+        });
+    });
+}
+
 /** Åpner søskenflokkene før en test velger barn eller redigerer reell mottaker. */
 export async function åpneSøskenflokker(component: Locator) {
     const søskenflokker = component.getByRole("region", { name: "Søskenflokker" });
@@ -25,6 +40,15 @@ export async function åpneSøskenflokker(component: Locator) {
     }
     await expect(lukkedeFlokker).toHaveCount(0);
     await component.page().mouse.move(0, 0);
+}
+
+export async function leggTilBarnOgÅpneSøskenflokker(component: Locator, ident: string) {
+    await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+    const søk = component.page().getByRole("searchbox", { name: "Søk etter barn" });
+    await søk.fill(ident);
+    await søk.press("Enter");
+    await component.getByRole("button", { name: "Legg til", exact: true }).click();
+    await åpneSøskenflokker(component);
 }
 
 export async function mockOpprettSakApi(page: Page, options: MockOptions = {}) {

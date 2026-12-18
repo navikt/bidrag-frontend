@@ -43,7 +43,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: undefined,
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null });
     });
 
     it("viser TilgangsFeilError-melding som type error", () => {
@@ -57,7 +57,7 @@ describe("beregnEksisterendeSakSjekk", () => {
         });
 
         expect(resultat.harEksisterendeSak).toBe(false);
-        expect(resultat.infoMelding).toEqual({ type: "error", melding: "Ingen tilgang til person" });
+        expect(resultat.statusmelding).toEqual({ type: "error", melding: "Ingen tilgang til person" });
     });
 
     it("viser generisk feilmelding som type warning for andre feil", () => {
@@ -70,7 +70,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: undefined,
         });
 
-        expect(resultat.infoMelding).toEqual({
+        expect(resultat.statusmelding).toEqual({
             type: "warning",
             melding: "Feil ved henting av eksisterende sak. Kontakt support.",
         });
@@ -86,7 +86,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: undefined,
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null });
     });
 
     it("gir ingen treff når personen ikke har noen saker", () => {
@@ -99,7 +99,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [],
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null });
     });
 
     it("finner eksisterende sak med begge parter og barn (barnebidrag)", () => {
@@ -118,10 +118,29 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sak],
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: true, eksisterendeSak: sak, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: true, eksisterendeSak: sak, statusmelding: null });
     });
 
-    it("krever barn for barnebidrag (brukes av BarnBeggeForeldre/BarnManglendeForeldre) og avviser sak uten barn", () => {
+    it("regner ikke en sak med en annen bidragsmottaker som en duplikat", () => {
+        const sak = lagSak("100010", [
+            lagRolle(bidragspliktigIdent, Rolletype.BP),
+            lagRolle("55555555555", Rolletype.BM),
+            lagRolle(barnIdent, Rolletype.BA),
+        ]);
+
+        const resultat = beregnEksisterendeSakSjekk({
+            partISaken,
+            motpart,
+            skalHente: true,
+            isLoading: false,
+            error: null,
+            sakForPartISaken: [sak],
+        });
+
+        expect(resultat.eksisterendeSak).toBeNull();
+    });
+
+    it("oppdager eksisterende sak med arbeidsfordeling eierenhet for samme BP og BM, selv uten barn", () => {
         const sakUtenBarn = lagSak("100009", [
             lagRolle(bidragspliktigIdent, Rolletype.BP),
             lagRolle(bidragsmottakerIdent, Rolletype.BM),
@@ -136,7 +155,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sakUtenBarn],
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat.eksisterendeSak).toBe(sakUtenBarn);
     });
 
     it("krever IKKE barn for ektefellebidrag, og avviser saker med barn", () => {
@@ -157,7 +176,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             skalHente: true,
             isLoading: false,
             error: null,
-            sakForPartISaken: [sakMedBarn, sakUtenBarn],
+            sakForPartISaken: [{ ...sakMedBarn, arbeidsfordeling: Arbeidsfordeling.FRS }, sakUtenBarn],
         });
 
         expect(resultat.harEksisterendeSak).toBe(true);
@@ -179,7 +198,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sak],
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null });
     });
 
     it("varsler om sak(er) med ukjent motpart når motpart.erKjent er false", () => {
@@ -196,8 +215,7 @@ describe("beregnEksisterendeSakSjekk", () => {
         });
 
         expect(resultat.harEksisterendeSak).toBe(false);
-        expect(resultat.infoMelding?.type).toBe("warning");
-        expect(resultat.infoMelding?.melding).toContain("sak 100005");
+        expect(resultat.sakerUtenMotpart).toEqual({ saker: [sakUtenMotpart], partRolle: "BP" });
     });
 
     it("slår sammen flere saksnumre i meldingen når flere saker har ukjent motpart", () => {
@@ -214,7 +232,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sak1, sak2],
         });
 
-        expect(resultat.infoMelding?.melding).toContain("sakene 100006, 100007");
+        expect(resultat.sakerUtenMotpart).toEqual({ saker: [sak1, sak2], partRolle: "BP" });
     });
 
     it("gir ingen treff når motpart er ukjent, men alle saker allerede har en motpart registrert", () => {
@@ -233,7 +251,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             sakForPartISaken: [sakMedMotpart],
         });
 
-        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null });
+        expect(resultat).toEqual({ harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null });
     });
 
     it("finner sak der bidragspliktig er lagret på en tidligere ident", () => {

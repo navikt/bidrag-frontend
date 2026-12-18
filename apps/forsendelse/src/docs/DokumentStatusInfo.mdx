@@ -21,6 +21,15 @@
     Dokument som er importert fra en annen kilde vil få status "Må kontrolleres". Det betyr at dokumentet må åpnes og skjermes
     informasjon som mottaker av forsendelsen ikke skal få innsyn på. Etter dokumentet er kontrollert og skjermet ferdig vil
     dokumentet få status "Kontrollert". Da er dokumentet klar for å distribueres til mottaker.
+
+-   <DokumentStatusTag status="BESTILLING_FEILET" />
+    Dokumentet ble ikke bestilt. Gjenbestillinger kan fortsette hvis grensen for automatiske forsøk ikke er nådd.
+
+-   <DokumentStatusTag status="UNDER_PRODUKSJON" bestillingHindretAv="BBM_BESTILLING_DEAKTIVERT" />
+    Bestillingen ble stoppet fordi bestilling gjennom gammel løsning er skrudd av. Dokumentet får status på nytt når bestilling blir aktivert igjen.
+
+-   <DokumentStatusTag status="UNDER_PRODUKSJON" automatiskeBestillingsforsøkAvsluttet />
+    Dokumentet har ingen bekreftet produksjonsstatus, og det gjøres ikke flere automatiske bestillingsforsøk.
 -   <div className="flex flex-row gap-[5px]">
         <DokumentStatusTag status="UNDER_REDIGERING" /> <DokumentLinkedTag />
         <div className="ml-2"></div>

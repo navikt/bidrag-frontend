@@ -6,7 +6,7 @@ import type {
     OpprettSakRequest,
 } from "@bidrag/api/SakApi";
 import { SecureLoggerService } from "@bidrag/common";
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 
 export const QueryKeys = {
@@ -84,8 +84,8 @@ export function useOpprettSak() {
     });
 }
 
-export function useHentSakForPerson(ident: string, enabled: boolean = true) {
-    return useQuery<BidragssakDto[], AxiosError | TilgangsFeilError>({
+export function hentSakForPersonQueryOptions(ident: string) {
+    return queryOptions<BidragssakDto[], AxiosError | TilgangsFeilError>({
         queryKey: ["hent_sak_person", ident],
         queryFn: async () => {
             try {
@@ -96,11 +96,9 @@ export function useHentSakForPerson(ident: string, enabled: boolean = true) {
                 });
 
                 if (response.status === 404) {
-                    await SecureLoggerService.info(`Ingen saker funnet for person ${ident}`);
                     return [];
                 }
 
-                await SecureLoggerService.info(`Hentet sak for person ${ident}`);
                 return response.data;
             } catch (e) {
                 const axiosError = e as AxiosError;
@@ -117,7 +115,6 @@ export function useHentSakForPerson(ident: string, enabled: boolean = true) {
                 throw e;
             }
         },
-        enabled: enabled && !!ident,
         retry: (failureCount, error) => {
             if ((error as AxiosError)?.response?.status === 404) {
                 return false;
@@ -128,6 +125,10 @@ export function useHentSakForPerson(ident: string, enabled: boolean = true) {
             return failureCount < 3;
         },
     });
+}
+
+export function useHentSakForPerson(ident: string, enabled: boolean = true) {
+    return useQuery({ ...hentSakForPersonQueryOptions(ident), enabled: enabled && !!ident });
 }
 
 export function useHentSakSuspense(saksnummer: string) {

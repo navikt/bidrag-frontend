@@ -77,6 +77,8 @@ const tekster = {
             "Avslagsgrunn 'Bidragspliktig er død' må velges for alle barn eller ingen. Avslagsgrunn og virkningstidspunkt vil derfor bli oppdatert for alle.",
         samværBegrunnelse:
             "Du skal vurdere partenes samværsopplysninger, samværsavtaler og begrunne samværet som legges til grunn ut ifra relevante momenter i saken",
+        gebyrIkkeFørstegangsfastsettelse:
+            "Løsningen foreslår fritatt fordi bidraget er tatt opp etter forskotteringsloven og ikke fastsettes for første gang.",
         ingenBarn: "Ingen barn",
         inntektBegrunnelseBM:
             "Du skal også vurdere partens inntektsevne. Dersom parten har en lavere inntekt enn inntektsevnen, må det også vurderes om parten har en rimelig grunn til dette. Husk å vurdere forskuddet.",
@@ -112,6 +114,7 @@ const tekster = {
         feilmelding: "Det har skjedd en feil",
         feilVedOppdatering: "Det har skjedd en feil ved oppdatering",
         hentingAvNotat: "Det skjedde en feil ved henting av notat",
+        hentingAvValutakoder: "Kunne ikke hente valutakoder. Prøv å laste siden på nytt.",
         hentingAvVedtak: "Det skjedde en feil ved henting av vedtak",
         hullIPerioder: "Det er perioder uten status.",
         manglerBegrunnelse: "Begrunnelse må fylles ut",

@@ -18,7 +18,7 @@ export const DOKUMENT_KAN_IKKE_ÅPNES_STATUS = [
 ];
 export const DokumentStatusTags = {
     [DokumentStatus.UNDER_PRODUKSJON]: "alt2",
-    [DokumentStatus.BESTILLING_FEILET]: "alt2",
+    [DokumentStatus.BESTILLING_FEILET]: "warning",
     [DokumentStatus.UNDER_REDIGERING]: "warning",
     [DokumentStatus.MÅ_KONTROLLERES]: "warning",
     [DokumentStatus.FERDIGSTILT]: "success",
@@ -28,7 +28,7 @@ export const DokumentStatusTags = {
 } as const;
 export const DokumentStatusDisplayName = {
     [DokumentStatus.UNDER_PRODUKSJON]: "Under produksjon",
-    [DokumentStatus.BESTILLING_FEILET]: "Under produksjon",
+    [DokumentStatus.BESTILLING_FEILET]: "Bestilling feilet",
     [DokumentStatus.IKKE_BESTILT]: "Under produksjon",
     [DokumentStatus.UNDER_REDIGERING]: "Under redigering",
     [DokumentStatus.MÅ_KONTROLLERES]: "Må kontrolleres",

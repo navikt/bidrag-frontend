@@ -1,5 +1,5 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import { Alert, Button, HGrid, Select, Tag, VStack } from "@navikt/ds-react";
+import { Button, ErrorMessage, HGrid, Select, Tag, VStack } from "@navikt/ds-react";
 import { useState } from "react";
 import type { ISamhandlerPersonInfo } from "../../api/samhandler.api";
 import SøkPerson from "../../felles/person-søk/SøkPerson";
@@ -142,9 +142,9 @@ function Handlinger({
                 />
             )}
             {feil && (
-                <Alert variant="error" size="small">
+                <ErrorMessage size="small" role="alert">
                     {feil}
-                </Alert>
+                </ErrorMessage>
             )}
         </VStack>
     );

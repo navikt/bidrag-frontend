@@ -94,6 +94,34 @@ test("siden starter med BP- og BM-søk og Legg til nytt barn, uten startsøk ell
     await expectNoAxeViolations(page, component);
 });
 
+test("viser feltfeil og oppsummering på opprettingssiden", async ({ mount, page }) => {
+    await mockOpprettSakApi(page);
+    const component = await mount(STORY);
+
+    await component.getByRole("button", { name: /Opprett$/ }).click();
+
+    await expect(component.getByRole("heading", { name: "Opprett ny sak", level: 1 })).toBeVisible();
+    await expect(component.getByRole("heading", { name: "Velg barn saken gjelder for", level: 2 })).toBeVisible();
+    await expect(component.getByRole("alert").filter({ hasText: "Du må velge minst ett barn." })).toBeVisible();
+    await expect(
+        component.getByRole("heading", { name: "Saken kan ikke opprettes. Se feilene over.", level: 2 }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, component);
+});
+
+test("advarer når bidragsmottaker er valgt uten barn", async ({ mount, page }) => {
+    await mockOpprettSakApi(page);
+    const component = await mount(STORY);
+
+    await velgStartpart(component, testpersoner.bidragsmottaker.ident, "Bidragsmottaker");
+
+    const melding = component.getByRole("status").filter({
+        hasText: "Du er i ferd med å opprette en sak uten barn. Barn kan legges til senere.",
+    });
+    await expect(melding).toBeVisible();
+    await expect(melding.locator("svg")).toBeVisible();
+});
+
 test("BP velges direkte i partskortet uten eget rollevalg", async ({ mount, page }) => {
     await mockOpprettSakApi(page);
     const component = await mount(STORY);

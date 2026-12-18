@@ -79,7 +79,7 @@ describe("reell mottaker-regler", () => {
                     reellMottaker: SAMHANDLERLIGNENDE_IDENT,
                     reellMottakerEntitetstype: "PERSON",
                 },
-                "myndig-barn",
+                "ukjent-bidragsmottaker",
             ),
         ).toEqual([]);
     });
@@ -91,6 +91,11 @@ describe("reell mottaker-regler", () => {
             reellMottakerEntitetstype: "PERSON",
             reellMottakerNavn: barn.navn,
         });
+    });
+
+    it("beholder BM ved redigering selv om barnet er standard for nye barn", () => {
+        expect(initialiserValg({}, "valgfri-med-barnet-som-standard", barn)).toEqual({});
+        expect(kanBekrefteReellMottaker({}, "valgfri-med-barnet-som-standard")).toBe(true);
     });
 
     it("initialiserer kun-samhandler uten å gjenbruke barnet som mottaker", () => {
@@ -123,11 +128,11 @@ describe("reell mottaker-regler", () => {
         expect(initialiserValg(tilReellMottakerValg(verdi), "kun-samhandler", barn).mottakertype).toBe("SAMHANDLER");
     });
 
-    it("gir riktig valideringsfeil for myndig barn og manglende samhandler", () => {
-        expect(validerReellMottaker({}, "myndig-barn")).toEqual([
+    it("gir riktig valideringsfeil når bidragsmottaker er ukjent og samhandler mangler", () => {
+        expect(validerReellMottaker({}, "ukjent-bidragsmottaker")).toEqual([
             {
                 felt: "reellMottakerType",
-                melding: "Reell mottaker må registreres for barn over 18 år",
+                melding: "Reell mottaker må registreres når bidragsmottaker er ukjent",
             },
         ]);
         expect(validerReellMottaker({ reellMottakerType: "samhandler" }, "alltid")).toEqual([

@@ -3,10 +3,11 @@ import { dateToDDMMYYYYString, OpenDocumentUtils, removeNonPrintableCharachters 
 import type { DragEndEvent, DraggableAttributes } from "@dnd-kit/core";
 import type { SyntheticListenerMap } from "@dnd-kit/core/dist/hooks/utilities";
 import { TrashIcon as Delete, DragVerticalIcon, EyeIcon } from "@navikt/aksel-icons";
-import { BodyShort, Button, Checkbox, Modal, Table, Textarea } from "@navikt/ds-react";
+import { BodyShort, Button, Checkbox, Modal, Table, Tag, Textarea } from "@navikt/ds-react";
 import { type CSSProperties, forwardRef, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { DokumentStatus } from "../../constants/DokumentStatus";
+import useFeatureToogle from "../../hooks/useFeatureToggle.tsx";
 import {
     type FormIDokument,
     type IForsendelseFormProps,
@@ -74,6 +75,7 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
             formState: { errors },
         } = useFormContext<IForsendelseFormProps>();
 
+        const {isAdminEnabled} = useFeatureToogle()
         useEffect(() => {
             const { ref: formRef } = register(`dokumenter.${index}`);
             formRef(ref);
@@ -118,10 +120,21 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
                 </Table.DataCell>
                 <Table.DataCell style={{ width: "200px" }}>
                     <span className="flex flex-row gap-[5px]">
-                        <DokumentStatusTag status={status} />
+                        <DokumentStatusTag
+                            status={status}
+                            bestillingHindretAv={dokument.bestillingHindretAv}
+                            automatiskeBestillingsforsøkAvsluttet={dokument.automatiskeBestillingsforsøkAvsluttet}
+                        />
                         {erLenkeTilDokumentIAnnenForsendelse && <DokumentLinkedTag />}
                     </span>
                 </Table.DataCell>
+                {isAdminEnabled && <Table.DataCell style={{ width: "3px" }}>
+                    {dokument.bestillingsløsning &&
+                        <span className="ml-2 text-ax-text-neutral-subtle">
+                                    {dokument.bestillingsløsning !== "BBM" ? <Tag size={"xsmall"} title={"Ny løsning"}>Ny løsning</Tag> : <Tag size={"xsmall"}>BBM</Tag>}
+                        </span>
+                    }
+                </Table.DataCell>}
                 <Table.DataCell style={{ width: "50px" }}>
                     <span className={"flex flex-row gap-1 justify-end"}>
                         {dokument.status === "KONTROLLERT" && (

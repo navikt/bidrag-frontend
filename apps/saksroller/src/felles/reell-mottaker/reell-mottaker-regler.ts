@@ -4,7 +4,7 @@ import type { ReellMottakerValg, ReellMottakerValgregel } from "./ReellMottakerV
 
 export type ReellMottakerSkjemaverdi = z.infer<typeof ReellMottakerFelterSchema>;
 
-export type ReellMottakerValideringsgrunn = "myndig-barn" | "ukjent-bidragsmottaker" | "alltid";
+export type ReellMottakerValideringsgrunn = "ukjent-bidragsmottaker" | "alltid";
 
 export type ReellMottakerFeil = {
     felt: "reellMottakerType" | "reellMottaker" | "reellMottakerEntitetstype";
@@ -50,12 +50,11 @@ export function kanBekrefteReellMottaker(
     if (erAnnenReellMottaker(valg.type)) {
         return Boolean(valg.ident);
     }
-    const påkrevd = regel !== undefined && regel !== "valgfri";
+    const påkrevd = regel === "påkrevd";
     return !påkrevd || (valg.type === "barnet_selv" && Boolean(valg.ident));
 }
 
 const PÅKREVD_MELDING: Record<ReellMottakerValideringsgrunn, string> = {
-    "myndig-barn": "Reell mottaker må registreres for barn over 18 år",
     "ukjent-bidragsmottaker": "Reell mottaker må registreres når bidragsmottaker er ukjent",
     alltid: "Reell mottaker må registreres for hvert barn",
 };
