@@ -73,6 +73,21 @@ test("valgt BM beholdes som mottaker for myndig barn ved opprettelse", async ({ 
         );
 });
 
+test("krever at valgt annen reell mottaker registreres før opprettelse", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm } = testpersoner;
+    const requests = await mockOpprettSakApi(page);
+    await mockBarnetsForeldre(page, [bp.ident, bm.ident]);
+    const component = await mount(`${STORY}/BarnOver18`);
+    await åpneSøskenflokker(component);
+    await component.getByRole("combobox", { name: "Velg bidragspliktig" }).selectOption({ label: bp.visningsnavn });
+    await component.getByRole("combobox", { name: "Velg bidragsmottaker" }).selectOption({ label: bm.visningsnavn });
+    await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("annen");
+    await component.getByRole("button", { name: /Opprett$/ }).click();
+
+    await expect(component.getByText("Du må registrere reell mottaker", { exact: true })).toBeVisible();
+    expect(requests.create).toBeUndefined();
+});
+
 test("avviser BM valgt som annen reell mottaker ved opprettelse", async ({ mount, page }) => {
     const { bidragspliktig: bp, bidragsmottaker: bm } = testpersoner;
     const requests = await mockOpprettSakApi(page);
@@ -782,7 +797,7 @@ test("samler flere saker for samme barn i ett varsel", async ({ mount, page }) =
     await expect(andreLenke).toBeFocused();
 });
 
-test("viser begrenset tilgang uten lenke til barnets eksisterende sak", async ({ mount, page }) => {
+test("Ctrl+ø maskerer saksnummeret også når tilgangen er begrenset", async ({ mount, page }) => {
     const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: barn } = testpersoner;
     await mockOpprettSakApi(page, { parentRelations: { [barn.ident]: [bp.ident, bm.ident] } });
     await page.route(/\/proxy\/bidrag-sak\/person\/sak$/, (route) =>
@@ -807,6 +822,67 @@ test("viser begrenset tilgang uten lenke til barnets eksisterende sak", async ({
     await component.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true }).check();
 
     const varsel = component.getByRole("alert").filter({ hasText: "Barnet finnes i en annen sak" });
+    const saksnummer = varsel.getByText("7654321", { exact: true });
     await expect(varsel).toContainText("7654321 (begrenset tilgang)");
     await expect(varsel.getByRole("link")).toHaveCount(0);
+    await expect(saksnummer).toHaveCSS("filter", "none");
+
+    await page.evaluate(() =>
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "ø", ctrlKey: true, bubbles: true })),
+    );
+    await expect(saksnummer).toHaveCSS("filter", "blur(5px)");
+});
+
+test("varsler om barnets eksisterende sak når rollen har barnets tidligere ident", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: barn } = testpersoner;
+    const tidligereIdent = genererFnr();
+    await mockOpprettSakApi(page, { parentRelations: { [barn.ident]: [bp.ident, bm.ident] } });
+    await page.route(/\/proxy\/bidrag-person\/personidenter$/, (route) =>
+        route.request().postDataJSON().ident === barn.ident
+            ? route.fulfill({
+                  json: [
+                      { ident: barn.ident, gruppe: "FOLKEREGISTERIDENT", historisk: false },
+                      { ident: tidligereIdent, gruppe: "FOLKEREGISTERIDENT", historisk: true },
+                  ],
+              })
+            : route.fallback(),
+    );
+    await page.route(/\/proxy\/bidrag-sak\/person\/sak$/, (route) =>
+        route.fulfill({
+            json:
+                route.request().postDataJSON() === barn.ident
+                    ? [{ saksnummer: "7654321", roller: [{ fodselsnummer: tidligereIdent, type: "BA" }] }]
+                    : [],
+        }),
+    );
+    const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+        person: bp,
+        relasjoner: [{ motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [barn] }],
+    });
+    await åpneSøskenflokker(component);
+    await component.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true }).check();
+
+    await expect(component.getByRole("alert").filter({ hasText: "Barnet finnes i en annen sak" })).toContainText(
+        "7654321",
+    );
+});
+
+test("varsler om ufullstendig kontroll når oppslag på barnets identer feiler", async ({ mount, page }) => {
+    const { bidragspliktig: bp, bidragsmottaker: bm, barnUnder18: barn } = testpersoner;
+    await mockOpprettSakApi(page, {
+        parentRelations: { [barn.ident]: [bp.ident, bm.ident] },
+        existingCases: [{ saksnummer: "7654321", roller: [{ fodselsnummer: barn.ident, type: "BA" }] }],
+    });
+    await page.route(/\/proxy\/bidrag-person\/personidenter$/, (route) =>
+        route.request().postDataJSON().ident === barn.ident ? route.fulfill({ status: 403 }) : route.fallback(),
+    );
+    const component = await mount<typeof ForelderMedBarn>(`${STORY}/ForelderMedBarn`, {
+        person: bp,
+        relasjoner: [{ motpart: bm, forelderrolleMotpart: "MOR", fellesBarn: [barn] }],
+    });
+    await åpneSøskenflokker(component);
+    await component.getByRole("checkbox", { name: `Velg ${barn.visningsnavn}`, exact: true }).check();
+
+    await expect(component.getByText("Kunne ikke kontrollere eksisterende saker for alle valgte barn.")).toBeVisible();
+    await expect(component.getByRole("link", { name: "Åpne sak 7654321 i Bisys" })).toBeVisible();
 });

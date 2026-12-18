@@ -158,7 +158,7 @@ describe("beregnEksisterendeSakSjekk", () => {
         expect(resultat.eksisterendeSak).toBe(sakUtenBarn);
     });
 
-    it("krever IKKE barn for ektefellebidrag, og avviser saker med barn", () => {
+    it("hopper over EEN-saken med barn og finner saken uten barn ved kontroll av ektefellebidrag", () => {
         const sakUtenBarn = lagSak("100002", [
             lagRolle(bidragspliktigIdent, Rolletype.BP),
             lagRolle(bidragsmottakerIdent, Rolletype.BM),
@@ -176,7 +176,7 @@ describe("beregnEksisterendeSakSjekk", () => {
             skalHente: true,
             isLoading: false,
             error: null,
-            sakForPartISaken: [{ ...sakMedBarn, arbeidsfordeling: Arbeidsfordeling.FRS }, sakUtenBarn],
+            sakForPartISaken: [sakMedBarn, sakUtenBarn],
         });
 
         expect(resultat.harEksisterendeSak).toBe(true);

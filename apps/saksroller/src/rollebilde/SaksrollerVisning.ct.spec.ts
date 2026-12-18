@@ -638,6 +638,27 @@ test.describe("SaksrollerVisning", () => {
         await expect(component.getByTestId("lagringsfeil")).toHaveCount(0);
     });
 
+    test("fjerner lagringsfeilen når nytt forsøk uten redigering lykkes", async ({ mount, page }) => {
+        await mockSaksrollerApi(page);
+        await page.route(
+            /\/proxy\/bidrag-sak\/sak\/oppdater\/roller$/,
+            (route) => route.fulfill({ status: 500, json: "Kunne ikke oppdatere sak. Vennligst prøv igjen." }),
+            { times: 1 },
+        );
+        const component = await mount(STORY);
+        await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
+        await component.getByRole("combobox", { name: "Hvem er reell mottaker?" }).selectOption("barnet_selv");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        const lagre = component.getByRole("button", { name: /lagre/i }).filter({ hasNotText: "og" });
+
+        await lagre.click();
+        await expect(component.getByTestId("lagringsfeil")).toBeVisible();
+        await lagre.click();
+
+        await expect(component.getByText("Saken ble oppdatert", { exact: true })).toBeVisible();
+        await expect(component.getByTestId("lagringsfeil")).toHaveCount(0);
+    });
+
     test("avbrutt valg av reell mottaker lagrer ingenting, og ny redigering fjerner meldingen", async ({
         mount,
         page,

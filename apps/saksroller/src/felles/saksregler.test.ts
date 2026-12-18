@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { finnSaksadvarsler, sakstypeForArbeidsfordeling, validerSak } from "./saksregler";
-import { BARN, BARN_MED_REGISTRERT_SAMHANDLER, BM, BP, barn, parter } from "./saksregler-testdata";
+import { BARN, BARN_MED_REGISTRERT_SAMHANDLER, BM, BP, barn, MYNDIG_BARN, parter } from "./saksregler-testdata";
 
 describe("sakstypeForArbeidsfordeling", () => {
     it.each([
@@ -11,6 +11,19 @@ describe("sakstypeForArbeidsfordeling", () => {
         { arbeidsfordeling: undefined, forventet: "Barnebidrag" },
     ] as const)("$arbeidsfordeling gir $forventet", ({ arbeidsfordeling, forventet }) => {
         expect(sakstypeForArbeidsfordeling(arbeidsfordeling)).toBe(forventet);
+    });
+});
+
+describe("valgfri reell mottaker ved opprettelse", () => {
+    it.each(["Barnebidrag", "Farskap"] as const)("%s krever ident når en annen mottaker er valgt", (sakstype) => {
+        const sak = parter({ bp: BP, bm: BM, barn: [{ ...MYNDIG_BARN, reellMottakerType: "annen" }] });
+
+        expect(validerSak(sak, sakstype, "opprett")).toContainEqual({
+            gjelder: "barn",
+            indeks: 0,
+            felt: "reellMottaker",
+            melding: "Du må registrere reell mottaker",
+        });
     });
 });
 

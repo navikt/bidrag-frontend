@@ -69,7 +69,7 @@ export function beregnEksisterendeSakSjekk({
             ) &&
             sak.roller.some((rolle) => sammePerson(rolle.fodselsnummer, motpart.ident) && rolle.type === motpartRolle);
         const harBarn = sak.roller.some((rolle) => rolle.type === "BA");
-        return harBeggeRoller && (sak.arbeidsfordeling === "EEN" || (erEktefellebidrag && !harBarn));
+        return harBeggeRoller && (erEktefellebidrag ? !harBarn : sak.arbeidsfordeling === "EEN");
     });
     return funnetSak ? { harEksisterendeSak: true, eksisterendeSak: funnetSak, statusmelding: null } : ingenTreff;
 }
