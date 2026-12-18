@@ -7,6 +7,7 @@ export default function useFeatureToogle() {
     const isMockEnabled = false;
     const enableEttersendingsoppgave = useFlag("forsendelse.ettersendingsoppgave");
     const visDokumentmalKode = useFlag("forsendelse.vis_dokumentmalkode");
+    const isAdminEnabled = useFlag("behandling.admin");
     const utvikler = useFlag("bidrag.utvikler");
     const client = useUnleashClient();
     const { data: userId } = useQuery({
@@ -25,6 +26,7 @@ export default function useFeatureToogle() {
     return {
         isEttersendingsoppgaveEnabled: enableEttersendingsoppgave,
         visDokumentmalKode: visDokumentmalKode,
+        isAdminEnabled,
         isDeveloper: utvikler,
     };
 }

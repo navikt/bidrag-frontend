@@ -26,11 +26,6 @@ export default function BestillingFeiletWarning({
                     {blokkertAvBbm.map((dokument) => (
                         <List.Item key={dokument.dokumentreferanse}>
                             {dokument.tittel}
-                            {dokument.bestillingsløsning && (
-                                <span className="ml-2 text-ax-text-neutral-subtle">
-                                    ({dokument.bestillingsløsning !== "BBM" ? "Ny løsning" : "BBM"})
-                                </span>
-                            )}
                         </List.Item>
                     ))}
                 </List>}

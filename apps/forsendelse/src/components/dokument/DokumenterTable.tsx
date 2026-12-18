@@ -8,6 +8,7 @@ import { DokumentStatus } from "../../constants/DokumentStatus";
 import { useErrorContext } from "../../context/ErrorProvider";
 import DokumentStatusInfo from "../../docs/DokumentStatusInfo.mdx";
 import DokumentTittelInfo from "../../docs/DokumentTittel.mdx";
+import useFeatureToogle from "../../hooks/useFeatureToggle.tsx";
 import { useDokumenterForm } from "../../pages/forsendelse/context/DokumenterFormContext";
 import InfoKnapp from "../InfoKnapp";
 import DokumentRows from "./DokumentRows";
@@ -68,6 +69,7 @@ export default function DokumenterTable() {
 }
 
 function DokumenterTableHeader() {
+    const {isAdminEnabled} = useFeatureToogle()
     return (
         <Table.Header>
             <Table.Row>
@@ -94,6 +96,7 @@ function DokumenterTableHeader() {
                         </InfoKnapp>
                     </div>
                 </Table.HeaderCell>
+                {isAdminEnabled && <Table.HeaderCell scope="col" align={"left"}>Bestilling system</Table.HeaderCell>}
                 <Table.HeaderCell scope="col" style={{ width: "50px" }}></Table.HeaderCell>
             </Table.Row>
         </Table.Header>
