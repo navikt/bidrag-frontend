@@ -1,6 +1,7 @@
 import { InformationSquareIcon } from "@navikt/aksel-icons";
 import { Box, Heading, HGrid, InfoCard, InlineMessage, VStack } from "@navikt/ds-react";
 import { type ComponentProps, useState } from "react";
+import { PERSONKORT_KOLONNER } from "../../felles/person/PersonRolleKort.tsx";
 import type { Sakstype } from "../../felles/saksregler.ts";
 import type { BarnRolle, SakRedigeringData } from "../../felles/sakvisning-schema.ts";
 import BarnVisning from "./BarnVisning.tsx";
@@ -56,7 +57,7 @@ export default function BarnISaken({
                         <span className="personinfo">{melding}</span>
                     </InlineMessage>
                 ))}
-                <HGrid columns={{ xs: 1, lg: 2, xl: 3 }} gap="space-24">
+                <HGrid columns={PERSONKORT_KOLONNER} gap="space-24">
                     {barn.map((barnRolle, idx) => (
                         <BarnVisning
                             key={barnnøkkel(barnRolle, idx)}

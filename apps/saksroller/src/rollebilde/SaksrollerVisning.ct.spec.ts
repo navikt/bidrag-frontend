@@ -34,7 +34,68 @@ async function leggTilNyttBarn(component: import("@playwright/test").Locator) {
     await component.getByRole("button", { name: "Legg til", exact: true }).click();
 }
 
+async function forventModiaPåSammeLinje(component: import("@playwright/test").Locator, personident: string) {
+    const modia = component.locator(`a[href="/modia/person?sokFnr=${personident}"]`);
+    await expect(modia).toBeVisible();
+    const ident = modia.locator("..").getByText(personident, { exact: true });
+    const identBunn = await ident.evaluate((element) => {
+        const tekst = document.createRange();
+        tekst.selectNodeContents(element);
+        return tekst.getBoundingClientRect().bottom;
+    });
+    const modiaTopp = await modia.evaluate((element) => element.getBoundingClientRect().top);
+    expect(modiaTopp).toBeLessThan(identBunn);
+}
+
 test.describe("SaksrollerVisning", () => {
+    test("personkortene har plass til Modia ved 1535 px med sidemeny", async ({ mount, page }) => {
+        await page.setViewportSize({ width: 1535, height: 900 });
+        await mockSaksrollerApi(page);
+        const component = await mount(STORY);
+        await component.evaluate((root) => {
+            root.style.width = "1247px";
+        });
+
+        await forventModiaPåSammeLinje(component, testpersoner.bidragsmottaker.ident);
+        await forventModiaPåSammeLinje(component, testpersoner.bidragspliktig.ident);
+        await forventModiaPåSammeLinje(component, testpersoner.barn.ident);
+    });
+
+    test("personkortene bruker to kolonner ved 1313 px med sidemeny", async ({ mount, page }) => {
+        const andreBarn = { ident: genererFnr(), visningsnavn: "Andre Barn", fødselsdato: "2016-05-01" };
+        const tredjeBarn = { ident: genererFnr(), visningsnavn: "Tredje Barn", fødselsdato: "2017-05-01" };
+        const sak = lagSak({
+            roller: [
+                lagRolle({ fodselsnummer: testpersoner.bidragsmottaker.ident, type: "BM", rolleType: "BM" }),
+                lagRolle({ fodselsnummer: testpersoner.bidragspliktig.ident, type: "BP", rolleType: "BP" }),
+                lagRolle({ fodselsnummer: testpersoner.barn.ident, type: "BA", rolleType: "BA" }),
+                lagRolle({ fodselsnummer: andreBarn.ident, type: "BA", rolleType: "BA" }),
+                lagRolle({ fodselsnummer: tredjeBarn.ident, type: "BA", rolleType: "BA" }),
+            ],
+        });
+        await page.setViewportSize({ width: 1313, height: 900 });
+        await mockSaksrollerApi(page, {
+            sak,
+            personOverrides: { [andreBarn.ident]: andreBarn, [tredjeBarn.ident]: tredjeBarn },
+        });
+        const component = await mount(STORY);
+        await component.evaluate((root) => {
+            root.style.width = "1025px";
+        });
+
+        await forventModiaPåSammeLinje(component, testpersoner.bidragsmottaker.ident);
+        await forventModiaPåSammeLinje(component, testpersoner.bidragspliktig.ident);
+        await forventModiaPåSammeLinje(component, testpersoner.barn.ident);
+        const førsteBarn = component.getByText(testpersoner.barn.visningsnavn, { exact: true });
+        const andreBarnNavn = component.getByText(andreBarn.visningsnavn, { exact: true });
+        const tredjeBarnNavn = component.getByText(tredjeBarn.visningsnavn, { exact: true });
+        const førsteTopp = await førsteBarn.evaluate((element) => element.getBoundingClientRect().top);
+        const andreTopp = await andreBarnNavn.evaluate((element) => element.getBoundingClientRect().top);
+        const tredjeTopp = await tredjeBarnNavn.evaluate((element) => element.getBoundingClientRect().top);
+        expect(andreTopp).toBe(førsteTopp);
+        expect(tredjeTopp).toBeGreaterThan(førsteTopp);
+    });
+
     test("gjenvalg av samme RM bevarer verge og gir ingen endring i payloaden", async ({ mount, page }) => {
         const mottaker = { ident: genererFnr(), visningsnavn: "Test Lagret Mottaker", fødselsdato: "1980-01-01" };
         const sak = lagSak({
