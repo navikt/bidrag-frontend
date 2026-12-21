@@ -75,7 +75,7 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
             formState: { errors },
         } = useFormContext<IForsendelseFormProps>();
 
-        const {isAdminEnabled} = useFeatureToogle()
+        const { isAdminEnabled } = useFeatureToogle();
         useEffect(() => {
             const { ref: formRef } = register(`dokumenter.${index}`);
             formRef(ref);
@@ -128,13 +128,21 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
                         {erLenkeTilDokumentIAnnenForsendelse && <DokumentLinkedTag />}
                     </span>
                 </Table.DataCell>
-                {isAdminEnabled && <Table.DataCell style={{ width: "3px" }}>
-                    {dokument.bestillingsløsning &&
-                        <span className="ml-2 text-ax-text-neutral-subtle">
-                                    {dokument.bestillingsløsning !== "BBM" ? <Tag size={"xsmall"} title={"Ny løsning"}>Ny løsning</Tag> : <Tag size={"xsmall"}>BBM</Tag>}
-                        </span>
-                    }
-                </Table.DataCell>}
+                {isAdminEnabled && (
+                    <Table.DataCell style={{ width: "3px" }}>
+                        {dokument.bestillingsløsning && (
+                            <span className="ml-2 text-ax-text-neutral-subtle">
+                                {dokument.bestillingsløsning !== "BBM" ? (
+                                    <Tag size={"xsmall"} title={"Ny løsning"}>
+                                        Ny løsning
+                                    </Tag>
+                                ) : (
+                                    <Tag size={"xsmall"}>BBM</Tag>
+                                )}
+                            </span>
+                        )}
+                    </Table.DataCell>
+                )}
                 <Table.DataCell style={{ width: "50px" }}>
                     <span className={"flex flex-row gap-1 justify-end"}>
                         {dokument.status === "KONTROLLERT" && (

@@ -69,7 +69,7 @@ export default function DokumenterTable() {
 }
 
 function DokumenterTableHeader() {
-    const {isAdminEnabled} = useFeatureToogle()
+    const { isAdminEnabled } = useFeatureToogle();
     return (
         <Table.Header>
             <Table.Row>
@@ -96,7 +96,11 @@ function DokumenterTableHeader() {
                         </InfoKnapp>
                     </div>
                 </Table.HeaderCell>
-                {isAdminEnabled && <Table.HeaderCell scope="col" align={"left"}>Bestilling system</Table.HeaderCell>}
+                {isAdminEnabled && (
+                    <Table.HeaderCell scope="col" align={"left"}>
+                        Bestilling system
+                    </Table.HeaderCell>
+                )}
                 <Table.HeaderCell scope="col" style={{ width: "50px" }}></Table.HeaderCell>
             </Table.Row>
         </Table.Header>

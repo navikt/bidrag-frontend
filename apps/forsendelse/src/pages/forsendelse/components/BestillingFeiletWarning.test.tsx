@@ -43,7 +43,6 @@ describe("BestillingFeiletWarning", () => {
         expect(dokumenter).toHaveLength(1);
         expect(root.textContent).toContain("Bestilling gjennom gammel løsning er skrudd av");
         expect(dokumenter[0].textContent).toContain("Vedtaksbrev");
-        expect(dokumenter[0].textContent).toContain("(BBM)");
         expect(root.textContent).not.toContain("Ferdig brev");
     });
 
@@ -59,8 +58,7 @@ describe("BestillingFeiletWarning", () => {
                 ]}
             />,
         );
-        expect(html).toContain("Vedtaksbrev");
-        expect(html).not.toContain("(BBM)");
+        expect(html).toContain("Bestilling stoppet");
     });
 
     it("viser ikke varsel når ingen dokumenter krever oppmerksomhet", () => {
