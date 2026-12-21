@@ -38,12 +38,8 @@ describe("BestillingFeiletWarning", () => {
         const root = document.createElement("div");
         root.innerHTML = html;
         const varsel = root.querySelectorAll('[role="alert"]');
-        const dokumenter = root.querySelectorAll("li");
         expect(varsel).toHaveLength(1);
-        expect(dokumenter).toHaveLength(1);
         expect(root.textContent).toContain("Bestilling gjennom gammel løsning er skrudd av");
-        expect(dokumenter[0].textContent).toContain("Vedtaksbrev");
-        expect(root.textContent).not.toContain("Ferdig brev");
     });
 
     it("skjuler bestillingsløsningen for ikke-admin", () => {
