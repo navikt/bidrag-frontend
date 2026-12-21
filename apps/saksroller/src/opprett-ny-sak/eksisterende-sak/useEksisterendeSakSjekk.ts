@@ -26,8 +26,16 @@ export function useEksisterendeSakSjekk({ partISaken, motpart, valgteBarn, erEkt
     const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus(
         skalHente ? [partISaken.ident, motpart?.erKjent ? motpart.ident : undefined] : [],
     );
+    const {
+        sammePerson: sammeBarn,
+        laster: lasterBarnIdenter,
+        harFeil: barnIdentOppslagFeilet,
+    } = useSammePersonMedStatus(
+        barnTilSjekk.map(({ ident }) => ident),
+        { throwOnError: false },
+    );
     // Sjekken venter også på identene, slik at en sak med en tidligere ident for partene ikke ser ut som ingen sak.
-    const isLoading = lasterSaker || lasterIdenter || barnesøk.some((søk) => søk.isLoading);
+    const isLoading = lasterSaker || lasterIdenter || lasterBarnIdenter || barnesøk.some((søk) => søk.isLoading);
     const resultat = useMemo(
         () =>
             beregnEksisterendeSakSjekk({
@@ -48,7 +56,7 @@ export function useEksisterendeSakSjekk({ partISaken, motpart, valgteBarn, erEkt
                 .filter(
                     (sak) =>
                         sak.saksnummer !== resultat.eksisterendeSak?.saksnummer &&
-                        sak.roller.some((rolle) => rolle.type === "BA" && rolle.fodselsnummer === barn.ident),
+                        sak.roller.some((rolle) => rolle.type === "BA" && sammeBarn(rolle.fodselsnummer, barn.ident)),
                 )
                 .map((sak) => [sak.saksnummer, sak]),
         );
@@ -57,7 +65,7 @@ export function useEksisterendeSakSjekk({ partISaken, motpart, valgteBarn, erEkt
     return {
         ...resultat,
         barnesaker,
-        barnOppslagFeilet: barnesøk.some((søk) => søk.isError),
+        barnOppslagFeilet: barnIdentOppslagFeilet || barnesøk.some((søk) => søk.isError),
         isLoading,
         harFeil: skalHente && Boolean(error),
     };

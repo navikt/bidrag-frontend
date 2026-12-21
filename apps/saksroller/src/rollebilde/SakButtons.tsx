@@ -65,6 +65,7 @@ function useSakLagring({
         setLagrer(true);
         try {
             await lagrehandlinger[handling]();
+            settAvvistForsøk(null);
         } catch {
             visAvvistForsøk();
             return;

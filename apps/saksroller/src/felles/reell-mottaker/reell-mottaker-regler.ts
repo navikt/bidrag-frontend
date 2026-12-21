@@ -68,6 +68,7 @@ export function validerReellMottaker(
     return [
         ...feilForSamhandlermerking(verdi),
         ...feilForBarnetsIdent(verdi, barnIdent),
+        ...feilForUfullstendigMottakervalg(verdi),
         ...(grunn ? feilForPåkrevdMottaker(verdi, grunn, tillatUendretLagretMottaker) : []),
     ];
 }
@@ -96,6 +97,11 @@ function feilForBarnetsIdent(verdi: ReellMottakerSkjemaverdi, barnIdent?: string
     return [];
 }
 
+function feilForUfullstendigMottakervalg(verdi: ReellMottakerSkjemaverdi): ReellMottakerFeil[] {
+    if (!erAnnenReellMottaker(verdi.reellMottakerType) || verdi.reellMottaker?.trim()) return [];
+    return [{ felt: "reellMottaker", melding: "Du må registrere reell mottaker" }];
+}
+
 function feilForPåkrevdMottaker(
     verdi: ReellMottakerSkjemaverdi,
     grunn: ReellMottakerValideringsgrunn,
@@ -105,9 +111,6 @@ function feilForPåkrevdMottaker(
     const harIdent = Boolean(verdi.reellMottaker?.trim());
     if (!verdi.reellMottakerType) {
         feil.push({ felt: "reellMottakerType", melding: PÅKREVD_MELDING[grunn] });
-    }
-    if (erAnnenReellMottaker(verdi.reellMottakerType) && !harIdent) {
-        feil.push({ felt: "reellMottaker", melding: "Du må registrere reell mottaker" });
     }
     const måVæreSamhandler = grunn === "alltid" && harIdent && !erBarnetFeilaktigMerketSamhandler(verdi);
     if (måVæreSamhandler && !erRegistrertSamhandler(verdi, tillatUendretLagretMottaker)) {

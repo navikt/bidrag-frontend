@@ -14,6 +14,7 @@ const tilIdentiteter = (resultater: QueryObserverResult<KanoniskPersonidentitet 
 const tilIdentiteterOgStatus = (resultater: QueryObserverResult<KanoniskPersonidentitet | null>[]) => ({
     identiteter: tilIdentiteter(resultater),
     laster: resultater.some((resultat) => resultat.isPending),
+    harFeil: resultater.some((resultat) => resultat.isError),
 });
 
 /**
@@ -27,13 +28,17 @@ export function useSammePerson(identer: (string | null | undefined)[]): SammePer
 }
 
 /** Som [useSammePerson], og `laster` er sann så lenge identene til personene ikke er hentet. */
-export function useSammePersonMedStatus(identer: (string | null | undefined)[]): {
+export function useSammePersonMedStatus(
+    identer: (string | null | undefined)[],
+    { throwOnError = true }: { throwOnError?: boolean } = {},
+): {
     sammePerson: SammePerson;
     laster: boolean;
+    harFeil: boolean;
 } {
     const unikeIdenter = [...new Set(identer.filter((ident): ident is string => !!ident))];
-    const { identiteter, laster } = useQueries({
-        queries: unikeIdenter.map((ident) => ({ ...kanoniskPersonidentitetQuery(ident), throwOnError: true })),
+    const { identiteter, laster, harFeil } = useQueries({
+        queries: unikeIdenter.map((ident) => ({ ...kanoniskPersonidentitetQuery(ident), throwOnError })),
         combine: tilIdentiteterOgStatus,
     });
     const sammePerson = useCallback<SammePerson>(
@@ -42,5 +47,5 @@ export function useSammePersonMedStatus(identer: (string | null | undefined)[]):
             identiteter.some((identitet) => identitet.inneholder(lagretIdent) && identitet.inneholder(annenIdent)),
         [identiteter],
     );
-    return { sammePerson, laster };
+    return { sammePerson, laster, harFeil };
 }

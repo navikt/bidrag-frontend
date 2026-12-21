@@ -146,7 +146,9 @@ function BarnFinnesISakAlert({ barnesaker }: Pick<EksisterendeSakStatusProps, "b
                                 <Fragment key={sak.saksnummer}>
                                     {indeks > 0 && ", "}
                                     {sak.begrensetTilgang ? (
-                                        <>{sak.saksnummer} (begrenset tilgang)</>
+                                        <>
+                                            <span className="saksnr">{sak.saksnummer}</span> (begrenset tilgang)
+                                        </>
                                     ) : (
                                         <SaksnummerLenke eksisterendeSak={sak} />
                                     )}
