@@ -19,6 +19,7 @@ export type PrivatAvtaleFormValue = {
     saksnummer?: string;
     enhet?: string;
     begrunnelse?: string;
+    gjelderUtland?: boolean;
     privatAvtale: PrivatAvtaleFormValuesPerBarn | null;
 };
 export type PrivatAvtaleFormValues = {

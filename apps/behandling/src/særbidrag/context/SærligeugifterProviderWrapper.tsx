@@ -1,5 +1,5 @@
 import { Vedtakstype } from "@bidrag/api/BidragBehandlingApiV1";
-import { type PropsWithChildren, useState, useMemo } from "react";
+import { type PropsWithChildren, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import text from "../../common/constants/texts";
 import { BehandlingProvider } from "../../common/context/BehandlingContext";
@@ -56,6 +56,20 @@ function SærligeugifterProviderWrapper({ children }: PropsWithChildren) {
         };
     }
 
+    const harInntektsdata = !!behandling.inntekterV2?.some(
+        (inntekt) =>
+            inntekt.inntekter.barnetillegg.flatMap((ks) => ks.inntekter).length > 0 ||
+            inntekt.inntekter.utvidetBarnetrygd.length > 0 ||
+            inntekt.inntekter.kontantstøtte.flatMap((ks) => ks.inntekter).length > 0 ||
+            inntekt.inntekter.småbarnstillegg.length > 0 ||
+            inntekt.inntekter.årsinntekter.length > 0,
+    );
+    const harBoforholdsdata =
+        behandling.boforhold.husstandsmedlem.length > 0 ||
+        behandling.boforhold.andreVoksneIHusstanden.length > 0 ||
+        behandling.boforhold.sivilstand.length > 0 ||
+        behandling.boforhold.beregnetBoforhold.length > 0;
+
     const sideMenu = [
         {
             step: SærligeutgifterStepper.UTGIFT,
@@ -65,18 +79,27 @@ function SærligeugifterProviderWrapper({ children }: PropsWithChildren) {
         {
             step: SærligeutgifterStepper.INNTEKT,
             visible: true,
-            interactive:
+            interactive: harInntektsdata ||
                 behandling.vedtakstype !== Vedtakstype.OPPHOR &&
-                (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null),
+                !behandling.lesemodus?.erManuellVedtak &&
+                (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null)
         },
         {
             step: SærligeutgifterStepper.BOFORHOLD,
             visible: true,
-            interactive:
+            interactive:harBoforholdsdata ||
                 behandling.vedtakstype !== Vedtakstype.OPPHOR &&
+                !behandling.lesemodus?.erManuellVedtak &&
                 (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null),
         },
-
+        {
+            step: SærligeutgifterStepper.RIMELIG_Å_INNVILGE,
+            visible: true,
+            interactive:
+                behandling.vedtakstype !== Vedtakstype.OPPHOR &&
+                (behandling.utgift.avslag === undefined || behandling.utgift.avslag === null) &&
+                !!behandling.utgift.rimeligÅInnvilge?.barnetsInntektErOverGrensen,
+        },
         {
             step: SærligeutgifterStepper.VEDTAK,
             visible: true,
@@ -97,6 +120,7 @@ function SærligeugifterProviderWrapper({ children }: PropsWithChildren) {
             JSON.stringify(pageErrorsOrUnsavedState),
             behandling.vedtakstype,
             behandling.utgift.avslag,
+            behandling.utgift.rimeligÅInnvilge?.barnetsInntektErOverGrensen,
             JSON.stringify(sideMenu),
         ],
     );

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { byggHref, finnStandardReturMål } from "./returLink.ts";
+import { describe, expect, it, vi } from "vitest";
+import { byggHref, finnStandardReturMål, hentSakBrukerFraUrl } from "./returLink.ts";
 
 describe("byggHref", () => {
     it("tar med enhet fra URL-en når målet ikke har enhet i params", () => {
@@ -22,9 +22,56 @@ describe("byggHref", () => {
         const href = byggHref({ sti: "/sak/123", params: undefined }, new URLSearchParams("sessionState=abc"));
         expect(href).toBe("/sak/123?sessionState=abc");
     });
+
+    it("legger ikke til enhet på oppgavelisten, selv når den finnes i sesjonslagringen", () => {
+        const lagring = new Map([["bisys.enhet", "4806"]]);
+        vi.stubGlobal("window", {
+            sessionStorage: {
+                getItem: (nøkkel: string) => lagring.get(nøkkel) ?? null,
+                setItem: (nøkkel: string, verdi: string) => lagring.set(nøkkel, verdi),
+            },
+        });
+        try {
+            const href = byggHref({ sti: "/bisys/oppgaveliste", params: undefined }, new URLSearchParams());
+            expect(href).toBe("/bisys/oppgaveliste");
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("returveien fra sum per sak gir brukeroversikten i Bisys uten enhet", () => {
+        const mål = finnStandardReturMål("/bruker/obfuskert-person/sumprsak", { brukerid: "obfuskert-person" });
+        expect(mål && byggHref(mål, new URLSearchParams("enhet=4806&sessionState=abc"))).toBe(
+            "/bisys/brukeroversikt?ident=obfuskert-person&sessionState=abc",
+        );
+    });
+
+    it("returveien fra journalsiden gir oppgavelisten uten enhet, selv når URL-en har den", () => {
+        for (const path of ["/journal/456", "/journalpost/456"]) {
+            const mål = finnStandardReturMål(path, {});
+            expect(mål && byggHref(mål, new URLSearchParams("enhet=4806&sessionState=abc"))).toBe(
+                "/bisys/oppgaveliste?sessionState=abc",
+            );
+        }
+    });
 });
 
 describe("finnStandardReturMål", () => {
+    it("bevarer hele kodede saksnummer og ignorerer opprett-sidene", () => {
+        expect(hentSakBrukerFraUrl("/sak/2024%2F1/behandling", new URLSearchParams())).toEqual({
+            saksnummer: "2024%2F1",
+            brukerid: undefined,
+        });
+        expect(hentSakBrukerFraUrl("/sak/ny", new URLSearchParams())).toEqual({
+            saksnummer: undefined,
+            brukerid: undefined,
+        });
+        expect(hentSakBrukerFraUrl("/sak/opprett", new URLSearchParams())).toEqual({
+            saksnummer: undefined,
+            brukerid: undefined,
+        });
+    });
+
     it("treffer sakas indeksside eksakt", () => {
         expect(finnStandardReturMål("/sak/123", { saksnummer: "123" })).toEqual({
             label: "Sak",
@@ -112,6 +159,13 @@ describe("finnStandardReturMål", () => {
         expect(finnStandardReturMål("/sak/123/journalpost/456", { saksnummer: "123" })).toEqual({
             label: "Sakshistorikk",
             sti: "/sak/123/sakshistorikk",
+        });
+    });
+
+    it("ny sak uten saksnummer går tilbake til Bisys", () => {
+        expect(finnStandardReturMål("/sak/ny", { saksnummer: "ny" })).toEqual({
+            label: "Bisys",
+            sti: "/bisys/oppgaveliste",
         });
     });
 

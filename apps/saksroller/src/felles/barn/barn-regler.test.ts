@@ -24,9 +24,17 @@ describe("validerNyttBarn", () => {
         );
     });
 
-    it("avviser barn over maksalder", () => {
-        expect(validerNyttBarn({ ...barn, fødselsdato: "1990-01-01" }, { identerISaken: [] })).toMatch(
-            /kan ikke legges til\. Maks alder er 24 år\.$/,
-        );
+    it("godtar barn over maksalder, som gir advarsel i stedet", () => {
+        expect(validerNyttBarn({ ...barn, fødselsdato: "1990-01-01" }, { identerISaken: [] })).toBeUndefined();
+    });
+
+    it("avviser barn som er i saken med en tidligere ident", () => {
+        const tidligereIdent = "52041512345";
+        expect(
+            validerNyttBarn(barn, {
+                identerISaken: [tidligereIdent],
+                sammePerson: (lagret, annen) => lagret === tidligereIdent && annen === barn.ident,
+            }),
+        ).toBe("Test Barn (12041512345) er allerede lagt til i saken");
     });
 });

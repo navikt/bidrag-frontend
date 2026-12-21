@@ -30,7 +30,9 @@ export interface IOpprettSakModalProps {
  */
 export default function OpprettSakModal({ ident, bpIdent, navn, rolle, eierfogd, onSubmit }: IOpprettSakModalProps) {
     const [modalOpen, setModalOpen] = useState(false);
-    const harNyFlyt = useFlag("bisys.ny_rollebilde");
+    const visNyRollebilde = useFlag("bisys.ny_rollebilde");
+    const behandleSakshendelser = useFlag("arbeidsflyt.sakshendelser");
+    const harNyFlyt = visNyRollebilde && behandleSakshendelser;
 
     function onClose() {
         setModalOpen(false);

@@ -123,7 +123,9 @@ const VedtakTableBody = ({
 
                             <Table.DataCell textSize="small">{formatterBeløp(periode.inntekt)}</Table.DataCell>
 
-                            <Table.DataCell textSize="small">{hentVisningsnavn(periode.sivilstand)}</Table.DataCell>
+                            <Table.DataCell textSize="small">
+                                {periode.sivilstand ? hentVisningsnavn(periode.sivilstand) : "-"}
+                            </Table.DataCell>
 
                             <Table.DataCell textSize="small">{periode.antallBarnIHusstanden}</Table.DataCell>
                             <Table.DataCell textSize="small">{formatterBeløp(periode.beløp)}</Table.DataCell>

@@ -64,11 +64,11 @@ describe("Bygging av bidragslenker", () => {
         });
     });
 
-    it("prioriterer sessionState fra URL og fyller ut manglende enhet", () => {
-        mocks.søkeparametre = "?sessionState=url-tilstand";
+    it("prioriterer sessionState fra URL og sender ikke enhet til Bisys", () => {
+        mocks.søkeparametre = "?sessionState=url-tilstand&enhet=4806";
         mocks.lagring = { "bisys.sessionState": "lagret-tilstand", "bisys.enhet": "4806" };
         expect(byggLenke("sakLenke", "1234567")).toEqual({
-            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&saksnr=1234567&enhet=4806",
+            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&saksnr=1234567",
             ekstern: true,
         });
     });
@@ -92,10 +92,11 @@ describe("Bygging av bidragslenker", () => {
         });
     });
 
-    it("bygger intern lenke for sak når nytt saksflagg er aktivert", () => {
+    it("bygger intern lenke for sak med enhet når nytt saksflagg er aktivert", () => {
         mocks.flagg = { "bisys.ny_sakside": true };
+        mocks.lagring = { "bisys.enhet": "4806" };
         expect(byggLenke("sakLenke", "1234567")).toEqual({
-            href: "/sak/1234567",
+            href: "/sak/1234567?enhet=4806",
             ekstern: false,
         });
     });
@@ -111,9 +112,9 @@ describe("Bygging av bidragslenker", () => {
     it("bygger tvunget Bisys-lenke for sak og prioriterer URL-sessionState", () => {
         mocks.flagg = { "bisys.ny_sakside": true, "bisys.ny_brukeroversikt": true };
         mocks.søkeparametre = "?ident=gammel-person&saksnr=gammel-sak&sessionState=url-tilstand&ekstra=en";
-        mocks.lagring = { "bisys.sessionState": "lagret-tilstand", "bisys.enhet": "4806" };
+        mocks.lagring = { "bisys.sessionState": "lagret-tilstand" };
         expect(byggLenke("bisysSakLenke", "1234567")).toEqual({
-            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&ekstra=en&saksnr=1234567&enhet=4806",
+            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&ekstra=en&saksnr=1234567",
             ekstern: true,
         });
     });
@@ -135,9 +136,9 @@ describe("Bygging av bidragslenker", () => {
 
     it("bygger lenke under SSR uten window", () => {
         vi.stubGlobal("window", undefined);
-        mocks.søkeparametre = "?sessionState=url-tilstand&enhet=4806";
+        mocks.søkeparametre = "?sessionState=url-tilstand";
         expect(byggLenke("sakLenke", "1234567")).toEqual({
-            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&enhet=4806&saksnr=1234567",
+            href: "https://bisys.example/context/Sak.do?sessionState=url-tilstand&saksnr=1234567",
             ekstern: true,
         });
     });

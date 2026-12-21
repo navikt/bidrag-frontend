@@ -1,3 +1,4 @@
+import type { ForholdsmessigFordelingBidragTilFordeling } from "@bidrag/api/BidragBehandlingApiV1";
 import { PersonNavn } from "@bidrag/common";
 import { BodyShort, Box, Heading, Table, VStack } from "@navikt/ds-react";
 
@@ -10,6 +11,14 @@ import { ResultatDescription } from "../../../common/components/vedtak/ResultatD
 import { useGetBehandlingV2 } from "../../../common/hooks/useApiData";
 import { formatterBeløpForBeregning, formatterProsent } from "../../../utils/number-utils";
 import { useBidragBeregningPeriode } from "./DetaljertBeregningBidrag";
+
+function hentUnderholdskostnadVedFordeling(fordeling: ForholdsmessigFordelingBidragTilFordeling) {
+    return {
+        total: fordeling.sumBidragTilFordeling,
+        søknadsbarn: fordeling.sumBidragTilFordelingSøknadsbarn,
+        andreBarn: fordeling.sumBidragTilFordelingIkkeSøknadsbarn + fordeling.sumBidragTilFordelingPrivatAvtale,
+    };
+}
 
 export const BeregningForholdsmessigFordelingRevurdering = () => {
     const {
@@ -27,9 +36,8 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
 
     const bpsSumAndelAvU = beregningFordelingAvBidrag?.sumBidragTilFordeling ?? sluttberegning.bpSumAndelAvU ?? 0;
 
-    const sumAndreBarn =
-        beregningFordelingAvBidrag.sumBidragTilFordelingIkkeSøknadsbarn +
-        beregningFordelingAvBidrag.sumBidragTilFordelingPrivatAvtale;
+    // Vurderingen skal ta utgangspunkt i det revurderingsbarna allerede har løpende.
+    const underholdskostnad = hentUnderholdskostnadVedFordeling(beregningFordelingAvBidrag);
 
     const finnesPriorierteBidrag = beregningFordelingAvBidrag.sumBidragSomIkkeKanFordeles > 0;
 
@@ -70,8 +78,8 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
                                     label: "BPs totale underholdskostnad",
                                     textRight: false,
                                     labelBold: true,
-                                    value: `${formatterBeløpForBeregning(sumAndreBarn)} + ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordelingSøknadsbarn)}`,
-                                    result: `${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}`,
+                                    value: `${formatterBeløpForBeregning(underholdskostnad.andreBarn)} + ${formatterBeløpForBeregning(underholdskostnad.søknadsbarn)}`,
+                                    result: formatterBeløpForBeregning(underholdskostnad.total),
                                 },
 
                                 finnesPriorierteBidrag && {
@@ -107,8 +115,8 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
                             label: "BPs totale underholdskostnad",
                             textRight: false,
                             labelBold: true,
-                            value: `${formatterBeløpForBeregning(sumAndreBarn)} + ${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordelingSøknadsbarn)}`,
-                            result: `${formatterBeløpForBeregning(beregningFordelingAvBidrag.sumBidragTilFordeling)}`,
+                            value: `${formatterBeløpForBeregning(underholdskostnad.andreBarn)} + ${formatterBeløpForBeregning(underholdskostnad.søknadsbarn)}`,
+                            result: formatterBeløpForBeregning(underholdskostnad.total),
                         },
                     ].filter((d) => d)}
                 />
@@ -126,13 +134,12 @@ export const BeregningForholdsmessigFordelingRevurdering = () => {
     );
 };
 export const BeregningForholdsmessigFordeling = () => {
-    const { forholdsmessigFordeling: ffBehandling, roller } = useGetBehandlingV2();
+    const { forholdsmessigFordeling: ffBehandling } = useGetBehandlingV2();
     const {
         kanFatteVedtakForRevurderingsbarn,
         beregningsdetaljer: { sluttberegning, forholdsmessigFordeling },
     } = useBidragBeregningPeriode();
     if (!forholdsmessigFordeling) return null;
-    const inneholderRevurderingsbarn = roller.some((r) => r.erRevurdering);
     const periodeInneholderRevurderingsbarn =
         forholdsmessigFordeling.beregningFordelingAvBidrag.bidragTilFordelingAlle.some(
             (r) => r.erSøknadsbarn && r.barn.erRevurderingsbarn,
@@ -141,7 +148,7 @@ export const BeregningForholdsmessigFordeling = () => {
         forholdsmessigFordeling?.bidragEtterFordeling ?? sluttberegning.bruttoBidragJustertForEvneOg25Prosent ?? 0;
 
     // TODO: Og sjekk om det er siste periode
-    if (ffBehandling && periodeInneholderRevurderingsbarn && kanFatteVedtakForRevurderingsbarn) {
+    if (ffBehandling && periodeInneholderRevurderingsbarn) {
         return (
             <VStack gap="space-6">
                 <Box
@@ -163,30 +170,28 @@ export const BeregningForholdsmessigFordeling = () => {
                     </VStack>
                 </Box>
 
-                {kanFatteVedtakForRevurderingsbarn && (
-                    <Box
-                        background="neutral-soft"
-                        borderColor="neutral-subtle"
-                        borderWidth="1"
-                        borderRadius="4"
-                        padding="space-4"
-                    >
-                        <VStack gap="space-4">
-                            <Heading level="3" size="xsmall">
-                                {kanFatteVedtakForRevurderingsbarn
-                                    ? "Beregning for søknadsbarn og revurderingsbarn"
-                                    : "Beregning for søknadsbarn"}
-                            </Heading>
-                            <BodyShort size="small">
-                                {`Foreløpig bidrag for søknadsbarn er ${formatterBeløpForBeregning(foreløpigBidragSøknadsbarn)}.`}
-                            </BodyShort>
-                            <BeregningForholdsmessigFordelingSøknadsbarn />
-                        </VStack>
-                    </Box>
-                )}
+                <Box
+                    background="neutral-soft"
+                    borderColor="neutral-subtle"
+                    borderWidth="1"
+                    borderRadius="4"
+                    padding="space-4"
+                >
+                    <VStack gap="space-4">
+                        <Heading level="3" size="xsmall">
+                            {kanFatteVedtakForRevurderingsbarn
+                                ? "Beregning for søknadsbarn og revurderingsbarn"
+                                : "Beregning for søknadsbarn"}
+                        </Heading>
+                        <BodyShort size="small">
+                            {`Foreløpig bidrag for søknadsbarn er ${formatterBeløpForBeregning(foreløpigBidragSøknadsbarn)}.`}
+                        </BodyShort>
+                        <BeregningForholdsmessigFordelingSøknadsbarn />
+                    </VStack>
+                </Box>
             </VStack>
         );
-    } else if (inneholderRevurderingsbarn && forholdsmessigFordeling.beregningFordelingAvBidragSjekkEvnesprekk) {
+    } else if (periodeInneholderRevurderingsbarn && forholdsmessigFordeling.beregningFordelingAvBidragSjekkEvnesprekk) {
         return <BeregningForholdsmessigFordelingRevurdering />;
     }
     return <BeregningForholdsmessigFordelingSøknadsbarn />;
@@ -219,8 +224,7 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
     const bpsSumAndelAvU = sumFordeling?.sumBidragTilFordeling ?? sluttberegning.bpSumAndelAvU ?? 0;
     const andelFordeltTilBarnet = forholdsmessigFordeling?.bidragTilFordelingForBarnet ?? bpsAndel.andelBeløp ?? 0;
 
-    const sumAndreBarn =
-        sumFordeling.sumBidragTilFordelingIkkeSøknadsbarn + sumFordeling.sumBidragTilFordelingPrivatAvtale;
+    const underholdskostnad = hentUnderholdskostnadVedFordeling(sumFordeling);
 
     const finnesPriorierteBidrag = sumFordeling.sumBidragSomIkkeKanFordeles > 0;
 
@@ -243,8 +247,8 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
                                     label: "BPs totale underholdskostnad",
                                     textRight: false,
                                     labelBold: true,
-                                    value: `${formatterBeløpForBeregning(sumAndreBarn)} + ${formatterBeløpForBeregning(sumFordeling.sumBidragTilFordelingSøknadsbarn)}`,
-                                    result: `${formatterBeløpForBeregning(sumFordeling.sumBidragTilFordeling)}`,
+                                    value: `${formatterBeløpForBeregning(underholdskostnad.andreBarn)} + ${formatterBeløpForBeregning(underholdskostnad.søknadsbarn)}`,
+                                    result: formatterBeløpForBeregning(underholdskostnad.total),
                                 },
 
                                 finnesPriorierteBidrag && {
@@ -280,8 +284,8 @@ export const BeregningForholdsmessigFordelingSøknadsbarn = () => {
                         label: "BPs totale underholdskostnad",
                         textRight: false,
                         labelBold: true,
-                        value: `${formatterBeløpForBeregning(sumAndreBarn)} + ${formatterBeløpForBeregning(sumFordeling.sumBidragTilFordelingSøknadsbarn)}`,
-                        result: `${formatterBeløpForBeregning(sumFordeling.sumBidragTilFordeling)}`,
+                        value: `${formatterBeløpForBeregning(underholdskostnad.andreBarn)} + ${formatterBeløpForBeregning(underholdskostnad.søknadsbarn)}`,
+                        result: formatterBeløpForBeregning(underholdskostnad.total),
                     },
 
                     {

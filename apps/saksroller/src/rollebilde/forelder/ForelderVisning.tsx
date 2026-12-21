@@ -1,15 +1,14 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import { PencilIcon, XMarkIcon } from "@navikt/aksel-icons";
-import { Button, HStack, Tag, VStack } from "@navikt/ds-react";
+import { PencilIcon, TrashIcon } from "@navikt/aksel-icons";
+import { Button, Tag, VStack } from "@navikt/ds-react";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { PersonSøkInnhold } from "../../felles/person-søk/PersonSøkWrapper.tsx";
 import RedigeringsRamme from "../../felles/RedigeringsRamme.tsx";
 import type { Rolle, SakRedigeringData } from "../../felles/sakvisning-schema.ts";
-import { fjernRolle } from "../endringer/rolle-endringer.ts";
 import RollehistorikkVisning from "../RollehistorikkVisning.tsx";
 import { ForelderKortInnhold } from "./ForelderKort.tsx";
-import { finnDuplikatForelderFeil } from "./forelder-regler.ts";
+import { finnDuplikatForelderFeil, fjernForeldrerolle } from "./forelder-regler.ts";
 
 interface ForelderVisningProps {
     form: UseFormReturn<SakRedigeringData>;
@@ -21,13 +20,17 @@ interface ForelderVisningProps {
 
 export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent, onPersonValgt }: ForelderVisningProps) {
     const [visSøk, setVisSøk] = useState(false);
-    const roller = form.watch("roller") || [];
 
     const forelderRolleNavn = rolle.type === "BP" ? "bidragspliktig" : "bidragsmottaker";
 
     const handlePersonValgt = (person: PersonDto) => {
         const rolleType = forelderRolletype(rolle);
-        const duplikatFeil = rolleType && finnDuplikatForelderFeil(roller, rolleType, person);
+        const gjeldende = form.getValues("roller");
+        if (gjeldende.some((valgt) => valgt.type === rolleType && valgt.fodselsnummer === person.ident)) {
+            setVisSøk(false);
+            return;
+        }
+        const duplikatFeil = rolleType && finnDuplikatForelderFeil(gjeldende, rolleType, person);
         if (duplikatFeil) {
             throw new Error(duplikatFeil);
         }
@@ -41,9 +44,18 @@ export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent,
             diskresjonskode: person.diskresjonskode ?? undefined,
         };
 
-        form.setValue("roller", erstattForelder(roller, nyForelder), { shouldValidate: true });
+        form.setValue("roller", erstattForelder(gjeldende, nyForelder), { shouldValidate: true });
         onPersonValgt?.(person);
         setVisSøk(false);
+    };
+
+    const handleFjern = () => {
+        const type = forelderRolletype(rolle);
+        if (!type) return;
+        form.setValue("roller", fjernForeldrerolle(form.getValues("roller"), type, rolle.fodselsnummer), {
+            shouldDirty: true,
+            shouldValidate: true,
+        });
     };
 
     return (
@@ -64,6 +76,7 @@ export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent,
                         </Tag>
                     )
                 }
+                headingActions={erNyForelder && <FjernForelderHandling onFjern={handleFjern} />}
             >
                 <RollehistorikkVisning
                     rollehistorikk={rolle.rollehistorikk}
@@ -71,13 +84,7 @@ export default function ForelderVisning({ form, rolle, erNyForelder, søktIdent,
                     saksnummer={form.getValues("saksnummer")}
                 />
             </ForelderKortInnhold>
-            {erNyForelder && (
-                <ForelderHandlinger
-                    visEndre={!visSøk}
-                    onEndre={() => setVisSøk(true)}
-                    onFjern={() => fjernRolle(form, rolle.fodselsnummer)}
-                />
-            )}
+            {erNyForelder && <ForelderHandlinger visEndre={!visSøk} onEndre={() => setVisSøk(true)} />}
 
             {visSøk && (
                 <RedigeringsRamme tittel={`Endre ${forelderRolleNavn}`} onAvbryt={() => setVisSøk(false)}>
@@ -102,31 +109,25 @@ function forelderRolletype(rolle: Rolle) {
     return rolle.type === "BP" || rolle.type === "BM" ? rolle.type : undefined;
 }
 
-function ForelderHandlinger({
-    visEndre,
-    onEndre,
-    onFjern,
-}: {
-    visEndre: boolean;
-    onEndre: () => void;
-    onFjern: () => void;
-}) {
+function ForelderHandlinger({ visEndre, onEndre }: { visEndre: boolean; onEndre: () => void }) {
+    if (!visEndre) return null;
+
     return (
-        <HStack gap="space-8" wrap={false}>
-            {visEndre && (
-                <Button
-                    variant="tertiary"
-                    type="button"
-                    size="small"
-                    icon={<PencilIcon aria-hidden />}
-                    onClick={onEndre}
-                >
-                    Endre
-                </Button>
-            )}
-            <Button type="button" size="small" variant="tertiary" icon={<XMarkIcon aria-hidden />} onClick={onFjern}>
-                Fjern
-            </Button>
-        </HStack>
+        <Button variant="tertiary" type="button" size="small" icon={<PencilIcon aria-hidden />} onClick={onEndre}>
+            Endre
+        </Button>
+    );
+}
+
+function FjernForelderHandling({ onFjern }: { onFjern: () => void }) {
+    return (
+        <Button
+            type="button"
+            size="small"
+            variant="tertiary"
+            icon={<TrashIcon aria-hidden />}
+            aria-label="Fjern forelder"
+            onClick={onFjern}
+        />
     );
 }

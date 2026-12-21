@@ -1,5 +1,11 @@
 import type { Bidragssak } from "@bidrag/api/BidragReskontroApi";
-import { RolleTag, type RolleTypeAbbreviation, useTilgangssjekkSak } from "@bidrag/common";
+import {
+    erSammePerson,
+    RolleTag,
+    type RolleTypeAbbreviation,
+    useKanoniskPersonidentitet,
+    useTilgangssjekkSak,
+} from "@bidrag/common";
 import { Alert, Box, Detail, HStack, Label, Link, VStack } from "@navikt/ds-react";
 import { Link as RouterLink } from "react-router";
 import { useHentSak } from "~/api/useApi.ts";
@@ -17,14 +23,16 @@ export function SakSummer({ bidragSak, ident }: SakSummerProps) {
     const saksnummer = bidragSak.saksnummer ?? undefined;
     const { harTilgang, TilgangAlert } = useTilgangssjekkSak(saksnummer);
     const { data: sak } = useHentSak(saksnummer);
+    // Rollen i saken kan være lagret på en tidligere ident til personen.
+    const identitet = useKanoniskPersonidentitet(ident);
 
     if (!saksnummer) {
         return <Alert variant={"warning"}>Saksnummer mangler for bidragssak</Alert>;
     }
 
     const nullsafeSaknummer = saksnummer;
-    const rolle = sak?.roller.find((rolle) => rolle.fodselsnummer === ident);
-    const isRMForSegSelv = ident === rolle?.reellMottaker?.ident;
+    const rolle = sak?.roller.find((rolle) => erSammePerson(identitet, rolle.fodselsnummer));
+    const isRMForSegSelv = erSammePerson(identitet, rolle?.reellMottaker?.ident);
     const rolleType = isRMForSegSelv ? "RM" : rolle?.type;
 
     function renderTabell() {

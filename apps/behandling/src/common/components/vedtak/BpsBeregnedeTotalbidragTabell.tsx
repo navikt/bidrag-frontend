@@ -2,7 +2,6 @@ import { type BeregnetBidragBarnDto, TypeBehandling } from "@bidrag/api/BidragBe
 import { PersonNavn } from "@bidrag/common";
 import { ExternalLinkIcon } from "@navikt/aksel-icons";
 import { BodyShort, Heading, HelpText, Link, Table } from "@navikt/ds-react";
-import { useFlag } from "@unleash/proxy-client-react";
 import { Fragment } from "react";
 import { VedtakLenke } from "../../../barnebidrag/components/vedtak/VedtakCommon";
 import { DateToMMYYYYString } from "../../../utils/date-utils";
@@ -34,6 +33,11 @@ export const BpsBeregnedeTotalbidragTabellSærbidrag = () => {
             beregning={
                 delberegning.beregnetBidragPerBarnListe.map((barn) => ({
                     ...barn,
+                    beregnetBidragPerBarn: {
+                        ...barn.beregnetBidragPerBarn,
+                        beregnetBidrag: barn.beregnetBidragPerBarn.beregnetBidragNOK,
+                        valutakurs: barn.valutakurs,
+                    },
                     barn: { ident: barn.personidentBarn, navn: "" },
                 })) as unknown as BeregnetBidragPerBarnDtoAdjusted[]
             }
@@ -51,14 +55,13 @@ export const BpsBeregnedeTotalbidragTabell = ({
     bidragspliktigesBeregnedeTotalbidrag: number;
     title?: string;
 }) => {
-    const visReduksjonAvUFeature = useFlag("beregning.bidrag_reduksjon_underholdskostnad");
     const { type } = useGetBehandlingV2();
 
     if (type !== TypeBehandling.SAeRBIDRAG && beregning.every((b) => b.erSøknadsbarn || b.privatAvtale)) return null;
-    const visReduksjonAvU =
-        type === TypeBehandling.SAeRBIDRAG || (type === TypeBehandling.BIDRAG && visReduksjonAvUFeature);
+    const visReduksjonAvU = type === TypeBehandling.SAeRBIDRAG;
     const beregningUtenPrivatAvtale = beregning.filter((b) => !b.privatAvtale);
     const inneholderVedtaksid = beregningUtenPrivatAvtale.some((b) => b.beregnetBidragPerBarn.vedtaksid);
+    const løperIUtlandskValuta = beregningUtenPrivatAvtale.some((b) => b.beregnetBidragPerBarn.valutakode !== "NOK");
 
     function renderTable() {
         return (
@@ -89,6 +92,16 @@ export const BpsBeregnedeTotalbidragTabell = ({
                         <Table.HeaderCell textSize="small" align="right">
                             {"Løpende bidrag"}
                         </Table.HeaderCell>
+                        {løperIUtlandskValuta && (
+                            <Table.HeaderCell textSize="small" align="right">
+                                {"Valutakurs"}
+                            </Table.HeaderCell>
+                        )}
+                        {løperIUtlandskValuta && (
+                            <Table.HeaderCell textSize="small" align="right" className="w-[145px]">
+                                {"Løpende bidrag (NOK)"}
+                            </Table.HeaderCell>
+                        )}
                         <Table.HeaderCell textSize="small" align="right" className="pl-4">
                             <div className="inline-block align-middle">Samvær</div>
                             <HelpText wrapperClassName="inline-block align-middle" className="size-4" placement="top">
@@ -122,10 +135,12 @@ export const BpsBeregnedeTotalbidragTabell = ({
                         .map(({ beregnetBidragPerBarn: row, personidentBarn, personnavn }, rowIndex) => {
                             const erVedtakKildeBBM =
                                 row.erVedtakKildeBBM === undefined || row.erVedtakKildeBBM === true;
+                            const valutakurs = row.valutakurs ?? 1;
                             return (
                                 <Fragment key={rowIndex}>
                                     <Table.ExpandableRow
                                         className="cursor-pointer"
+                                        expansionDisabled={!visReduksjonAvU}
                                         expandOnRowClick
                                         content={
                                             <CalculationTabell
@@ -191,8 +206,20 @@ export const BpsBeregnedeTotalbidragTabell = ({
                                             </Table.DataCell>
                                         )}
                                         <Table.DataCell align="right">
-                                            {formatterBeløpForBeregning(row.løpendeBeløp, true)}
+                                            {row.valutakode === "NOK"
+                                                ? formatterBeløpForBeregning(row.løpendeBeløp, true)
+                                                : `${formatterBeløp(row.løpendeBeløp)} (${row.valutakode})`}
                                         </Table.DataCell>
+                                        {løperIUtlandskValuta && (
+                                            <Table.DataCell align="right" textSize="small">
+                                                {formatterBeløp(valutakurs, false, 6)}
+                                            </Table.DataCell>
+                                        )}
+                                        {løperIUtlandskValuta && (
+                                            <Table.DataCell align="right" textSize="small">
+                                                {formatterBeløp(Math.round(row.løpendeBeløp * valutakurs))}
+                                            </Table.DataCell>
+                                        )}
                                         <Table.DataCell align="right" textSize="small">
                                             {formatterBeløpForBeregning(row.samværsfradrag, true)}
                                         </Table.DataCell>
@@ -210,7 +237,11 @@ export const BpsBeregnedeTotalbidragTabell = ({
                         })}
                     <Table.Row className="!bg-inherit">
                         <Table.DataCell
-                            colSpan={(!visReduksjonAvU ? 5 : 6) + (inneholderVedtaksid ? 1 : 0)}
+                            colSpan={
+                                (!visReduksjonAvU ? 5 : 6) +
+                                (inneholderVedtaksid ? 1 : 0) +
+                                (løperIUtlandskValuta ? 2 : 0)
+                            }
                             align="right"
                             textSize="small"
                             className="font-ax-bold"
@@ -248,7 +279,6 @@ export const BpsBeregnedeTotalbidragTabell = ({
 };
 
 export function BpsBeregnedeTotalBidragPerioderTabell({ beregning }: { beregning: BeregnetBidragBarnDto[] }) {
-    const visReduksjonAvUFeature = useFlag("beregning.bidrag_reduksjon_underholdskostnad");
     return (
         <Table size="small" zebraStripes>
             <Table.Header>
@@ -265,18 +295,6 @@ export function BpsBeregnedeTotalBidragPerioderTabell({ beregning }: { beregning
                             Samværsfradraget beregnet etter dagens sats
                         </HelpText>
                     </Table.HeaderCell>
-                    {visReduksjonAvUFeature && (
-                        <Table.HeaderCell textSize="small" align="right">
-                            <div className="inline-block align-middle whitespace-pre-wrap w-[110px]">
-                                Reduksjon av BPs andel av U
-                            </div>
-
-                            <HelpText wrapperClassName="inline-block align-middle" placement="left">
-                                Reduksjon av BPs andel av U er differansen mellom det beregnede bidraget og det faktiske
-                                bidraget i forrige vedtak.
-                            </HelpText>
-                        </Table.HeaderCell>
-                    )}
                     <Table.HeaderCell textSize="small" align="right">
                         Sum
                     </Table.HeaderCell>
@@ -297,11 +315,6 @@ export function BpsBeregnedeTotalBidragPerioderTabell({ beregning }: { beregning
                             <Table.DataCell align="right" textSize="small">
                                 {formatterBeløpForBeregning(row.samværsfradrag, true)}
                             </Table.DataCell>
-                            {visReduksjonAvUFeature && (
-                                <Table.DataCell align="right" textSize="small">
-                                    {formatterBeløpForBeregning(row.reduksjonUnderholdskostnad, true)}
-                                </Table.DataCell>
-                            )}
                             <Table.DataCell align="right" textSize="small">
                                 {formatterBeløpForBeregning(row.beregnetBidrag, true)}
                             </Table.DataCell>
@@ -495,12 +508,12 @@ export const BpsPrivatAvtalerTabellIkkeTilFordeling = ({
                                     )}
                                     {løperIUtlandskValuta && (
                                         <Table.DataCell align="right" textSize="small">
-                                            {formatterBeløp(row.valutakurs)}
+                                            {formatterBeløp(row.valutakurs, false, 6)}
                                         </Table.DataCell>
                                     )}
                                     {løperIUtlandskValuta && (
                                         <Table.DataCell align="right" textSize="small">
-                                            {formatterBeløp(row.beregnetBeløp)}
+                                            {formatterBeløpForBeregning(row.beregnetBeløp)}
                                         </Table.DataCell>
                                     )}
 

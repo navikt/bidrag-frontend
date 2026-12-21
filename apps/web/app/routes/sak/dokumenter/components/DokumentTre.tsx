@@ -8,6 +8,7 @@ import { finnDokumenterForJournalpost } from "../utils/saksdokumenterUtils";
 import { DokumentKnapp } from "./DokumentKnapp";
 import styles from "./DokumentTre.module.css";
 import type { DokumentData, MenyState } from "./hooks/useDokumentState";
+import { useGjelderRolle } from "./hooks/useGjelderRolle";
 
 export interface DokumentTreProps {
     data: DokumentData;
@@ -27,16 +28,11 @@ interface DokumentJournalpostProps {
     visFagomrade: boolean;
     isExpanded: boolean;
     onToggle: (isOpen: boolean) => void;
+    /** Viser dokumentet for headeren igjen når en allerede åpen journalpost klikkes med musen. */
+    onVelgHeaderDokument: () => void;
     selectedId?: string;
     visitedIds: Set<string>;
     onSelectDocument: (id: string) => void;
-}
-
-function hentIdentFraRolle(rolle: RolleDto): string | undefined {
-    if ("fodselsnummer" in rolle && typeof rolle.fodselsnummer === "string") return rolle.fodselsnummer;
-    if ("aktorId" in rolle && typeof rolle.aktorId === "string") return rolle.aktorId;
-    if ("ident" in rolle && typeof rolle.ident === "string") return rolle.ident;
-    return undefined;
 }
 
 export function DokumentTre({ data, menyState, sakRoller, flatListe = false }: DokumentTreProps) {
@@ -101,6 +97,7 @@ export function DokumentTre({ data, menyState, sakRoller, flatListe = false }: D
                         visFagomrade={harBlandingFarBid}
                         isExpanded={expandedIds.has(jpId)}
                         onToggle={handterAccordionEndring}
+                        onVelgHeaderDokument={() => dokumentForHeader && handleSelectDocument(dokumentForHeader.id)}
                         selectedId={selectedId}
                         visitedIds={visitedIds}
                         onSelectDocument={handleSelectDocument}
@@ -118,6 +115,7 @@ function DokumentJournalpost({
     visFagomrade,
     isExpanded,
     onToggle,
+    onVelgHeaderDokument,
     selectedId,
     visitedIds,
     onSelectDocument,
@@ -129,8 +127,7 @@ function DokumentJournalpost({
     // Teller hvor mange av de åpnebare dokumentene i denne journalposten som er visited
     const antallLeste = åpnebareDoks.filter((dok) => visitedIds.has(dok.id)).length;
 
-    const jpAktorIdent = jp.gjelderAktor?.ident;
-    const gjelderRolle = sakRoller.find((r) => hentIdentFraRolle(r) === jpAktorIdent);
+    const gjelderRolle = useGjelderRolle(jp.gjelderAktor?.ident, sakRoller);
 
     // Hoveddokumentet er journalpostens "hovedinnhold" og bærer som regel samme tittel som selve
     // journalposten. Headeren fungerer derfor som raden for hoveddokumentet, og listen under viser
@@ -147,11 +144,22 @@ function DokumentJournalpost({
         >
             <Accordion.Item open={isExpanded} onOpenChange={onToggle}>
                 <Accordion.Header
+                    // Saksbehandler klikker ofte tilbake til en journalpost som allerede er åpen for å se
+                    // dokumentet igjen. Et museklikk på en åpen journalpost lukker den derfor ikke, men
+                    // viser dokumentet; dobbeltklikk lukker. Enter og mellomrom har event.detail 0 og
+                    // åpner og lukker som før. preventDefault hindrer Aksel i å bytte åpen/lukket.
+                    onClick={(event) => {
+                        if (isExpanded && event.detail > 0) {
+                            event.preventDefault();
+                            onVelgHeaderDokument();
+                        }
+                    }}
+                    onDoubleClick={() => onToggle(false)}
                     // Aksel sin Accordion.Header pakker innholdet i en <Heading as="span">, som er
                     // display:inline og derfor ikke krymper i header-radens flex-layout. Uten dette
                     // vokser headingen til full tekstbredde og lange journalposttitler "blør" ut over
                     // komponenten i stedet for å trunkeres med ellipsis.
-                    className={`[&>.aksel-heading]:min-w-0 [&>.aksel-heading]:flex-1 [&>.aksel-heading]:block [&>.aksel-heading]:overflow-hidden ${
+                    className={`select-none [&>.aksel-heading]:min-w-0 [&>.aksel-heading]:flex-1 [&>.aksel-heading]:block [&>.aksel-heading]:overflow-hidden ${
                         isExpanded
                             ? `!pb-2 ${
                                   hoveddokumentErValgt

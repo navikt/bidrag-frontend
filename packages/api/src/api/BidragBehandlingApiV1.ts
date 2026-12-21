@@ -86,6 +86,7 @@ export enum Grunnlagstype {
   UTGIFT_DIREKTE_BETALT = "UTGIFT_DIREKTE_BETALT",
   UTGIFTMAKSGODKJENTBELOP = "UTGIFT_MAKS_GODKJENT_BELØP",
   UTGIFTSPOSTER = "UTGIFTSPOSTER",
+  SAERBIDRAGRIMELIGAINNVILGE = "SÆRBIDRAG_RIMELIG_Å_INNVILGE",
   SLUTTBEREGNING_FORSKUDD = "SLUTTBEREGNING_FORSKUDD",
   DELBEREGNING_SUM_INNTEKT = "DELBEREGNING_SUM_INNTEKT",
   DELBEREGNING_BARN_I_HUSSTAND = "DELBEREGNING_BARN_I_HUSSTAND",
@@ -184,43 +185,56 @@ export enum Vedtakstype {
 export enum Valutakode {
   ALL = "ALL",
   ANG = "ANG",
+  ARS = "ARS",
   AUD = "AUD",
   BAM = "BAM",
+  BDT = "BDT",
   BGN = "BGN",
   BRL = "BRL",
+  BYN = "BYN",
   CAD = "CAD",
   CHF = "CHF",
   CNY = "CNY",
   COP = "COP",
   CZK = "CZK",
   DKK = "DKK",
+  DZD = "DZD",
   EEK = "EEK",
   EUR = "EUR",
   GBP = "GBP",
   HKD = "HKD",
   HRK = "HRK",
   HUF = "HUF",
+  IDR = "IDR",
+  ILS = "ILS",
   INR = "INR",
   ISK = "ISK",
   JPY = "JPY",
+  KRW = "KRW",
   LTL = "LTL",
   LVL = "LVL",
   MAD = "MAD",
+  MMK = "MMK",
+  MXN = "MXN",
+  MYR = "MYR",
   NOK = "NOK",
   NZD = "NZD",
+  PHP = "PHP",
   PKR = "PKR",
   PLN = "PLN",
   RON = "RON",
   RSD = "RSD",
+  RUB = "RUB",
   SEK = "SEK",
+  SGD = "SGD",
   THB = "THB",
   TND = "TND",
   TRY = "TRY",
+  TWD = "TWD",
   UAH = "UAH",
   USD = "USD",
   VND = "VND",
   ZAR = "ZAR",
-  PHP = "PHP",
 }
 
 export enum Utgiftstype {
@@ -637,8 +651,8 @@ export enum Resultatkode {
   ORDINAeRTFORSKUDD75PROSENT = "ORDINÆRT_FORSKUDD_75_PROSENT",
   FORHOYETFORSKUDD100PROSENT = "FORHØYET_FORSKUDD_100_PROSENT",
   FORHOYETFORSKUDD11AR125PROSENT = "FORHØYET_FORSKUDD_11_ÅR_125_PROSENT",
-  SAeRTILSKUDDINNVILGET = "SÆRTILSKUDD_INNVILGET",
   SAeRBIDRAGINNVILGET = "SÆRBIDRAG_INNVILGET",
+  SAeRTILSKUDDINNVILGET = "SÆRTILSKUDD_INNVILGET",
   SAeRTILSKUDDIKKEFULLBIDRAGSEVNE = "SÆRTILSKUDD_IKKE_FULL_BIDRAGSEVNE",
   SAeRBIDRAGIKKEFULLBIDRAGSEVNE = "SÆRBIDRAG_IKKE_FULL_BIDRAGSEVNE",
   SAeRBIDRAGMANGLERBIDRAGSEVNE = "SÆRBIDRAG_MANGLER_BIDRAGSEVNE",
@@ -671,6 +685,7 @@ export enum Resultatkode {
   INGEN_ENDRING_UNDER_GRENSE = "INGEN_ENDRING_UNDER_GRENSE",
   INNVILGET_VEDTAK = "INNVILGET_VEDTAK",
   SKJONNUTLANDET = "SKJØNN_UTLANDET",
+  UTENLANDSKAVGJORELSE = "UTENLANDSK_AVGJØRELSE",
   LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER = "LAVERE_ENN_INNTEKTSEVNE_BEGGE_PARTER",
   LAVERE_ENN_INNTEKTSEVNE_BIDRAGSPLIKTIG = "LAVERE_ENN_INNTEKTSEVNE_BIDRAGSPLIKTIG",
   LAVERE_ENN_INNTEKTSEVNE_BIDRAGSMOTTAKER = "LAVERE_ENN_INNTEKTSEVNE_BIDRAGSMOTTAKER",
@@ -684,11 +699,17 @@ export enum Resultatkode {
   KOSTNADSBEREGNET_BIDRAG = "KOSTNADSBEREGNET_BIDRAG",
   INNKREVINGSGRUNNLAG = "INNKREVINGSGRUNNLAG",
   INDEKSREGULERING = "INDEKSREGULERING",
+  IKKE_UNDERHOLDSPLIKT = "IKKE_UNDERHOLDSPLIKT",
   BIDRAG_JUSTERT_FOR_DELT_BOSTED = "BIDRAG_JUSTERT_FOR_DELT_BOSTED",
   BIDRAG_JUSTERT_FOR_NETTO_BARNETILLEGG_BP = "BIDRAG_JUSTERT_FOR_NETTO_BARNETILLEGG_BP",
   BIDRAG_JUSTERT_FOR_NETTO_BARNETILLEGG_BM = "BIDRAG_JUSTERT_FOR_NETTO_BARNETILLEGG_BM",
   BIDRAG_JUSTERT_TIL_FORSKUDDSSATS = "BIDRAG_JUSTERT_TIL_FORSKUDDSSATS",
   BIDRAG_JUSTERT_MANUELT_TIL_FORSKUDDSSATS = "BIDRAG_JUSTERT_MANUELT_TIL_FORSKUDDSSATS",
+  STADSFESTELSE = "STADSFESTELSE",
+  UTENLANDSK_AVGJORELSE = "UTENLANDSK_AVGJORELSE",
+  VEDTAKINNKREVINGAVSAeRBIDRAG = "VEDTAK_INNKREVING_AV_SÆRBIDRAG",
+  AVSLAG18AR = "AVSLAG_18_ÅR",
+  AVVIST = "AVVIST",
 }
 
 export interface VedtakResultatInnhold {
@@ -1445,14 +1466,14 @@ export interface InntektDtoV2 {
   /** @uniqueItems true */
   inntektstyper: Inntektstype[];
   historisk?: boolean | null;
+  skatteprosent?: number | null;
   /** Avrundet dagsats for barnetillegg */
   dagsats?: number | null;
   beløpstype?: InntektBelopstype | null;
-  skatteprosent?: number | null;
-  /** Avrundet månedsbeløp for barnetillegg */
-  beløpMånedDagsats?: number | null;
   /** Avrundet månedsbeløp for barnetillegg */
   månedsbeløp?: number | null;
+  /** Avrundet månedsbeløp for barnetillegg */
+  beløpMånedDagsats?: number | null;
 }
 
 export interface InntektPerBarnDto {
@@ -1547,6 +1568,9 @@ export interface LesemodusVedtak {
   erOrkestrertVedtak: boolean;
   /** @format date-time */
   fattetTidspunkt: string;
+  erManuellVedtak: boolean;
+  resultatkodeSærbidrag?: Resultatkode | null;
+  resultatkodeVisningsnavn?: string | null;
 }
 
 export interface LopendeBidragGrunnlagForholdsmessigFordeling {
@@ -1658,6 +1682,7 @@ export interface PrivatAvtaleAndreBarnDtoV2 {
   enhet?: string | null;
   perioderLøperBidrag: TypeArManedsperiode[];
   saksnummer?: string | null;
+  erSakskategoriUtland: boolean;
 }
 
 export interface PrivatAvtaleBarnDtoV2 {
@@ -1714,8 +1739,8 @@ export interface PrivatAvtaleValideringsfeilDto {
   ingenLøpendePeriode: boolean;
   /** @uniqueItems true */
   overlappendePerioder: OverlappendePeriode[];
-  gjelderBarn?: string | null;
   gjelderBarnNavn?: string | null;
+  gjelderBarn?: string | null;
   harPeriodiseringsfeil: boolean;
 }
 
@@ -1791,8 +1816,8 @@ export interface SamvaerValideringsfeilDto {
   overlappendePerioder: OverlappendePeriode[];
   /** Liste med perioder hvor det mangler inntekter. Vil alltid være tom liste for ytelser */
   hullIPerioder: Datoperiode[];
-  gjelderBarn?: string | null;
   gjelderBarnNavn?: string | null;
+  gjelderBarn?: string | null;
   harPeriodiseringsfeil: boolean;
 }
 
@@ -2012,11 +2037,26 @@ export interface SaerbidragKategoriDto {
   beskrivelse?: string | null;
 }
 
+export interface SaerbidragRimeligAInnvilgeDto {
+  /** Om barnets inntekt er lik eller høyere enn 100 ganger forskuddssats. Saksbehandler må da vurdere om det er rimelig å innvilge særbidrag */
+  barnetsInntektErOverGrensen: boolean;
+  rimeligÅInnvilge: boolean;
+  begrunnelse?: string | null;
+  valideringsfeil?: SaerbidragRimeligAInnvilgeValideringsfeil | null;
+}
+
+export interface SaerbidragRimeligAInnvilgeValideringsfeil {
+  /** Begrunnelse for om det er rimelig å innvilge særbidrag mangler */
+  manglerBegrunnelse: boolean;
+}
+
 export interface SaerbidragUtgifterDto {
   avslag?: Resultatkode | null;
+  resultatkodeVisningsnavn?: string | null;
   kategori: SaerbidragKategoriDto;
   beregning?: UtgiftBeregningDto | null;
   maksGodkjentBeløp?: MaksGodkjentBelopDto | null;
+  rimeligÅInnvilge?: SaerbidragRimeligAInnvilgeDto | null;
   /** Saksbehandlers begrunnelse */
   begrunnelse: BegrunnelseDto;
   begrunnelseFraOpprinneligVedtak?: BegrunnelseDto | null;
@@ -2163,7 +2203,8 @@ export interface UnderholdskostnadValideringsfeil {
   /** Må ha fylt ut begrunnelse hvis minst en periode er lagt til underholdskostnad */
   manglerBegrunnelse: boolean;
   /**
-   * Perioder der forpleiningen overstiger underholdskostnaden før forpleining er trukket fra
+   * Utgått. Er alltid tom.
+   * @deprecated
    * @uniqueItems true
    */
   forpleiningOverstigerUnderholdskostnad: DatoperiodeDto[];
@@ -2420,6 +2461,8 @@ export interface OppdatereUtgiftRequest {
   avslag?: Resultatkode | null;
   beløpDirekteBetaltAvBp?: number | null;
   maksGodkjentBeløp?: MaksGodkjentBelopDto | null;
+  /** Oppdater saksbehandlers vurdering av om det er rimelig å innvilge særbidrag når barnet er selvforsørget */
+  rimeligÅInnvilge?: RimeligAInnvilgeDto | null;
   /** Legg til eller endre en utgift. Utgift kan ikke endres eller oppdateres hvis avslag er satt */
   nyEllerEndretUtgift?: OppdatereUtgift | null;
   /**
@@ -2433,6 +2476,12 @@ export interface OppdatereUtgiftRequest {
   notat?: OppdatereBegrunnelse | null;
 }
 
+export interface RimeligAInnvilgeDto {
+  /** Om det er rimelig å innvilge særbidrag selv om barnets inntekt er lik eller høyere enn 100 ganger forskuddssats */
+  rimeligÅInnvilge: boolean;
+  begrunnelse?: string | null;
+}
+
 export interface OppdatereUtgiftResponse {
   /** Utgiftspost som ble oppdatert */
   oppdatertUtgiftspost?: UtgiftspostDto | null;
@@ -2444,6 +2493,8 @@ export interface OppdatereUtgiftResponse {
   begrunnelse?: string | null;
   beregning?: UtgiftBeregningDto | null;
   maksGodkjentBeløp?: MaksGodkjentBelopDto | null;
+  /** Vurderingen av om det er rimelig å innvilge særbidrag, og om barnets inntekt er over grensen etter oppdateringen. Avslag og utgifter påvirker om grensen beregnes */
+  rimeligÅInnvilge?: SaerbidragRimeligAInnvilgeDto | null;
   avslag?: Resultatkode | null;
   valideringsfeil?: UtgiftValideringsfeilDto | null;
   totalBeregning: TotalBeregningUtgifterDto[];
@@ -2764,6 +2815,8 @@ export interface OppdatereInntektResponse {
   /** Oppdatert begrunnelse */
   begrunnelse?: string | null;
   valideringsfeil: InntektValideringsfeilDto;
+  /** Særbidrag: om barnets inntekt er over grensen for selvforsørget, og saksbehandlers vurdering */
+  særbidragRimeligÅInnvilge?: SaerbidragRimeligAInnvilgeDto | null;
   /**
    * Oppdatert begrunnelse
    * @deprecated
@@ -3040,6 +3093,7 @@ export interface BarnDto {
   /** @format date */
   fødselsdato?: string | null;
   stønadstype?: Stonadstype | null;
+  gjelderUtland?: boolean | null;
 }
 
 export interface OpprettUnderholdskostnadBarnResponse {
@@ -3203,6 +3257,18 @@ export interface SoknadRevurdering {
   /** @format int64 */
   hovedsøknadsid?: number | null;
   erDelAvFF: boolean;
+}
+
+export interface OppdaterRevurderingsdatoBarn {
+  ident: string;
+  stønadstype: Stonadstype;
+  /** @format date */
+  nyRevurderingsdato: string;
+}
+
+/** Oppdaterer revurderingsdato (søkt fra dato) for revurderingsbarn i en opprettet forholdsmessig fordeling */
+export interface OppdaterRevurderingsdatoFFRequest {
+  barn: OppdaterRevurderingsdatoBarn[];
 }
 
 export interface FatteVedtakRequestDto {
@@ -3408,7 +3474,7 @@ export interface BeregnetBidragPerBarn {
   gjelderBarn: string;
   saksnummer: string;
   løpendeBeløp: number;
-  valutakode: string;
+  valutakode: Valutakode;
   samværsklasse: Samvaersklasse;
   samværsfradrag: number;
   beregnetBeløp: number;
@@ -3421,11 +3487,16 @@ export interface BeregnetBidragPerBarn {
   bruttoBidragEtterBarnetilleggBM?: number | null;
   bruttoBidragEtterBarnetilleggBP?: number | null;
   erVedtakKildeBBM: boolean;
+  /** Beregnet bidrag i NOK til bruk i evnevurderingen. Null når NOK-beløpet ikke er oppgitt. */
+  beregnetBidragNOK?: number | null;
+  /** Referanse til valutakursgrunnlaget som er brukt ved omregningen til NOK. */
+  valutakursGrunnlagsreferanse?: string | null;
 }
 
 export interface BeregnetBidragPerBarnDto {
   beregnetBidragPerBarn: BeregnetBidragPerBarn;
   personidentBarn: string;
+  valutakurs?: number | null;
 }
 
 export interface BidragsevneUtgifterBolig {
@@ -3502,10 +3573,10 @@ export interface Skatt {
   skattAlminneligInntekt: number;
   trinnskatt: number;
   trygdeavgift: number;
-  skattAlminneligInntektMånedsbeløp: number;
   skattMånedsbeløp: number;
   trinnskattMånedsbeløp: number;
   trygdeavgiftMånedsbeløp: number;
+  skattAlminneligInntektMånedsbeløp: number;
 }
 
 export interface UnderholdEgneBarnIHusstand {
@@ -3621,6 +3692,8 @@ export interface BidragPeriodeBeregningsdetaljer {
   /** @format double */
   antallBarnIHusstanden?: number | null;
   forskuddssats: number;
+  inntektBBMultiplikator: number;
+  maksInntektBBMultiplikator: number;
   barnetilleggBM: DelberegningBarnetilleggDto;
   barnetilleggBP: DelberegningBarnetilleggDto;
   voksenIHusstanden?: boolean | null;
@@ -4001,6 +4074,7 @@ export interface BeregningValideringsfeil {
   gebyr?: GebyrValideringsfeilDto[] | null;
   /** @uniqueItems true */
   underholdskostnad?: UnderholdskostnadValideringsfeil[] | null;
+  særbidragRimeligÅInnvilge?: SaerbidragRimeligAInnvilgeValideringsfeil | null;
   /** @uniqueItems true */
   måBekrefteNyeOpplysninger: MaBekrefteNyeOpplysninger[];
 }
@@ -4401,10 +4475,10 @@ export interface DokumentmalSkattBeregning {
   skattAlminneligInntekt: number;
   trinnskatt: number;
   trygdeavgift: number;
-  skattAlminneligInntektMånedsbeløp: number;
   skattMånedsbeløp: number;
   trinnskattMånedsbeløp: number;
   trygdeavgiftMånedsbeløp: number;
+  skattAlminneligInntektMånedsbeløp: number;
 }
 
 export interface DokumentmalUnderholdEgneBarnIHusstand {
@@ -4481,16 +4555,17 @@ export interface NotatBehandlingDetaljerDto {
    * @deprecated
    */
   avslag?: Resultatkode | null;
-  avslagVisningsnavnUtenPrefiks?: string | null;
   erAvvisning: boolean;
   vedtakstypeVisningsnavn?: string | null;
-  kategoriVisningsnavn?: string | null;
   avslagVisningsnavn?: string | null;
+  avslagVisningsnavnUtenPrefiks?: string | null;
+  kategoriVisningsnavn?: string | null;
 }
 
 export interface NotatBeregnetBidragPerBarnDto {
   beregnetBidragPerBarn: BeregnetBidragPerBarn;
   personidentBarn: string;
+  valutakurs?: number | null;
 }
 
 export interface NotatBeregnetInntektDto {
@@ -4607,15 +4682,16 @@ export interface NotatInntektDto {
   gjelderBarn?: DokumentmalPersonDto | null;
   historisk: boolean;
   inntektsposter: NotatInntektspostDto[];
+  /** Skattefaktor for barnetillegg. Null når skatteprosent ikke er relevant (skattefrie barnetillegg) */
+  skattefaktor?: number | null;
+  visningsnavn: string;
   /** Avrundet dagsats for barnetillegg */
   dagsats?: number | null;
   beløpstype?: InntektBelopstype | null;
-  visningsnavn: string;
-  skattefaktor?: number | null;
-  /** Avrundet månedsbeløp for barnetillegg */
-  beløpMånedDagsats?: number | null;
   /** Avrundet månedsbeløp for barnetillegg */
   månedsbeløp?: number | null;
+  /** Avrundet månedsbeløp for barnetillegg */
+  beløpMånedDagsats?: number | null;
   beløpstypeVisningsnavn: string;
 }
 
@@ -4958,10 +5034,10 @@ export interface NotatVirkningstidspunktBarnDto {
    * @deprecated
    */
   notat: NotatBegrunnelseDto;
-  avslagVisningsnavnUtenPrefiks?: string | null;
   erAvvisning: boolean;
-  behandlingstypeVisningsnavn?: string | null;
   avslagVisningsnavn?: string | null;
+  avslagVisningsnavnUtenPrefiks?: string | null;
+  behandlingstypeVisningsnavn?: string | null;
   årsakVisningsnavn?: string | null;
 }
 
@@ -6186,6 +6262,28 @@ export class Api<
       }),
 
     /**
+     * @description Oppdaterer revurderingsdato for revurderingsbarn i opprettet forholdsmessig fordeling. Søknaden oppdateres direkte hvis alle barn i søknaden får samme dato, ellers flyttes barna til ny FF-søknad.
+     *
+     * @tags forholdsmessig-fordeling-controller
+     * @name OppdaterRevurderingsdato
+     * @request POST:/api/v2/behandling/forholdsmessigfordeling/revurderingsdato/{behandlingsid}
+     * @secure
+     */
+    oppdaterRevurderingsdato: (
+      behandlingsid: number,
+      data: OppdaterRevurderingsdatoFFRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/api/v2/behandling/forholdsmessigfordeling/revurderingsdato/${behandlingsid}`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
      * No description
      *
      * @tags forholdsmessig-fordeling-controller
@@ -7013,23 +7111,6 @@ export class Api<
       }),
 
     /**
-     * @description Henter barnetilleggstypene som er skattefrie og ikke har skatteprosent
-     *
-     * @tags inntektstype-controller
-     * @name HentSkattefrieBarnetilleggstyper
-     * @request GET:/api/v1/inntektstype/skattefrie-barnetillegg
-     * @secure
-     */
-    hentSkattefrieBarnetilleggstyper: (params: RequestParams = {}) =>
-      this.request<Inntektstype[], any>({
-        path: `/api/v1/inntektstype/skattefrie-barnetillegg`,
-        method: "GET",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
      * No description
      *
      * @tags notat-opplysninger-controller
@@ -7063,6 +7144,22 @@ export class Api<
     ) =>
       this.request<VedtakNotatDto, any>({
         path: `/api/v1/notat/vedtak/${vedtaksid}`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description Henter barnetilleggstypene som er skattefrie og ikke har skatteprosent
+     *
+     * @tags inntektstype-controller
+     * @name HentSkattefrieBarnetilleggstyper
+     * @request GET:/api/v1/inntektstype/skattefrie-barnetillegg
+     * @secure
+     */
+    hentSkattefrieBarnetilleggstyper: (params: RequestParams = {}) =>
+      this.request<Inntektstype[], any>({
+        path: `/api/v1/inntektstype/skattefrie-barnetillegg`,
         method: "GET",
         secure: true,
         ...params,

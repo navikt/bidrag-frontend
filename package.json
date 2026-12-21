@@ -9,6 +9,7 @@
         "typecheck:ct": "tsc --project playwright/tsconfig.json",
         "typecheck:changed": "pnpm --filter \"[origin/main]\" run typecheck",
         "lint": "biome lint .",
+        "lint:fix": "pnpm run check:changed:write",
         "lint:changed": "biome lint --changed --since=origin/main --no-errors-on-unmatched",
         "biome:ci": "biome ci",
         "biome:ci:changed": "biome ci --changed --since=origin/main --no-errors-on-unmatched",
@@ -36,7 +37,7 @@
     },
     "devDependencies": {
         "@axe-core/playwright": "catalog:",
-        "@biomejs/biome": "^2.5.0",
+        "@biomejs/biome": "^2.6.8",
         "@navikt/ds-css": "catalog:",
         "@playwright/test": "catalog:",
         "@tailwindcss/vite": "catalog:",

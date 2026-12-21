@@ -1,4 +1,5 @@
 import type { RolleDto } from "@bidrag/api/SakApi";
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { ChevronLeftIcon, ChevronRightIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Detail, Heading, HStack, Popover, VStack } from "@navikt/ds-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -296,22 +297,24 @@ export function VenstreMeny({
                         )}
 
                         <div style={{ flexGrow: 1, minHeight: 0, overflowY: "auto" }}>
-                            {erTabell ? (
-                                <SaksdokumentTabell
-                                    journalposter={data.journalposter}
-                                    dokumenter={data.dokumenter}
-                                    sakRoller={sakRoller}
-                                    menyState={menyState}
-                                    harBlandingFarBid={data.harBlandingFarBid}
-                                />
-                            ) : (
-                                <DokumentTre
-                                    data={data}
-                                    menyState={menyState}
-                                    sakRoller={sakRoller}
-                                    flatListe={flatDokumentliste}
-                                />
-                            )}
+                            <IdentitetFeilgrense>
+                                {erTabell ? (
+                                    <SaksdokumentTabell
+                                        journalposter={data.journalposter}
+                                        dokumenter={data.dokumenter}
+                                        sakRoller={sakRoller}
+                                        menyState={menyState}
+                                        harBlandingFarBid={data.harBlandingFarBid}
+                                    />
+                                ) : (
+                                    <DokumentTre
+                                        data={data}
+                                        menyState={menyState}
+                                        sakRoller={sakRoller}
+                                        flatListe={flatDokumentliste}
+                                    />
+                                )}
+                            </IdentitetFeilgrense>
                         </div>
                     </VStack>
                 </>

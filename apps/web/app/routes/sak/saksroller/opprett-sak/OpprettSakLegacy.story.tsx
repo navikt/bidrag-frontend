@@ -12,7 +12,14 @@ import DokumentModal from "../../../../../../dokument/src/common/components/moda
 import OpprettSakPage from "./OpprettSakPage";
 
 type Person = Pick<PersonDto, "ident" | "visningsnavn" | "fødselsdato">;
-type StoryProps = { person: Person; motpart: Person; barn: Person; søsken?: Person[]; nyFlyt?: boolean };
+type StoryProps = {
+    person: Person;
+    motpart: Person;
+    barn: Person;
+    søsken?: Person[];
+    nyFlyt?: boolean;
+    sakshendelser?: boolean;
+};
 type Inngang = "behandling" | "dokument" | "web";
 
 function ResultatOgModal({ inngang, person }: StoryProps & { inngang: Inngang }) {
@@ -68,9 +75,15 @@ function LegacyStory(props: StoryProps & { inngang: Inngang }) {
                         enabled: props.nyFlyt ?? false,
                         variant: { name: "disabled", enabled: false },
                     },
+                    {
+                        name: "arbeidsflyt.sakshendelser",
+                        impressionData: false,
+                        enabled: props.sakshendelser ?? props.nyFlyt ?? false,
+                        variant: { name: "disabled", enabled: false },
+                    },
                 ],
             }),
-        [props.nyFlyt],
+        [props.nyFlyt, props.sakshendelser],
     );
     const router = useMemo(() => {
         const params = new URLSearchParams({

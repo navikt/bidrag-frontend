@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useHentSakForPerson } from "../../api/sak.api";
+import { useSammePersonMedStatus } from "../../felles/person/useSammePerson.ts";
 import type { ForelderPartRolle } from "../skjema/opprett-sak-schema";
 import { beregnEksisterendeSakSjekk } from "./eksisterende-sak-utils.ts";
 
@@ -11,7 +12,16 @@ type Params = {
 
 export function useEksisterendeSakSjekk({ partISaken, motpart, erEktefellebidrag }: Params) {
     const skalHente = !!partISaken?.ident?.trim() && typeof motpart?.erKjent === "boolean";
-    const { data: sakForPartISaken, isLoading, error } = useHentSakForPerson(partISaken?.ident || "", skalHente);
+    const {
+        data: sakForPartISaken,
+        isLoading: lasterSaker,
+        error,
+    } = useHentSakForPerson(partISaken?.ident || "", skalHente);
+    const { sammePerson, laster: lasterIdenter } = useSammePersonMedStatus(
+        skalHente ? [partISaken.ident, motpart?.erKjent ? motpart.ident : undefined] : [],
+    );
+    // Sjekken venter også på identene, slik at en sak med en tidligere ident for partene ikke ser ut som ingen sak.
+    const isLoading = lasterSaker || lasterIdenter;
     const resultat = useMemo(
         () =>
             beregnEksisterendeSakSjekk({
@@ -22,8 +32,9 @@ export function useEksisterendeSakSjekk({ partISaken, motpart, erEktefellebidrag
                 isLoading,
                 error,
                 sakForPartISaken,
+                sammePerson,
             }),
-        [partISaken, motpart, erEktefellebidrag, skalHente, isLoading, error, sakForPartISaken],
+        [partISaken, motpart, erEktefellebidrag, skalHente, isLoading, error, sakForPartISaken, sammePerson],
     );
     return { ...resultat, isLoading, harFeil: skalHente && Boolean(error) };
 }

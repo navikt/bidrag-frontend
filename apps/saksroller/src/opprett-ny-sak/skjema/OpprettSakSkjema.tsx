@@ -1,3 +1,4 @@
+import { IdentitetFeilgrense } from "@bidrag/common";
 import { BodyLong, Box, Loader, VStack } from "@navikt/ds-react";
 import { type ComponentProps, Suspense } from "react";
 import { RedigeringsvisningProvider } from "../../felles/RedigeringsRamme";
@@ -15,7 +16,7 @@ const flytkomponenter = {
 } as const;
 
 /**
- * Skjemaet for valgt sakstype, fylt ut fra startpersonen. Brukes både på siden og i modalen.
+ * Skjemaet for valgt sakstype. Siden starter tom, mens modalen fylles ut fra startpersonen.
  * Gi ny `key` for å starte skjemaet på nytt.
  */
 export default function OpprettSakSkjema(props: Omit<ComponentProps<typeof OpprettSakStartProvider>, "children">) {
@@ -26,9 +27,11 @@ export default function OpprettSakSkjema(props: Omit<ComponentProps<typeof Oppre
         <OpprettSakStartProvider {...props}>
             {oppretter && <OppretterSak />}
             <RedigeringsvisningProvider>
-                <Suspense fallback={<LasterSkeleton tekst="Laster data..." />}>
-                    <FlytKomponent />
-                </Suspense>
+                <IdentitetFeilgrense>
+                    <Suspense fallback={<LasterSkeleton tekst="Laster data..." />}>
+                        <FlytKomponent />
+                    </Suspense>
+                </IdentitetFeilgrense>
             </RedigeringsvisningProvider>
         </OpprettSakStartProvider>
     );
