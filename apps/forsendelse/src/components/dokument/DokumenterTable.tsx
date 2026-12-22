@@ -97,8 +97,8 @@ function DokumenterTableHeader() {
                     </div>
                 </Table.HeaderCell>
                 {isAdminEnabled && (
-                    <Table.HeaderCell scope="col" align={"left"}>
-                        Bestilling system
+                    <Table.HeaderCell scope="col" align={"left"} style={{ width: "200px" }}>
+                        Bestilling system (ant. forsøk)
                     </Table.HeaderCell>
                 )}
                 <Table.HeaderCell scope="col" style={{ width: "50px" }}></Table.HeaderCell>
