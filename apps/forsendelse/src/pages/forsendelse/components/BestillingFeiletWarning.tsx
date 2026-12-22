@@ -1,10 +1,7 @@
-import { BodyShort, List, LocalAlert } from "@navikt/ds-react";
+import { BodyShort, LocalAlert } from "@navikt/ds-react";
 import type { IDokument } from "../../../types/Dokument";
 
-export default function BestillingFeiletWarning({
-    dokumenter,
-    isAdmin = false,
-}: {
+export default function BestillingFeiletWarning({dokumenter}: {
     dokumenter: IDokument[];
     isAdmin?: boolean;
 }) {
@@ -22,13 +19,6 @@ export default function BestillingFeiletWarning({
                     Kunne ikke bestille dokumenter med status "Bestilling stoppet" fordi de er fattet gjennom gammel
                     løsning. Bestilling gjennom gammel løsning er skrudd av.
                 </BodyShort>
-                {isAdmin && (
-                    <List size={"small"}>
-                        {blokkertAvBbm.map((dokument) => (
-                            <List.Item key={dokument.dokumentreferanse}>{dokument.tittel}</List.Item>
-                        ))}
-                    </List>
-                )}
             </LocalAlert.Content>
         </LocalAlert>
     );

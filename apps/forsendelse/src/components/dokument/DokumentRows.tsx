@@ -134,10 +134,10 @@ const DokumentRow = forwardRef<HTMLTableRowElement, IDokumentRowProps>(
                             <span className="ml-2 text-ax-text-neutral-subtle">
                                 {dokument.bestillingsløsning !== "BBM" ? (
                                     <Tag size={"xsmall"} title={"Ny løsning"}>
-                                        Ny løsning
+                                        {`Ny løsning ${dokument.antallNyeBestillingsforsøk}`}
                                     </Tag>
                                 ) : (
-                                    <Tag size={"xsmall"}>BBM</Tag>
+                                    <Tag size={"xsmall"}>{`BBM ${dokument.antallNyeBestillingsforsøk}`}</Tag>
                                 )}
                             </span>
                         )}
