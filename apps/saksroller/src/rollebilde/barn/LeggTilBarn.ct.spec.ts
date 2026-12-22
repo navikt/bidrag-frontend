@@ -21,6 +21,29 @@ async function mockPersonInformasjonFørMount(
 }
 
 test.describe("LeggTilBarn", () => {
+    test("viser teknisk feil når personoppslag for barn feiler", async ({ mount, page }) => {
+        await page.route("**/proxy/bidrag-person/informasjon/", (route) => route.fulfill({ status: 500 }));
+        const component = await mount(STORY);
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter barn" });
+        await søkefelt.fill(genererFnr());
+        await søkefelt.press("Enter");
+
+        await expect(component.getByText("Kunne ikke hente personen. Prøv igjen senere.")).toBeVisible();
+        await expect(component.getByText("Ingen treff på oppgitt ident")).toHaveCount(0);
+    });
+
+    test("viser tilgangsfeil når personoppslag for barn avvises", async ({ mount, page }) => {
+        await page.route("**/proxy/bidrag-person/informasjon/", (route) => route.fulfill({ status: 403 }));
+        const component = await mount(STORY);
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        const søkefelt = component.getByRole("searchbox", { name: "Søk etter barn" });
+        await søkefelt.fill(genererFnr());
+        await søkefelt.press("Enter");
+
+        await expect(component.getByText(/Du har ikke tilgang til informasjon om denne personen/)).toBeVisible();
+    });
+
     test("fullflyt: krever søk, forkaster gammelt treff ved nytt søk og legger til funnet barn", async ({
         mount,
         page,
@@ -38,7 +61,11 @@ test.describe("LeggTilBarn", () => {
         await component.getByRole("button", { name: "Legg til nytt barn" }).click();
         await expect(dialog).toBeVisible();
         await leggTil.click();
-        await expect(component.getByText("Søk opp barnet med fødselsnummer eller D-nummer først")).toBeVisible();
+        await expect(
+            component.locator(".aksel-inline-message").filter({
+                hasText: "Søk opp barnet med fødselsnummer eller D-nummer først",
+            }),
+        ).toHaveAttribute("data-color", "warning");
 
         await søkefelt.fill(barnIdent);
         await component.getByRole("button", { name: "Søk", exact: true }).click();
@@ -48,7 +75,9 @@ test.describe("LeggTilBarn", () => {
         await søkefelt.fill(ukjentIdent);
         await expect(component.getByTitle("Lite Barn")).toHaveCount(0);
         await søkefelt.press("Enter");
-        await expect(component.getByText("Ingen treff på oppgitt ident")).toHaveCount(1);
+        await expect(
+            component.locator(".aksel-inline-message").filter({ hasText: "Ingen treff på oppgitt ident" }),
+        ).toHaveAttribute("data-color", "warning");
         await leggTil.click();
         await expect(dialog).toBeVisible();
 
@@ -108,6 +137,29 @@ test.describe("LeggTilBarn", () => {
             await expect(component.getByText(/er allerede lagt til i saken/)).toBeVisible({ timeout: 1000 });
         }).toPass();
         await expect(dialog).toBeVisible();
+    });
+
+    test("velger barnet selv som standard for myndig barn, men tillater BM", async ({ mount, page }) => {
+        const barnIdent = genererFnr();
+        await mockPersonInformasjonFørMount(page, {
+            [barnIdent]: {
+                ident: barnIdent,
+                visningsnavn: "Voksent Barn",
+                fødselsdato: `${new Date().getFullYear() - 19}-01-01`,
+            },
+        });
+        const component = await mount(STORY);
+        const dialog = component.getByRole("dialog", { name: "Legg til nytt barn i saken" });
+
+        await component.getByRole("button", { name: "Legg til nytt barn" }).click();
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).fill(barnIdent);
+        await component.getByRole("searchbox", { name: "Søk etter barn" }).press("Enter");
+        const mottaker = dialog.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottaker).toHaveValue("barnet_selv");
+        await mottaker.selectOption("ingen");
+        await expect(mottaker).toHaveValue("ingen");
+        await dialog.getByRole("button", { name: "Legg til", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
     });
 
     test("krever ident på samhandler før myndig barn legges til", async ({ mount, page }) => {

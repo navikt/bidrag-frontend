@@ -15,7 +15,7 @@ export type ReellMottakerValg = {
     verge?: boolean;
 };
 
-export type ReellMottakerValgregel = "valgfri" | "påkrevd" | "kun-samhandler";
+export type ReellMottakerValgregel = "valgfri" | "valgfri-med-barnet-som-standard" | "påkrevd" | "kun-samhandler";
 
 const KUN_SAMHANDLER_MELDING =
     "Barnet selv kan ikke velges som reell mottaker i oppfostringsbidrag. Velg en registrert samhandler.";
@@ -39,7 +39,7 @@ export default function ReellMottakerValgGruppe({
     feil,
     disabled = false,
 }: Props) {
-    const påkrevd = regel !== "valgfri";
+    const påkrevd = regel === "påkrevd" || regel === "kun-samhandler";
     const kunSamhandlerSomReellMottaker = regel === "kun-samhandler";
     const [error, setError] = useState<string>();
     const [validering, setValidering] = useState<string>();

@@ -14,10 +14,13 @@ type Grunnlag = {
     sammePerson?: SammePerson;
 };
 
+export type SakerUtenMotpart = { saker: BidragssakDto[]; partRolle: "BP" | "BM" };
+
 type Resultat = {
     harEksisterendeSak: boolean;
     eksisterendeSak: BidragssakDto | null;
-    infoMelding: { type: "info" | "error" | "warning"; melding: string } | null;
+    statusmelding: { type: "error" | "warning"; melding: string } | null;
+    sakerUtenMotpart?: SakerUtenMotpart;
 };
 
 export function beregnEksisterendeSakSjekk({
@@ -30,12 +33,12 @@ export function beregnEksisterendeSakSjekk({
     sakForPartISaken,
     sammePerson = eksaktSammePerson,
 }: Grunnlag): Resultat {
-    const ingenTreff = { harEksisterendeSak: false, eksisterendeSak: null, infoMelding: null };
+    const ingenTreff = { harEksisterendeSak: false, eksisterendeSak: null, statusmelding: null };
     if (!skalHente) return ingenTreff;
     if (error) {
         return {
             ...ingenTreff,
-            infoMelding:
+            statusmelding:
                 error instanceof TilgangsFeilError
                     ? { type: "error", melding: error.message }
                     : { type: "warning", melding: "Feil ved henting av eksisterende sak. Kontakt support." },
@@ -46,22 +49,16 @@ export function beregnEksisterendeSakSjekk({
     const partRolle = partISaken.rolle === "bidragspliktig" ? "BP" : "BM";
     const motpartRolle = motpart.rolle === "bidragspliktig" ? "BP" : "BM";
     if (motpart.erKjent === false) {
-        const saker = sakForPartISaken
-            .filter(
-                (sak) =>
-                    sak.roller.some(
-                        (rolle) => sammePerson(rolle.fodselsnummer, partISaken.ident) && rolle.type === partRolle,
-                    ) && !sak.roller.some((rolle) => rolle.type === motpartRolle),
-            )
-            .map((sak) => sak.saksnummer);
+        const saker = sakForPartISaken.filter(
+            (sak) =>
+                sak.roller.some(
+                    (rolle) => sammePerson(rolle.fodselsnummer, partISaken.ident) && rolle.type === partRolle,
+                ) && !sak.roller.some((rolle) => rolle.type === motpartRolle),
+        );
         if (!saker.length) return ingenTreff;
-        const sakstekst = saker.length === 1 ? `sak ${saker[0]}` : `sakene ${saker.join(", ")}`;
         return {
             ...ingenTreff,
-            infoMelding: {
-                type: "warning",
-                melding: `Det finnes allerede ${sakstekst} hvor ${partISaken.navn} er registrert som ${partRolle} uten motpart. Vurder om denne nye saken skal opprettes.`,
-            },
+            sakerUtenMotpart: { saker, partRolle },
         };
     }
 
@@ -72,7 +69,7 @@ export function beregnEksisterendeSakSjekk({
             ) &&
             sak.roller.some((rolle) => sammePerson(rolle.fodselsnummer, motpart.ident) && rolle.type === motpartRolle);
         const harBarn = sak.roller.some((rolle) => rolle.type === "BA");
-        return harBeggeRoller && (erEktefellebidrag ? !harBarn : harBarn);
+        return harBeggeRoller && (erEktefellebidrag ? !harBarn : sak.arbeidsfordeling === "EEN");
     });
-    return funnetSak ? { harEksisterendeSak: true, eksisterendeSak: funnetSak, infoMelding: null } : ingenTreff;
+    return funnetSak ? { harEksisterendeSak: true, eksisterendeSak: funnetSak, statusmelding: null } : ingenTreff;
 }

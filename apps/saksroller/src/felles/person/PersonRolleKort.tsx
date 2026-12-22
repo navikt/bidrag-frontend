@@ -6,6 +6,8 @@ import type { RolleType } from "../sakvisning-schema";
 import DiskresjonAlert from "./DiskresjonAlert";
 import PersonInfo from "./PersonInfo";
 
+export const PERSONKORT_KOLONNER = "repeat(auto-fill, minmax(min(100%, 23rem), 1fr))";
+
 /**
  * Varsler om at personen har fått nytt fødselsnummer når søkt ident avviker fra funnet ident.
  * Bare fødselsnummeret sladdes med Ctrl+ø. Rendrer ingenting når identene er like.
