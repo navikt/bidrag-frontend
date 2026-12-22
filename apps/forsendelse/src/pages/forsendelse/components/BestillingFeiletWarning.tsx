@@ -1,10 +1,7 @@
 import { BodyShort, LocalAlert } from "@navikt/ds-react";
 import type { IDokument } from "../../../types/Dokument";
 
-export default function BestillingFeiletWarning({dokumenter}: {
-    dokumenter: IDokument[];
-    isAdmin?: boolean;
-}) {
+export default function BestillingFeiletWarning({ dokumenter }: { dokumenter: IDokument[]; isAdmin?: boolean }) {
     const blokkertAvBbm = dokumenter.filter((dokument) => dokument.bestillingHindretAv === "BBM_BESTILLING_DEAKTIVERT");
 
     if (blokkertAvBbm.length === 0) return null;
