@@ -1,11 +1,11 @@
 import type { PersonDto } from "@bidrag/api/PersonApi";
-import { Alert, InlineMessage, Tag } from "@navikt/ds-react";
+import { ErrorMessage, InlineMessage, Tag } from "@navikt/ds-react";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { alderForBarn, tilBarn, validerNyttBarn } from "../../felles/barn/barn-regler";
 import { LeggTilBarnSøk, useBarnSøk } from "../../felles/person-søk/BarnSøk";
+import { barnMedStandardMottaker } from "../../felles/reell-mottaker/reell-mottaker-valg";
 import type { ReellMottakerRegel } from "../../felles/saksregler";
-import { useInnsendingsvisning } from "../skjema/Innsendingsvisning";
 import { useOpprettSakStart } from "../skjema/OpprettSakStartContext";
 import { type Barnkurv, type BarnMedAlder, BarnMedAlderSchema } from "../skjema/opprett-sak-schema";
 import SkjemaSeksjon from "../skjema/SkjemaSeksjon";
@@ -53,6 +53,7 @@ export default function BarnSection<T extends { valgteBarn: BarnMedAlder[] }>({
         synligeBarnkurver,
         maksEttBarn,
         onLeggTilBarn,
+        reellMottakerRegel,
     });
 
     return (
@@ -91,11 +92,13 @@ function useLeggTilBarn({
     synligeBarnkurver,
     maksEttBarn,
     onLeggTilBarn,
+    reellMottakerRegel,
 }: {
     barnForm: BarnForm;
     synligeBarnkurver: Barnkurv[];
     maksEttBarn: boolean;
     onLeggTilBarn?: BarnSectionProps<{ valgteBarn: BarnMedAlder[] }>["onLeggTilBarn"];
+    reellMottakerRegel: ReellMottakerRegel;
 }) {
     const { låstIdent, partISaken } = useOpprettSakStart();
     const erBarnSomStartperson = partISaken?.rolle === "barn_under_18" || partISaken?.rolle === "barn_over_18";
@@ -107,9 +110,8 @@ function useLeggTilBarn({
         if (!barnValidation.success) {
             throw new Error("Kunne ikke validere barn som ble lagt til manuelt");
         }
-        const valgteBarn = maksEttBarn
-            ? [barnValidation.data]
-            : [...barnForm.getValues("valgteBarn"), barnValidation.data];
+        const barn = barnMedStandardMottaker(barnValidation.data, reellMottakerRegel(barnValidation.data.erMyndig));
+        const valgteBarn = maksEttBarn ? [barn] : [...barnForm.getValues("valgteBarn"), barn];
         barnForm.setValue("valgteBarn", valgteBarn, {
             shouldValidate: barnForm.formState.isSubmitted,
             shouldDirty: true,
@@ -145,18 +147,15 @@ function useLeggTilBarn({
 }
 
 function SøskenoppslagFeilet({ feilet }: { feilet: boolean }) {
-    const { visBareFeil } = useInnsendingsvisning();
-    if (visBareFeil || !feilet) return null;
+    if (!feilet) return null;
     return (
-        <Alert variant="warning" size="small">
+        <InlineMessage status="warning" size="small">
             Kunne ikke hente foreldre og søsken for barnet. Du kan søke opp barn manuelt.
-        </Alert>
+        </InlineMessage>
     );
 }
 
 function Advarsler({ advarsler }: { advarsler: string[] }) {
-    const { visBareFeil } = useInnsendingsvisning();
-    if (visBareFeil) return null;
     return advarsler.map((melding) => (
         <InlineMessage key={melding} status="warning" size="small">
             <span className="personinfo">{melding}</span>
@@ -167,8 +166,8 @@ function Advarsler({ advarsler }: { advarsler: string[] }) {
 function ManglerBarnFeil({ antallValgt, melding }: { antallValgt: number; melding?: string }) {
     if (antallValgt > 0 || melding === undefined) return null;
     return (
-        <Alert variant="error" size="small">
+        <ErrorMessage size="small" role="alert">
             {melding}
-        </Alert>
+        </ErrorMessage>
     );
 }

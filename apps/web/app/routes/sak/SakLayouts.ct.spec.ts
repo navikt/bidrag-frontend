@@ -41,7 +41,7 @@ async function målLayout(component: Locator) {
             kolonneavstand: Number.parseFloat(layoutStyle.columnGap),
             paddingVenstre: Number.parseFloat(innholdscontainerStyle.paddingLeft),
             paddingHøyre: Number.parseFloat(innholdscontainerStyle.paddingRight),
-            sentrertPageBlock: Math.abs(innholdscontainerRect.left - (window.innerWidth - innholdscontainerRect.right)),
+            høyremarg: window.innerWidth - innholdscontainerRect.right,
             ytrePageBlockBredde: innholdscontainerRect.width,
             sidemenyVenstre: sidemenyRect.left,
         };
@@ -65,11 +65,30 @@ test.describe("sakslayouter", () => {
         expect(layout.kolonneavstand).toBe(32);
         expect(layout.ytrePageBlockBredde).toBeLessThanOrEqual(1440);
         expect(layout.ytrePageBlockBredde).toBeGreaterThan(1280);
-        expect(layout.sentrertPageBlock).toBeLessThanOrEqual(1);
-        expect(layout.sidemenyVenstre).toBe(0);
-        expect(layout.avstandFraSidemeny).toBe(32);
+        expect(layout.sidemenyVenstre).toBe(16);
+        expect(layout.avstandFraSidemeny).toBeGreaterThanOrEqual(32);
         expect(layout.paddingVenstre).toBe(0);
         expect(layout.paddingHøyre).toBe(0);
+    });
+
+    test("standardlayout bruker tilgjengelig bredde ved 1535 px", async ({ mount, page }) => {
+        await page.setViewportSize({ width: 1535, height: 900 });
+        await mockSakHeaderKall(page);
+        const component = await mount(STANDARD_STORY);
+        const layout = await målLayout(component);
+
+        expect(layout.sideinnholdsbredde).toBeGreaterThan(1200);
+        expect(layout.høyremarg).toBeLessThanOrEqual(17);
+    });
+
+    test("standardlayout begrenser innholdsbredden på 4K-skjerm", async ({ mount, page }) => {
+        await page.setViewportSize({ width: 3840, height: 2160 });
+        await mockSakHeaderKall(page);
+        const component = await mount(STANDARD_STORY);
+        const layout = await målLayout(component);
+
+        expect(layout.sideinnholdsbredde).toBeLessThanOrEqual(1440);
+        expect(layout.sideinnholdsbredde).toBeGreaterThan(1280);
     });
 
     test("standardlayout tilpasser sidemeny og innhold til smalt vindu", async ({ mount, page }) => {

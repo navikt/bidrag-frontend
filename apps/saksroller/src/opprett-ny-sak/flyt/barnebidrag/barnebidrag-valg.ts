@@ -1,3 +1,4 @@
+import type { ForelderMedRolle } from "../../../api/person.api";
 import type { BarnebidragForelderRolle, Barnkurv, BarnMedAlder, PartISaken } from "../../skjema/opprett-sak-schema";
 
 const unikeForeldre = (foreldre: string[]) => [...new Set(foreldre.filter(Boolean))].sort();
@@ -19,10 +20,39 @@ export function nullstillUkjenteForeldreUtenBarn(
     );
 }
 
-export function erHelsøsken(foreldre: string[], andreForeldre: string[]): boolean {
-    const første = unikeForeldre(foreldre);
-    const andre = unikeForeldre(andreForeldre);
-    return første.length === 2 && andre.length === 2 && første.every((ident, indeks) => ident === andre[indeks]);
+export function harMotstridendeForeldre(foreldrePerBarn: ForelderMedRolle[][]): boolean {
+    return foreldrePerBarn.some((foreldre, indeks) =>
+        foreldrePerBarn.slice(indeks + 1).some((andreForeldre) => {
+            const førsteBarnsForeldreIdenter = unikeForeldre(foreldre.map(({ ident }) => ident));
+            const andreBarnsForeldreIdenter = unikeForeldre(andreForeldre.map(({ ident }) => ident));
+            const minstEttBarnHarToForeldre =
+                førsteBarnsForeldreIdenter.length === 2 || andreBarnsForeldreIdenter.length === 2;
+            const merEnnToUlikeForeldre =
+                unikeForeldre([...førsteBarnsForeldreIdenter, ...andreBarnsForeldreIdenter]).length > 2;
+            return (
+                (minstEttBarnHarToForeldre && merEnnToUlikeForeldre) ||
+                harUlikePersonerISammeForeldrerolle(foreldre, andreForeldre)
+            );
+        }),
+    );
+}
+
+export function feilVedUliktAntallForeldre(foreldrePerBarn: ForelderMedRolle[][]): string | undefined {
+    const antallForeldre = foreldrePerBarn.map((foreldre) => unikeForeldre(foreldre.map(({ ident }) => ident)).length);
+    if (antallForeldre.includes(1) && antallForeldre.includes(2)) {
+        return "Barna kan ikke være i samme sak når ett barn har én registrert forelder og et annet har to. Velg enten barn med én eller barn med to registrerte foreldre.";
+    }
+}
+
+function harUlikePersonerISammeForeldrerolle(foreldre: ForelderMedRolle[], andreForeldre: ForelderMedRolle[]): boolean {
+    return foreldre.some(
+        ({ ident, forelderrolle }) =>
+            !!ident &&
+            (forelderrolle === "MOR" || forelderrolle === "FAR" || forelderrolle === "MEDMOR") &&
+            andreForeldre.some(
+                (annen) => !!annen.ident && annen.forelderrolle === forelderrolle && annen.ident !== ident,
+            ),
+    );
 }
 
 export function utelukkerLåstForelder(foreldre: string[], låstForelder?: string | null): boolean {
@@ -58,32 +88,7 @@ export function beholdBarnEtterForeldrevalg(
     const rollerTilKontroll = erOppfostringsbidrag ? roller.filter(({ type }) => type === "BP") : roller;
     const erPassende = (valgt: BarnMedAlder, indeks: number) =>
         valgt.ident === låstIdent || passerMedForeldre(foreldrePerBarn[indeks] ?? [], rollerTilKontroll);
-    const passendeBarn = barn.filter(erPassende);
-    if (erOppfostringsbidrag || !roller.some((rolle) => rolle.erKjent === false) || passendeBarn.length <= 1)
-        return passendeBarn;
-    const passendeForeldre = barn.flatMap((valgt, indeks) =>
-        erPassende(valgt, indeks) ? [foreldrePerBarn[indeks] ?? []] : [],
-    );
-    if (erSøskenMedUkjentForelder(passendeForeldre, roller)) return passendeBarn;
-    const låsteBarn = passendeBarn.filter(({ ident }) => ident === låstIdent);
-    return låsteBarn.length > 0 ? låsteBarn : passendeBarn;
-}
-
-export function harEnSøskenflokk(barn: BarnMedAlder[], foreldrePerBarn: string[][]): boolean {
-    if (barn.length <= 1) return true;
-    const første = foreldrePerBarn[0] ?? [];
-    return foreldrePerBarn.length === barn.length && foreldrePerBarn.every((foreldre) => erHelsøsken(første, foreldre));
-}
-
-export function erSøskenMedUkjentForelder(foreldrePerBarn: string[][], roller: BarnebidragForelderRolle[]): boolean {
-    const kjenteIdenter = roller.filter((rolle) => rolle.erKjent && rolle.ident).map(({ ident }) => ident);
-    const registrerteForeldre = unikeForeldre(foreldrePerBarn.flat());
-    const harBareÉnRegistrertForelder = foreldrePerBarn.every((foreldre) => unikeForeldre(foreldre).length === 1);
-    return (
-        harBareÉnRegistrertForelder &&
-        registrerteForeldre.length === 1 &&
-        kjenteIdenter.includes(registrerteForeldre[0] ?? "")
-    );
+    return barn.filter(erPassende);
 }
 
 export function harLåstStartperson(

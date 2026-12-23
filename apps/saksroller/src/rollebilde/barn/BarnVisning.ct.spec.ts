@@ -4,7 +4,7 @@ import { genererFnr } from "@bidrag/common/playwright/testing/fnrGenerator.ts";
 const STORY_UTEN_RM = "rollebilde/barn/BarnVisning/UtenReellMottaker";
 const STORY_REELL_MOTTAKER_UTEN_NAVN = "rollebilde/barn/BarnVisning/ReellMottakerUtenNavn";
 const STORY_NYTT_BARN = "rollebilde/barn/BarnVisning/NyttBarnKanFjernes";
-const STORY_PÅKREVD_RM = "rollebilde/barn/BarnVisning/PåkrevdReellMottaker";
+const STORY_MYNDIG_BARN = "rollebilde/barn/BarnVisning/MyndigBarn";
 
 test.describe("BarnVisning", () => {
     test("fjerner kun det nye barnet via Fjern barn-knappen, uten å påvirke andre barn", async ({ mount }) => {
@@ -20,13 +20,21 @@ test.describe("BarnVisning", () => {
         await expect(component.getByText("Eksisterende Barn")).toBeVisible();
     });
 
-    test("reell mottaker er påkrevd og 'Bidragsmottaker' er deaktivert når den ikke kan fjernes", async ({ mount }) => {
-        const component = await mount(STORY_PÅKREVD_RM);
+    test("bidragsmottaker kan velges for myndig barn", async ({ mount }) => {
+        const component = await mount(STORY_MYNDIG_BARN);
 
         await component.getByRole("button", { name: "Legg til reell mottaker" }).click();
 
-        const mottakerValg = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
-        await expect(mottakerValg.getByRole("option", { name: "Bidragsmottaker" })).toBeDisabled();
+        let mottakerValg = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await mottakerValg.selectOption("barnet_selv");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await component.getByRole("button", { name: "Endre reell mottaker" }).click();
+
+        mottakerValg = component.getByRole("combobox", { name: "Hvem er reell mottaker?" });
+        await expect(mottakerValg.getByRole("option", { name: "Bidragsmottaker" })).toBeEnabled();
+        await mottakerValg.selectOption("ingen");
+        await component.getByRole("button", { name: "Legg til", exact: true }).click();
+        await expect(component.getByRole("button", { name: "Legg til reell mottaker" })).toBeVisible();
     });
 
     test("viser valgt mottaker når personoppslaget fullføres etter at redigeringen åpnes", async ({ mount, page }) => {

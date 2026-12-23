@@ -1,6 +1,10 @@
 import { createContext, useContext } from "react";
 
-export const InnsendingsvisningContext = createContext({ visBareFeil: false, visForsøk: () => {} });
+export const InnsendingsvisningContext = createContext({
+    visOppsummering: false,
+    forsøksnummer: 0,
+    visForsøk: () => {},
+});
 export const useInnsendingsvisning = () => useContext(InnsendingsvisningContext);
 
 type Valg = {

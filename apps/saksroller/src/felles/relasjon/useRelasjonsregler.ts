@@ -34,6 +34,13 @@ export function useRelasjonsregler({
     const annenForelderStopper = !annenForelderTillatt && annenForelder.length > 0;
     const harOppslagsfeil = oppslagsfeil.length > 0;
     const harInnloggingsfeil = innloggingsfeil.length > 0;
+    const harInnsendingsfeil =
+        annenForelderStopper ||
+        harOppslagsfeil ||
+        harInnloggingsfeil ||
+        relasjonsbekreftelse.visFeil ||
+        annenForelderBekreftelse.visFeil ||
+        skjultForelderBekreftelse.visFeil;
 
     return {
         relasjonsbekreftelse,
@@ -42,6 +49,7 @@ export function useRelasjonsregler({
         annenForelderStopper,
         harOppslagsfeil,
         harInnloggingsfeil,
+        harInnsendingsfeil,
         kanFortsette: () => {
             const alleBekreftet = [relasjonsbekreftelse, annenForelderBekreftelse, skjultForelderBekreftelse]
                 .map((bekreftelse) => bekreftelse.bekreftetEllerVisFeil())
