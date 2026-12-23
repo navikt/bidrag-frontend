@@ -31,8 +31,6 @@ export interface IOpprettSakModalProps {
 export default function OpprettSakModal({ ident, bpIdent, navn, rolle, eierfogd, onSubmit }: IOpprettSakModalProps) {
     const [modalOpen, setModalOpen] = useState(false);
     const visNyRollebilde = useFlag("bisys.ny_rollebilde");
-    const behandleSakshendelser = useFlag("arbeidsflyt.sakshendelser");
-    const harNyFlyt = visNyRollebilde && behandleSakshendelser;
 
     function onClose() {
         setModalOpen(false);
@@ -48,7 +46,7 @@ export default function OpprettSakModal({ ident, bpIdent, navn, rolle, eierfogd,
             <Button variant="secondary" size="xsmall" onClick={() => setModalOpen(true)}>
                 Opprett sak
             </Button>
-            {harNyFlyt && (
+            {visNyRollebilde && (
                 <OpprettSakFlytModal
                     open={modalOpen}
                     onClose={onClose}
@@ -59,7 +57,7 @@ export default function OpprettSakModal({ ident, bpIdent, navn, rolle, eierfogd,
                     onOpprettet={håndterSubmit}
                 />
             )}
-            {!harNyFlyt && modalOpen && (
+            {!visNyRollebilde && modalOpen && (
                 <OpprettSakProvider
                     ident={ident}
                     navn={navn}

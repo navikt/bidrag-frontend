@@ -76,7 +76,7 @@ function LegacyStory(props: StoryProps & { inngang: Inngang }) {
                         variant: { name: "disabled", enabled: false },
                     },
                     {
-                        name: "arbeidsflyt.sakshendelser",
+                        name: "bisys.sakshendelser",
                         impressionData: false,
                         enabled: props.sakshendelser ?? props.nyFlyt ?? false,
                         variant: { name: "disabled", enabled: false },
